@@ -203,7 +203,7 @@ export class Sim {
   ledge(r, lo, hi) {
     const s = Math.sin(r.dir), k = Math.cos(r.dir); for (let d = .3; d < 1.01; d += .1) {
       const x = r.x + s * d, z = r.z + k * d, y = this.floorAt(x, z, r.y + hi), h = y - r.y; if (h > hi) return null; if (h < lo) { if (this.clearance(x, z, r, r.y + .7, r.y + BODY) < -.05) return null; continue; }
-      if (h + (r.air ? r.y - (r.jy ?? r.y) : 0) > 1.75 && this.blocks.size) { const f = Math.floor, b = this.blocks.get(f(x), Math.round(y) - 1, f(z)) || this.blocks.get(f(x + s * .22), Math.round(y) - 1, f(z + k * .22)) || this.blocks.get(f(x + k * .22), Math.round(y) - 1, f(z - s * .22)) || this.blocks.get(f(x - k * .22), Math.round(y) - 1, f(z + s * .22)); if (b?.o && !this.friend(b.o, r.id)) return null; }
+      if (h + (r.air ? r.y - (r.jy ?? r.y) : 0) > 1.55 && this.blocks.size) { let own = true; for (const e of [0, .22, .4]) for (const q of [0, .22, -.22]) { const b = this.blocks.get(Math.floor(x + s * e + k * q), Math.round(y) - 1, Math.floor(z + k * e - s * q)); if (b?.o && !this.friend(b.o, r.id)) own = false; } if (!own) return null; }
       const X = x + s * .3, Z = z + k * .3, Y = this.floorAt(X, Z, y + .3); if (Math.abs(Y - y) > .3 || !inWorld(X, Z) || !this.dry(X, Z) || this.clearance(X, Z, r, Y + .06, Y + BODY) < -.02 || this.carGap(X, Z, r) < 0 || this.blocks.size && Math.min(this.blocks.roof(r.x, r.z, r.y + BODY - .1), this.blocks.roof(X, Z, Y + .1)) < Y + BODY) return null; return { h, d, x: X, y: Y, z: Z };
     } return null;
   }
