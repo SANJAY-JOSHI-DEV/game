@@ -15,13 +15,13 @@ export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
 export const COLORS = 8;
 const TURN = 8, PAD = .3, BUSY = { spade: 1.0, axe: .95, pick: 1.05, hammer: .85 }, HIT = .45, BAG = 400;
-const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', pick: 'cmdPick', enter: 'cmdEnter', exit: 'cmdExit', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay' };
+const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', pick: 'cmdPick', enter: 'cmdEnter', exit: 'cmdExit', horn: 'cmdHorn', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay' };
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const num = (v, a, b, d = 0) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), no = why => ({ ok: false, why }), yes = o => ({ ok: true, ...o });
 
 export class Sim {
-  /** `cars`: vehicles are complete in the rules but stay out of the world until their models arrive. */
-  constructor(save, { cars = false } = {}) {
+  /** `cars`: false keeps vehicles out of the world. */
+  constructor(save, { cars = true } = {}) {
     this.withCars = cars; this.balls = new Map();
     this.g = new Ground(); this.land = new Land(); this.players = new Map(); this.builds = new Map(); this.gone = new Map(); this.time = 0; this.nextId = 1; this.nextBuild = 1; this.events = []; this.seg = new Map(); this.stat = new Map(); this.tick = 0; this.blocks = new Blocks(); this.cars = new Map(); this.nextCar = 1;
     const L = landmarks(); this.fixed = L.pieces; for (const s of L.pieces) this.index(s);
@@ -52,7 +52,7 @@ export class Sim {
     const a = r.y + (r.air ? LEDGE : STEPUP), b = r.y + BODY, c = Math.min(this.clearance(x, z, r, a, b), this.carGap(x, z, r)); return c >= 0 || c > Math.min(this.clearance(r.x, r.z, r, a, b), this.carGap(r.x, r.z, r)) + 1e-6;
   }
   /** Distance to the nearest parked or moving car; people walk around cars. */
-  carGap(x, z, r) { let d = 9; for (const c of this.cars.values()) { if (Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4 || r.y > c.y + CAR.h) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z, u = Math.abs(dx * k - dz * s) - CAR.wid / 2, v = Math.abs(dx * s + dz * k - .2) - CAR.len / 2; d = Math.min(d, (u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v)) - PAD * .7); } return d; }
+  carGap(x, z, r) { let d = 9; for (const c of this.cars.values()) { if (Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4 || r.y > c.y + CAR.h) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z, u = Math.abs(dx * k - dz * s) - CAR.wid / 2, v = Math.abs(dx * s + dz * k + .05) - CAR.len / 2; d = Math.min(d, (u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v)) - PAD * .7); } return d; }
   carDry(x, z, c) { return inWorld(x, z) && (this.g.onDeck(x, z) || this.g.raw(x, z) > -.25 || this.g.raw(x, z) > this.g.raw(c.x, c.z)); }
   // ---- cars
   /** Public cars wait beside the roads, one near every village. */
@@ -65,8 +65,9 @@ export class Sim {
   nearCar(r, R = 3.4) { let b = null; for (const c of this.cars.values()) { const d = Math.hypot(c.x - r.x, c.z - r.z); if (d < R && Math.abs(c.y - r.y) < 2) { R = d; b = c; } } return b; }
   cmdEnter(r) { if (r.car) return no('Already driving'); if (r.air || r.busy > 0) return no('Busy'); const c = this.nearCar(r); if (!c) return no('Stand next to a car'); if (c.driver) return no('Someone is driving this car'); if (Math.abs(c.v) > 2) return no('Wait for the car to stop'); c.driver = r.id; r.car = c.id; r.contest = null; r.want.th = r.want.st = 0; this.seat(r, c); r.px = r.x; r.pz = r.z; r.py = r.y; this.emit({ type: 'enter', id: r.id, c: c.id }); return yes(); }
   cmdExit(r) {
-    const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (Math.abs(c.v) > 6) return no('Slow down first'); for (const [a, b] of [[1.55, .1], [-1.55, .1], [1.55, -1.4], [-1.55, -1.4], [0, -2.9], [0, 3.2], [2.3, 0], [-2.3, 0]]) { const x = c.x + a * Math.cos(c.dir) + b * Math.sin(c.dir), z = c.z - a * Math.sin(c.dir) + b * Math.cos(c.dir), y = this.floorAt(x, z, c.y + 1); if (Math.abs(y - c.y) > 1.6 || !this.dry(x, z) || this.clearance(x, z, r, y + STEPUP, y + BODY) < 0) continue; this.leaveCar(r); Object.assign(r, { x, z, y, px: x, pz: z, py: y, speed: 0, dir: c.dir, pdir: c.dir }); this.emit({ type: 'exit', id: r.id, c: c.id }); return yes(); } return no('No room to get out here');
+    const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (Math.abs(c.v) > 6) return no('Slow down first'); for (const [a, b] of [[1.55, .1], [-1.55, .1], [1.55, -1.4], [-1.55, -1.4], [0, -2.9], [0, 3.2], [2.3, 0], [-2.3, 0]]) { const x = c.x + a * Math.cos(c.dir) + b * Math.sin(c.dir), z = c.z - a * Math.sin(c.dir) + b * Math.cos(c.dir), y = this.floorAt(x, z, c.y + 1); if (Math.abs(y - c.y) > 1.6 || !this.dry(x, z) || this.clearance(x, z, r, y + STEPUP, y + BODY) < 0) continue; this.leaveCar(r); Object.assign(r, { x, z, y, px: x, pz: z, py: y, speed: 0, dir: c.dir, pdir: c.dir }); this.emit({ type: 'exit', id: r.id, c: c.id, x, y, z, dir: c.dir }); return yes(); } return no('No room to get out here');
   }
+  cmdHorn(r) { const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (r.said > this.time) return no('Busy'); r.said = this.time + .5; this.emit({ type: 'horn', id: r.id, x: c.x, z: c.z }); return yes(); }
   leaveCar(r) { const c = this.cars.get(r.car); if (c) { c.driver = 0; c.th = 0; } r.car = null; r.vy = 0; r.air = false; }
   seat(r, c) { r.x = c.x; r.z = c.z; r.y = c.y; r.dir = c.dir; r.speed = 0; r.yaw = 0; r.air = false; r.vy = 0; }
   stepCars() {

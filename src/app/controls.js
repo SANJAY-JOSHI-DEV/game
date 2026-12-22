@@ -3,7 +3,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Controls {
   /** el: { pad, base, knob, look, cam, camKnob }. Calls onLook(dx,dy), onZoom(factor), onTap(). */
   constructor(el, set, on) {
-    this.el = el; this.s = set; this.on = on; this.x = this.y = 0; this.blocked = true; this.keys = new Set(); this.sprintBtn = false; this.stick = { id: null, x: 0, y: 0 }; this.tilt = { live: false, b: 0, g: 0, x: 0, y: 0, zero: null, state: 'off' }; this.looks = new Map(); this.pinch = 0; this.cs = { id: null, x: 0, y: 0 };
+    this.el = el; this.s = set; this.on = on; this.x = this.y = 0; this.blocked = true; this.keys = new Set(); this.sprintBtn = false; this.stick = { id: null, x: 0, y: 0 }; this.tilt = { live: false, b: 0, g: 0, x: 0, y: 0, zero: null, state: 'off' }; this.looks = new Map(); this.pinch = 0; this.cs = { id: null, x: 0, y: 0 }; this.pedals();
     const { pad, look } = el; pad.addEventListener('pointerdown', e => this.down(e)); pad.addEventListener('pointermove', e => this.move(e)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, e => { if (e.pointerId === this.stick.id) this.release(); });
     const C = el.cam, k2 = this.cs, cm = e => { if (e.pointerId !== k2.id) return; k2.far = Math.max(k2.far, Math.hypot(e.clientX - (k2.sx ??= e.clientX), e.clientY - (k2.sy ??= e.clientY))); const w = C.getBoundingClientRect().width, R = w * .426, Z = C.offsetWidth / w || 1, dx = e.clientX - k2.cx, dy = e.clientY - k2.cy, d = Math.hypot(dx, dy) || 1, q = Math.min(1, d / R), m = Math.max(0, q - .1) / .9; el.camKnob.style.transform = `translate(${dx / d * q * R * Z}px,${dy / d * q * R * Z}px)`; k2.x = dx / d * m * (.35 + .65 * m); k2.y = dy / d * m * (.35 + .65 * m); }, cu = e => { if (e && e.pointerId !== k2.id) return; if (e && k2.far < 8 && performance.now() - k2.t < 220) this.ct = performance.now(); k2.id = null; k2.x = k2.y = 0; k2.sx = k2.sy = undefined; el.camKnob.style.transform = ''; C.classList.remove('on'); }; this.camUp = cu;
     C.addEventListener('pointerdown', e => { if (this.blocked || k2.id !== null) return; e.preventDefault(); try { C.setPointerCapture(e.pointerId); } catch { /* synthetic */ } const b = C.getBoundingClientRect(); Object.assign(k2, { id: e.pointerId, cx: b.left + b.width / 2, cy: b.top + b.height / 2 }); C.classList.add('on'); k2.t = performance.now(); k2.far = 0; if (k2.t - (this.ct || 0) < 280) { this.ct = 0; this.on.recentre?.(); } cm(e); }); C.addEventListener('pointermove', cm); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) C.addEventListener(n, cu);
@@ -34,8 +34,15 @@ export class Controls {
   tiltStep(dt) {
     const t = this.tilt; if (!t.live || !t.zero) return; if (performance.now() - t.last > 3000) { t.live = false; t.state = 'missing'; this.on.tiltLost?.(); return; } const [x, y] = this.axes(), S = this.s, dead = S.get('tiltDead'), max = Math.max(dead + 3, S.get('tiltMax')) / S.get('tiltSens'); let dx = x - t.zero[0], dy = y - t.zero[1]; dy = (dy + 540) % 360 - 180; const d = Math.hypot(dx, dy), m = clamp((d - dead) / Math.max(1, max - dead), 0, 1), k = 1 - Math.exp(-dt * (4 + 26 * (1 - S.get('tiltSmooth')))); t.x += ((d ? dx / d * m : 0) - t.x) * k; t.y += ((d ? dy / d * m : 0) - t.y) * k; if (Math.hypot(t.x, t.y) < .02 && !m) t.x = t.y = 0;
   }
+  /** Feet off everything. */
+  pedals() { this.pedal = { gas: false, brake: false, hand: false }; this.st = 0; }
+  /** Driving: [throttle -1..1, steering -1 left..1 right as the world counts it, handbrake]. The stick only steers; thumbs on pedals decide the speed. */
+  drive() {
+    if (this.blocked) return [0, 0, false]; const K = this.keys, P = this.pedal, k = (a, b) => (K.has(a) || K.has(b) ? 1 : 0), up = k('KeyW', 'ArrowUp'), dn = k('KeyS', 'ArrowDown'), side = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), x = side || clamp(this.x * 1.15, -1, 1);
+    return [(P.gas || up ? 1 : 0) - (P.brake || dn ? 1 : 0), -Math.sign(x) * Math.abs(x) ** (side ? 1 : 1.45), P.hand || K.has('Space')];
+  }
   // ---- combined
-  clear() { this.keys.clear(); this.release(); this.camUp?.(); this.looks.clear(); this.sprintBtn = false; this.x = this.y = 0; this.on.cleared?.(); }
+  clear() { this.pedals(); this.keys.clear(); this.release(); this.camUp?.(); this.looks.clear(); this.sprintBtn = false; this.x = this.y = 0; this.on.cleared?.(); }
   block(v) { if (v && !this.blocked) this.clear(); this.blocked = v; }
   /** Final movement vector: x right, y down the screen (towards the camera), length 0..1. */
   update(dt) {

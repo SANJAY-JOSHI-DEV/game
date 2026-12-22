@@ -1,7 +1,7 @@
 // Online rooms without a network: the server's Room and the phone's Remote joined by in-memory sockets with a delay.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Room } from '../src/core/room.js';
+import { Room, PROTOCOL } from '../src/core/room.js';
 import { STEP } from '../src/core/sim.js';
 import { Remote } from '../src/app/remote.js';
 /** `lag` is the one-way delay in steps. */
@@ -39,7 +39,7 @@ test('a saved room opens again with the same people and land; a restarted one as
   let st = null; b.onState = v => { st = v; }; W.save = JSON.parse(JSON.stringify(W.room.save())); W.boot(); const s = b.ws; s.readyState = 3; s.onclose({ reason: '' }); clearTimeout(b.timer); b.connect(); W.run(.5); assert.equal(st, 'reload');
 });
 test('the room holds eight people, refuses old versions, floods and idle phones', async t => {
-  const closed = [], got = [], r = new Room({ bots: 0, send: (s, m) => got.push([s, JSON.parse(m)]), close: (s, why) => closed.push([s, why]) }); r.open('old', { v: 0 }); assert.deepEqual(closed.pop(), ['old', 'old']); for (let i = 0; i < 9; i++) { r.open('p' + i, { v: 1 }); r.message('p' + i, { t: 'join', name: 'P' + i }); } const j = got.filter(g => g[1].t === 'joined'); assert.equal(j.filter(g => g[1].ok).length, 8); assert.equal(j[8][1].why, 'This world is full');
+  const closed = [], got = [], r = new Room({ bots: 0, send: (s, m) => got.push([s, JSON.parse(m)]), close: (s, why) => closed.push([s, why]) }); r.open('old', { v: 0 }); assert.deepEqual(closed.pop(), ['old', 'old']); for (let i = 0; i < 9; i++) { r.open('p' + i, { v: PROTOCOL }); r.message('p' + i, { t: 'join', name: 'P' + i }); } const j = got.filter(g => g[1].t === 'joined'); assert.equal(j.filter(g => g[1].ok).length, 8); assert.equal(j[8][1].why, 'This world is full');
   for (let i = 0; i < 700; i++) r.message('p0', { t: 'say', text: 'x' }); assert.deepEqual(closed.pop(), ['p0', 'flood']); for (const bad of [null, 5, {}, { t: 'join' }, { t: 'input', a: 'x', m: NaN }, { t: 'block', x: {}, y: 1, z: 2 }, { t: '__proto__' }, { t: 'build', kind: 'fence', pts: [[NaN, null]] }]) r.message('p1', bad); for (let i = 0; i < 30 * 620; i++) r.step(); assert.equal(r.people, 0); assert.ok(closed.length >= 8 && closed.every(c => c[1] === 'idle'));
 });
 test('a room with bots stays small enough for mobile data and the copy stays right', async t => {
@@ -50,4 +50,11 @@ test('crouching and picking up are seen by the other phone, and the server decid
   const w = W.room.sim; let o = null; const h = S(W, a); for (let i = -4; i < 5 && !o; i++) for (let j = -4; j < 5 && !o; j++) o = w.g.loose(Math.floor(h.x / 64) + i, Math.floor(h.z / 64) + j).find(q => !w.land.get(q.x, q.z) && w.clearance(q.x, q.z) > .5); assert.ok(o);
   for (const p of [a, b]) Object.assign(S(W, p), { x: o.x + (p === a ? .9 : -3), z: o.z, y: w.g.at(o.x + (p === a ? .9 : -3), o.z), speed: 0 }); W.run(.6, () => { for (const p of [a, b]) steer(p, 0, 0); }); const k = o.kind === 'stick' ? 'wood' : 'stone', had = S(W, a).inv[k]; assert.ok(a.message('local', { t: 'pick' }).ok); W.run(2);
   assert.equal(S(W, a).inv[k], had + 2); assert.equal(a.sim.get(a.id).inv[k], had + 2); assert.ok(a.sim.gone.has(o.id) && b.sim.gone.has(o.id));
+});
+test('a car drives at once on my phone, stays with the server, and the friend sees it with me in the seat', async t => {
+  const W = world(), a = await W.phone('Asha'), b = await W.phone('Ben'); t.phones = [a, b]; timers(t); const c = [...W.room.sim.cars.values()].find(c => c.owner === a.id), me = S(W, a), d = a.sim.cars.get(c.id); assert.ok(c && d && b.sim.cars.get(c.id), 'everyone knows the cars');
+  assert.equal(a.message('local', { t: 'enter' }).ok, false, 'too far away to get in'); Object.assign(me, { x: c.x + 2 * Math.cos(c.dir), z: c.z - 2 * Math.sin(c.dir) }); me.y = W.room.sim.g.at(me.x, me.z); W.run(.6, () => steer(a, 0, 0)); a.message('local', { t: 'enter' }); W.run(.4); assert.equal(me.car, c.id); assert.equal(a.sim.get(a.id).car, c.id); assert.equal(b.sim.get(a.id).car, c.id);
+  const go = (th, st, h) => a.message('local', { t: 'input', a: 0, m: 0, s: !!h, th, st }), x0 = d.x, z0 = d.z; go(1, 0); a.step(); a.step(); a.step(); assert.ok(d.v > 0, 'moves before any answer from the server'); let far = 0; W.run(4, i => { go(1, Math.sin(i / 30) * .5); far = Math.max(far, Math.hypot(d.x - c.x, d.z - c.z)); }); assert.ok(Math.hypot(d.x - x0, d.z - z0) > 15); assert.ok(far < 4.5, `drove ${far.toFixed(2)} m ahead`); b.ev = []; a.message('local', { t: 'horn' }); W.run(.3, () => go(0, 0, true)); assert.ok(b.ev.some(e => e.type === 'horn'), 'the friend hears the horn');
+  W.run(4, () => go(0, 0, true)); assert.ok(Math.hypot(d.x - c.x, d.z - c.z) < .12, `ends ${Math.hypot(d.x - c.x, d.z - c.z).toFixed(2)} m apart`); const e = b.sim.cars.get(c.id); assert.ok(Math.hypot(e.x - c.x, e.z - c.z) < .12 && Math.abs(Math.sin(e.dir - c.dir)) < .05, 'the friend sees the car there'); assert.equal(e.driver, a.id);
+  assert.ok(a.message('local', { t: 'exit' }).ok); W.run(.6, () => steer(a, 0, 0)); assert.equal(me.car, null); assert.ok(!b.sim.get(a.id).car && !b.sim.cars.get(c.id).driver); assert.ok(Math.hypot(b.sim.get(a.id).x - me.x, b.sim.get(a.id).z - me.z) < .2);
 });
