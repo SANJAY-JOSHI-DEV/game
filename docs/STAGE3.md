@@ -24,7 +24,7 @@ The game was called Kabza Run before. Old saves still load.
 - Online play was tested with two browsers and a local copy of the Cloudflare server. It is not deployed yet, so real mobile networks are untested.
 - Rooms have no voice chat, no kick button and no accounts: whoever has the code can come in, and your place in a room belongs to the browser you joined with.
 - Bots answer from fixed rules. No AI service is used. In the solo world no text leaves the phone; in an online room chat passes through the room's server to people within earshot and is not stored.
-- The people are stand-ins. The final characters and clothes will be added from the files the owner supplies.
+- The people of this stage were stand-ins; [stage 4](STAGE4.md) replaced them.
 - Cars are switched off until their models arrive. The driving rules are written and tested.
 - At most 2,500 blocks per owner. Blocks are always whole 1 m cubes.
 - Upper house floors made with the Build panel are visual only.

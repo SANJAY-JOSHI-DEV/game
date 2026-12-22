@@ -1,6 +1,6 @@
 // Authoritative world simulation at a fixed 30 Hz. No DOM, no renderer: the page runs it locally, a server can run it unchanged.
 // Clients never change state directly. They send input() and command(); every rule is checked here.
-import { TILE, inWorld, common, hash, PLACES, BRIDGES, pathDist } from './world.js';
+import { TERRACE, TILE, inWorld, common, hash, PLACES, BRIDGES, pathDist } from './world.js';
 import { Ground, tkey, inside } from './ground.js';
 import { Land } from './land.js';
 import { landmarks } from './landmarks.js';
@@ -213,8 +213,8 @@ export class Sim {
   }
   slide(r) { const s = r.speed * STEP; for (const a of [0, .3, -.3, .65, -.65, 1.05, -1.05, 1.45, -1.45]) { const k = s * Math.max(.25, Math.cos(a)), x = r.x + Math.sin(r.dir + a) * k, z = r.z + Math.cos(r.dir + a) * k; if (this.open(r, x, z)) { r.x = x; r.z = z; if (a) r.speed *= .985; return; } } r.speed = Math.min(r.speed, .4); }
   // ---- starter land: dry, level, unclaimed, away from others
-  starters(n = 6, near = { x: 0, z: 0 }) {
-    const c = []; for (let i = -24; i <= 24; i++) for (let j = -24; j <= 24; j++) { const x = (i + hash(i, j, 900) * .7) * 38, z = (j + hash(i, j, 901) * .7) * 38; if (Math.hypot(x, z) > 900) continue; c.push([Math.hypot(x - near.x, z - near.z), x, z]); } c.sort((a, b) => a[0] - b[0]); const o = [];
+  starters(n = 6, near = { x: 0, z: 0 }, bot = false) {   // bots leave the terrace to people
+    const c = []; for (let i = -24; i <= 24; i++) for (let j = -24; j <= 24; j++) { const x = (i + hash(i, j, 900) * .7) * 38, z = (j + hash(i, j, 901) * .7) * 38; if (Math.hypot(x, z) > 900 || (bot && Math.hypot(x - TERRACE.x, z - TERRACE.z) < 110)) continue; c.push([Math.hypot(x - near.x, z - near.z), x, z]); } if (!bot) { const x = TERRACE.x + 16, z = TERRACE.z - 21; c.push([Math.hypot(x - near.x, z - near.z) - 12, x, z]); } c.sort((a, b) => a[0] - b[0]); const o = [];
     for (const [, x, z] of c) { if (o.length >= n) break; if (o.some(q => Math.hypot(q.x - x, q.z - z) < 85) || !this.spot(x, z)) continue; const p = PLACES.reduce((b, q) => { const d = Math.hypot(q.x - x, q.z - z); return d < b[0] ? [d, q] : b; }, [1e9])[1]; o.push({ x, z, near: p.name }); } return o;
   }
   spot(x, z) {
@@ -225,7 +225,7 @@ export class Sim {
   save() { return { v: 2, time: this.time, nextId: this.nextId, nextBuild: this.nextBuild, land: this.land.save(), edits: this.g.save(), blocks: this.blocks.save(), nextCar: this.nextCar, cars: [...this.cars.values()].map(c => ({ id: c.id, x: c.x, z: c.z, y: c.y, dir: c.dir, tint: c.tint, owner: c.owner })), gone: [...this.gone], builds: [...this.builds.values()].map(({ id, owner, kind, pts, closed, levels, tone, hp }) => ({ id, owner, kind, pts: pts.map(p => p.map(v => Math.round(v * 100) / 100)), closed, levels, tone, hp: Math.round(hp) })), players: this.list.map(r => ({ id: r.id, name: r.name, bot: r.bot ? r.bot.save() : null, color: r.color, look: r.look, x: r.x, z: r.z, y: r.y, dir: r.dir, home: r.home, inv: r.inv, allow: r.allow, tool: r.tool, score: r.score, goal: r.goal })) }; }
   restore(s) {
     if (!s || s.v !== 2) throw new Error('Unknown save version'); this.time = num(s.time, 0, 1e12); this.nextId = s.nextId; this.nextBuild = s.nextBuild; this.land.restore(s.land); this.g.restore(s.edits); this.blocks.restore(s.blocks); this.nextCar = s.nextCar || 1; if (this.withCars) for (const c of s.cars || []) this.cars.set(c.id, Object.assign(newCar(c.id, c.x, c.z, c.dir, c.tint, c.owner), { y: c.y, py: c.y })); this.gone = new Map(s.gone);
-    for (const p of s.players) { const r = { px: p.x, pz: p.z, pdir: p.dir, yaw: 0, speed: 0, vy: 0, air: false, car: null, cool: 0, said: 0, goal: 0, emote: null, want: { a: 0, m: 0, s: false }, busy: 0, act: null, online: false, left: this.time, contest: null, lcx: p.x, lcz: p.z, ...p, look: cleanLook(p.look), bot: null, botState: p.bot }; r.y ??= this.g.at(r.x, r.z); r.py = r.y; this.players.set(p.id, r); }
+    for (const p of s.players) { const r = { px: p.x, pz: p.z, pdir: p.dir, yaw: 0, speed: 0, vy: 0, air: false, car: null, cool: 0, said: 0, goal: 0, emote: null, want: { a: 0, m: 0, s: false }, busy: 0, act: null, online: false, left: this.time, contest: null, lcx: p.x, lcz: p.z, ...p, look: cleanLook(p.look), bot: null, botState: p.bot }; r.y ??= this.g.at(r.x, r.z); const low = this.g.raw(r.x, r.z); if (r.y < low - .3) r.y = low; r.py = r.y; this.players.set(p.id, r); }
     for (const b of s.builds) { if (badShape(b)) continue; b.max = maxHp(b); this.builds.set(b.id, b); this.index(b); } if (this.withCars && !s.cars?.length) { this.park(); for (const r of this.players.values()) if (!r.botState) this.gift(r); }
   }
 }

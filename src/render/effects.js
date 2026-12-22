@@ -23,3 +23,13 @@ export class Rain {
 }
 /** Up to four soft rings that run over owned land when something is claimed or won. */
 export class Pulses { constructor() { this.l = []; } add(x, z, R) { this.l.push({ x, z, r: 0, R }); if (this.l.length > 4) this.l.shift(); } update(dt) { this.l = this.l.filter(p => (p.r += dt * 14) < p.R); U.uWave.value.forEach((u, i) => { const p = this.l[i]; p ? u.set(p.x, p.z, p.r, 1 - p.r / p.R) : (u.w = 0); }); } }
+/** Sparks and slow motes that rise from territory borders near the camera. Owners are read from the land itself. */
+export class Border {
+  constructor(sim) { this.sim = sim; this.l = []; this.t = 0; this.acc = 0; }
+  scan(x, z, R) { const L = this.sim.land, o = this.l; o.length = 0; const x0 = Math.floor(x - R), z0 = Math.floor(z - R), n = R * 2 | 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = x0 + i, b = z0 + j, id = L.get(a, b); for (const [u, v] of [[1, 0], [0, 1]]) { const q = L.get(a + u, b + v); if (q !== id && Math.hypot(a - x, b - z) < R) o.push(a + u, b + v, v, u, id && q ? (Math.random() < .5 ? id : q) : id || q); } } }
+  /** k = share of particles from the settings, glow(id) = colour of an owner. */
+  update(dt, cam, dir, fx, k, glow) {
+    this.t -= dt; const x = cam.x + dir.x * 11, z = cam.z + dir.z * 11; if (this.t <= 0) { this.t = .5; this.scan(x, z, 21); } const n = this.l.length / 5; if (!n || k <= 0) return; this.acc = Math.min(12, this.acc + dt * k * Math.min(110, n * 1.4)); const r = () => Math.random() - .5;
+    while (this.acc > 1) { this.acc--; const q = (Math.random() * n | 0) * 5, t = Math.random(), a = this.l[q] + this.l[q + 2] * t + r() * .5, b = this.l[q + 1] + this.l[q + 3] * t + r() * .5, y = this.sim.g.raw(a, b), c = glow(this.l[q + 4]); if (!c) continue; if (Math.random() < .3) fx.emit(a, y + .1, b, r() * .25, .25 + Math.random() * .5, r() * .25, -.02, c, 1.6, 0, 1.6 + Math.random() * 1.4, .11 + Math.random() * .08); else fx.emit(a, y + .05, b, r() * .9, .9 + Math.random() * 1.7, r() * .9, 1.6, c, 5, 0, .5 + Math.random() * .7, .07 + Math.random() * .06); }
+  }
+}

@@ -33,7 +33,8 @@ vec3 haze(vec3 r){ float s=max(dot(r,uSunDir),0.); return mix(uHor,uGlow,clamp(p
 vec3 aerial(vec3 c,vec3 w){
   vec3 v=w-cameraPosition; float d=length(v); vec3 r=v/max(d,1e-3);
   float y0=max(cameraPosition.y,0.),dy=r.y*d*uFog.y; float hf=exp(-y0*uFog.y)*(abs(dy)>.001?(1.-exp(-dy))/dy:1.);
-  float f=1.-exp(-d*uFog.x*clamp(hf,0.,4.)); return mix(c,haze(r),clamp(f,0.,1.)); }
+  float f=1.-exp(-d*uFog.x*clamp(hf,0.,4.)); f+=(1.-f)*min(uFog.x*520.,.42)*smoothstep(70.,480.,d)*exp(-max(w.y-3.,0.)*.09);  // mist lies in the valleys
+  return mix(c,haze(r),clamp(f,0.,1.)); }
 /** Worn earth breaks up into patches instead of fading evenly; ground and grass share it. */
 float worn(float d,vec2 p){ float n=texture2D(uNoise,p*.034+.11).g*.6+texture2D(uNoise,p*.127).b*.4; return mix(d,smoothstep(.30,.62,d+(n-.5)*1.15),step(.02,d)); }
 vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p*.021+.37).g; return mix(vec3(.80,.90,.68),vec3(1.38,1.12,.76),smoothstep(.28,.70,a*.65+b*.35))*(.66+.62*b); }
@@ -41,11 +42,16 @@ vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p
 void territory(vec2 p,out vec3 tint,out float cov,out float line){
   tint=vec3(0.);cov=0.;line=0.;
   if(inWin(p)<.5){ vec2 uv=(p+1024.)/2048.; if(uv.x<=0.||uv.y<=0.||uv.x>=1.||uv.y>=1.)return; vec4 f=texture2D(uFar,uv); if(f.a<.02)return; tint=pow(f.rgb/f.a,vec3(2.2)); cov=smoothstep(.3,.7,f.a); return; }
-  vec2 uv=p/512.; vec4 c=texture2D(uTerr,uv); float m=c.r; if(m<.012)return; int id=int(texelFetch(uTerr,ivec2(mod(floor(p),512.)),0).a*8.5); tint=uCol[min(id,7)]; cov=smoothstep(.44,.56,m);
-  if(m<.985){ float e=1./512.; vec2 g=vec2(texture2D(uTerr,uv+vec2(e,0.)).r-texture2D(uTerr,uv-vec2(e,0.)).r,texture2D(uTerr,uv+vec2(0.,e)).r-texture2D(uTerr,uv-vec2(0.,e)).r)*.5; float d=abs(m-.5)/max(length(g),.045); line=exp(-d*d*95.)+.05*exp(-d*2.4); }
-  if(c.g>.05)line=max(line,smoothstep(.62,.98,c.g)*.9);
-  for(int i=0;i<4;i++){ float q=(distance(p,uWave[i].xy)-uWave[i].z)*.55; line+=cov*uWave[i].w*exp(-q*q)*.30; }
-}`;
+  float m=texture2D(uTerr,p/512.).r; if(m<.012)return;
+  // borders wander like a natural edge; only looked up where there is one
+  if(m<.985)p+=(texture2D(uNoise,p*.043).rg-.5)*1.5+(texture2D(uNoise,p*.19).ba-.5)*.55;
+  vec2 uv=p/512.; vec4 c=texture2D(uTerr,uv); m=c.r; int id=int(texelFetch(uTerr,ivec2(mod(floor(p),512.)),0).a*8.5); tint=uCol[min(id,7)]; cov=smoothstep(.47,.53,m);
+  if(m<.985&&m>.012){ float e=1./512.; vec2 g=vec2(texture2D(uTerr,uv+vec2(e,0.)).r-texture2D(uTerr,uv-vec2(e,0.)).r,texture2D(uTerr,uv+vec2(0.,e)).r-texture2D(uTerr,uv-vec2(0.,e)).r)*.5; float d=abs(m-.5)/max(length(g),.045);
+    float fl=texture2D(uNoise,p*.021+vec2(uTime*.021,-uTime*.017)).r,fk=texture2D(uNoise,p*.17-uTime*.09).g; line=(exp(-d*d*95.)*(.75+.9*smoothstep(.42,.72,fl))+.17*exp(-d*2.4)*(.5+fk)); }
+  if(c.g>.05)line=max(line,smoothstep(.62,.98,c.g)*.95);
+}
+/** Rings of light that run over owned land after a claim. */
+float wave(vec2 p){ float l=0.; for(int i=0;i<4;i++){ float q=(distance(p,uWave[i].xy)-uWave[i].z)*.55; l+=uWave[i].w*exp(-q*q)*.30; } return l; }`;
 
 /** Adds shared uniforms, world position and aerial perspective to a built-in material. */
 export function patch(mat, { vert = '', vertHead = '', head = '', map = '', rough = '', metal = '', normal = '', emissive = '', ao = '', noFog = false, lamps = false, key = '' } = {}) {

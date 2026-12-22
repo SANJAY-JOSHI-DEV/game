@@ -1,7 +1,7 @@
 // Buildings, bridges, scanned props, gates and lamps on top of the procedural kit.
 import * as THREE from 'three';
 import { patch, U, colorOf } from './shared.js';
-import { Kit, piece, bridge, small, leaf } from './kit.js';
+import { Kit, piece, bridge, small, leaf, sails } from './kit.js';
 import { landmarks } from '../core/landmarks.js';
 import { BRIDGES, FALLS, TILE, hash, smooth } from '../core/world.js';
 import { centre, lines, segDist, inside, PIECES } from '../core/build.js';
@@ -25,12 +25,13 @@ export class Structures {
   constructor(scene, sim, mats) {
     this.scene = scene; this.sim = sim; this.kit = mats.kit; this.group = new THREE.Group(); scene.add(this.group); this.fixed = []; this.dyn = new Map(); this.dirty = new Set(); this.gates = new Map(); this.view = 420; this.lamps = []; this.dynLamps = new Map(); this.at = (x, z) => sim.g.raw(x, z);
     const by = new Map(), get = (x, z) => { const k = `${Math.floor(x / 128)},${Math.floor(z / 128)}`; return by.get(k) || by.set(k, new Kit()).get(k); }, L = landmarks();
-    for (const s of L.pieces) this.lamps.push(...piece(get(...centre(s)), s, this.at, null)); for (const b of BRIDGES) bridge(get(b.x, b.z), b); for (const p of L.props) if (['well', 'bench', 'hay', 'sign'].includes(p.kind)) small(get(p.x, p.z), p, this.at(p.x, p.z));
+    for (const s of L.pieces) this.lamps.push(...piece(get(...centre(s)), s, this.at, null)); for (const b of BRIDGES) bridge(get(b.x, b.z), b); for (const p of L.props) if (['well', 'bench', 'hay', 'sign', 'parapet', 'windmill', 'lookout'].includes(p.kind)) { small(get(p.x, p.z), p.kind === 'parapet' ? { ...p, at: this.at } : p, this.at(p.x, p.z)); if (p.kind === 'windmill') this.mill(p); if (p.post && p.x * 7 % 2 < 1) this.lamps.push([p.x, this.at(p.x, p.z) + 1.4, p.z]); }
     for (const K of by.values()) { const m = this.mesh(K); this.fixed.push(m); }
     for (const p of L.props) if (p.text) this.sign(p);
     for (const s of sim.builds.values()) this.mark(s); while (this.dirty.size) this.flush();
   }
   mesh(K) { const m = new THREE.Mesh(toGeometry(K), this.kit); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; this.group.add(m); return m; }
+  mill(p) { const m = new THREE.Mesh(toGeometry(sails()), this.kit), s = Math.sin(p.yaw), c = Math.cos(p.yaw); m.castShadow = true; m.position.set(p.x + s * 2.72, this.at(p.x, p.z) + 8.45, p.z + c * 2.72); m.rotation.y = p.yaw; this.group.add(m); (this.mills ||= []).push(m); }
   sign(p) { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(28,22,14,.95)'; x.font = '700 74px Mukta, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(p.text, 256, 68, 480); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .4), patch(new THREE.MeshLambertMaterial({ map: t, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }), { key: 'sign' })), s = Math.sin(p.yaw), n = Math.cos(p.yaw); m.position.set(p.x + s * .127, this.at(p.x, p.z) + 1.95, p.z + n * .127); m.rotation.y = p.yaw; this.group.add(m); (this.signs ||= []).push(m); }
   key(s) { const [x, z] = centre(s); return `${Math.floor(x / 48)},${Math.floor(z / 48)}`; }
   mark(s) { this.dirty.add(this.key(s)); }
@@ -48,7 +49,7 @@ export class Structures {
     for (const s of this.sim.fixed) put(s); for (const s of this.sim.builds.values()) put(s); for (const f of BRIDGES) { if (Math.abs(f.x - x0 - 32) > 64 || Math.abs(f.z - z0 - 32) > 64) continue; for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) { const dx = x0 + i + .5 - f.x, dz = z0 + j + .5 - f.z; if (Math.abs(dx * f.ux + dz * f.uz) < f.len / 2 + 1.5 && Math.abs(-dx * f.uz + dz * f.ux) < f.w / 2 + .6) C[(j * TILE + i) * 4 + 3] = 0; } }
   }
   update(dt, cam, night) {
-    uNight.value = night; if (this.dirty.size) this.flush(); const V = this.view; if (!this.lp || Math.hypot(cam.x - this.lp.x, cam.z - this.lp.z) > 4 || this.dirty.size) { this.lp = cam.clone(); for (const m of [...this.fixed, ...this.dyn.values()]) { const b = m.geometry.boundingSphere, d = Math.hypot(b.center.x - cam.x, b.center.z - cam.z) - b.radius; m.visible = d < Math.max(V * 1.8, 90); m.castShadow = d < 90; } for (const s of this.signs || []) s.visible = s.position.distanceTo(cam) < 60; }
+    uNight.value = night; for (const m of this.mills || []) if (U.uWind.value.z) m.rotation.z -= dt * .55; if (this.dirty.size) this.flush(); const V = this.view; if (!this.lp || Math.hypot(cam.x - this.lp.x, cam.z - this.lp.z) > 4 || this.dirty.size) { this.lp = cam.clone(); for (const m of [...this.fixed, ...this.dyn.values()]) { const b = m.geometry.boundingSphere, d = Math.hypot(b.center.x - cam.x, b.center.z - cam.z) - b.radius; m.visible = d < Math.max(V * 1.8, 90); m.castShadow = d < 90; } for (const s of this.signs || []) s.visible = s.position.distanceTo(cam) < 60; }
     for (const g of this.gates.values()) { const s = g.s, [a, b] = s.pts, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; let open = 0; for (const p of this.sim.players.values()) if (p.online && Math.hypot(p.x - mx, p.z - mz) < 3.4 && this.sim.friend(s.owner, p.id)) { open = ((p.x - mx) * -(b[1] - a[1]) + (p.z - mz) * (b[0] - a[0]) > 0 ? 1 : -1); break; } if (open && Math.abs(g.o) < .05) g.d = open; const t = open ? g.d : 0; g.o += (t - g.o) * Math.min(1, dt * 5); g.a.rotation.y = g.a.userData.r + g.o * 1.45; g.b.rotation.y = g.b.userData.r - g.o * 1.45; g.a.visible = g.b.visible = Math.hypot(mx - cam.x, mz - cam.z) < V; }
   }
   /** The six closest lamps light the ground around them after dark. */
@@ -61,7 +62,7 @@ export class Props {
   constructor(scene, sim, models, old) {
     this.scene = scene; this.sets = []; this.last = new THREE.Vector2(1e9, 0); this.lamps = []; const by = {}, at = (x, z) => sim.g.raw(x, z), put = (k, x, z, yaw, o = {}) => { const e = new THREE.Euler(o.rx || 0, yaw, o.rz || 0, 'YXZ'), s = o.s || 1; (by[k] ||= []).push({ x, z, m: new THREE.Matrix4().compose(new THREE.Vector3(x, (o.y ?? at(x, z)) + (o.dy || 0), z), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(s, s, s)), s }); };
     const S = { log: 1, stumpA: 1, stumpB: 1 }; for (const p of landmarks().props) {
-      if (['well', 'bench', 'hay', 'sign', 'rail'].includes(p.kind)) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw);
+      if (['well', 'bench', 'hay', 'sign', 'rail', 'parapet', 'windmill', 'lookout'].includes(p.kind)) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw);
       if (p.kind === 'fence') { const a = at(p.x - c * 1.15, p.z + n * 1.15), b = at(p.x + c * 1.15, p.z - n * 1.15); put('fence', p.x, p.z, p.yaw, { y: (a + b) / 2, rz: Math.atan2(b - a, 2.3) }); } else if (p.kind === 'streetlamp') { put(p.kind, p.x, p.z, p.yaw); this.lamps.push([p.x, at(p.x, p.z) + 3.35, p.z]); } else if (p.kind === 'tyre') put(p.kind, p.x, p.z, p.yaw, { rx: -Math.PI / 2, dy: .09 }); else if (p.kind === 'log') { const a = at(p.x - c * 1.5, p.z + n * 1.5), b = at(p.x + c * 1.5, p.z - n * 1.5); put(p.kind, p.x, p.z, p.yaw, { y: (a + b) / 2 + .16, rz: Math.atan2(b - a, 3) }); } else put(p.kind, p.x, p.z, p.yaw, { dy: S[p.kind] ? -.03 : 0 });
     }
     // rock faces frame the waterfall

@@ -11,7 +11,7 @@ export class Host {
   get humans() { return this.sim.list.filter(r => !r.bot && !r.botState); }
   setBots(n) { // extra bots go to sleep with their land intact, missing ones are created on free starter land
     const all = this.sim.list.filter(r => r.bot || r.botState); all.forEach((r, i) => { if (i < n && !r.bot) this.wake(r); if (i >= n && r.bot) { r.botState = r.bot.save(); r.bot = null; } this.sim.setOnline(r.id, i < n); });
-    for (let i = all.length; i < n; i++) { const s = this.sim.starters(1, { x: Math.cos(i * 2.2) * (90 + i * 42), z: Math.sin(i * 2.2) * (90 + i * 42) })[0]; if (!s) break; const r = this.sim.add({ name: BOT_NAMES[i % BOT_NAMES.length], color: (i + 1) % 8 + 1, look: { person: BOT_LOOKS[i % BOT_LOOKS.length] }, x: s.x, z: s.z, dir: i, id: this.sim.nextId }); r.bot = new Bot(this.sim, r.id); }
+    for (let i = all.length; i < n; i++) { const s = this.sim.starters(1, { x: Math.cos(i * 2.2) * (90 + i * 42), z: Math.sin(i * 2.2) * (90 + i * 42) }, true)[0]; if (!s) break; const r = this.sim.add({ name: BOT_NAMES[i % BOT_NAMES.length], color: (i + 1) % 8 + 1, look: { person: BOT_LOOKS[i % BOT_LOOKS.length] }, x: s.x, z: s.z, dir: i, id: this.sim.nextId }); r.bot = new Bot(this.sim, r.id); }
   }
   /** A valid token returns the same character with its land; anyone else gets a new one on free land. */
   join(session, { token, name, color, look, spot } = {}) {

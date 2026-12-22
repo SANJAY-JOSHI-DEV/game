@@ -40,12 +40,20 @@ export const PLACES = [
   { id: 'depot', name: 'Supply Depot', x: 560, z: 352, r: 34, common: 38 },
   { id: 'farm', name: 'Meadow Farm', x: 24, z: 448, r: 46, common: 50 },
   { id: 'watch', name: 'Hill Watch', x: -668, z: -96, r: 18, common: 22 },
+  { id: 'terrace', name: 'Sky Terrace', x: -180, z: 96, r: 46, common: 0, top: true },
 ];
 export const place = id => PLACES.find(p => p.id === id);
 export const HUT = PLACES[0], YARD = PLACES[1];
 export const LAKE = { x: -430, z: 306, r: 96 };
 /** Plateau stream that drops into the lake. y = water surface on the plateau. */
 export const FALLS = { x: -546, z: 306, y: 25.2, w: 5, spring: [-742, 338] };
+
+/** Round meadow on a rock with a stone parapet; a ramp leads down to the road in the south. Everyone may own land here. */
+export const TERRACE = { ...place('terrace'), y: 25, rim: 43.2, foot: -13, falls: [1.05, 2.1].map(a => ({ a })) };
+for (const f of TERRACE.falls) { f.dx = Math.sin(Math.PI + (f.a - 1.57) * 1.5); f.dz = Math.cos(Math.PI + (f.a - 1.57) * 1.5); f.x = TERRACE.x + f.dx * 47.5; f.z = TERRACE.z + f.dz * 47.5; f.px = TERRACE.x + f.dx * 61; f.pz = TERRACE.z + f.dz * 61; }
+/** Middle hill of the meadow: big oak, boulders and ferns. */
+const MOUND = [[0, 0, 2.6, 0], [3.1, 1.2, 1.7, 1], [-2.9, 1.7, 1.9, 2], [1.4, -3.3, 1.6, 2], [-2.2, -2.9, 1.35, 0], [4.6, -1.7, 1.1, 1], [-4.9, -.6, 1.15, 0], [.4, 4.4, 1.45, 1], [-24, 17, 1.5, 2], [-26.4, 15.2, .9, 1], [23, 20, 1.7, 0], [25.6, 18.4, 1.0, 2], [21.6, 22.8, .8, 1], [-19, -22, 1.2, 1], [28, -14, 1.35, 2], [30.4, -12, .8, 0], [-33, -3, 1.4, 0], [-31.5, -5.6, .8, 2], [12, 33, 1.25, 1], [-9, 35, 1.0, 0],
+  [51, -44, 1.5, 0], [44.5, -52.5, 1.2, 2], [52.6, -39.5, .9, 1], [36, -51, 1.0, 1], [-51.5, -44, 1.6, 1], [-45.5, -52, 1.1, 0], [-53, -40, .8, 2], [-36.5, -51, 1.1, 2]];
 
 /** Roads: smoothed control points, sampled every few metres and hashed for quick distance queries. */
 const track = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -57,6 +65,7 @@ const RAW = [
   { w: 1.8, p: [[262, 8], [300, -70], [282, -160], [330, -250], [392, -330], [452, -402]] },
   { w: 1.8, p: [[262, 8], [330, 80], [420, 130], [470, 220], [530, 290], [560, 352], [540, 440], [420, 500], [330, 512], [236, 500], [150, 476], [24, 448], [-50, 424]] },
   { w: 1.8, p: [[452, -402], [360, -470], [250, -486], [140, -500], [40, -470], [-60, -500]] },
+  { w: 1.9, p: [[-180, -14], [-180, 8], [-180, 30], [-180, 50], [-180, 64], [-178, 76]] },
 ];
 const catmull = p => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], n = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 6)); for (let k = 0; k < n; k++) { const t = k / n, q = j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); o.push([q(0), q(1)]); } } o.push(p[p.length - 1]); return o; };
 export const ROADS = RAW.map(r => ({ w: r.w, p: r.p.length > 40 ? r.p.flatMap((a, i) => { const b = r.p[i + 1]; return b ? [a, ...catmull([r.p[Math.max(0, i - 1)], a, b, r.p[Math.min(r.p.length - 1, i + 2)]]).filter(q => (q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1]) > 1 && (q[0] - b[0]) * (a[0] - b[0]) + (q[1] - b[1]) * (a[1] - b[1]) > 1)] : [a]; }) : catmull(r.p) }));
@@ -106,12 +115,21 @@ export function height(x, z) {
     if (k > .5) { const [sx, sz] = FALLS.spring, dx = FALLS.x - sx, dz = FALLS.z - sz, q = Math.min(1.1, Math.max(0, ((x - sx) * dx + (z - sz) * dz) / (dx * dx + dz * dz))), e = Math.hypot(x - sx - dx * q - 6 * Math.sin(q * 9) * (1 - q) * q * 4, z - sz - dz * q - 9 * Math.sin(q * 7) * (1 - q) * q * 4), w = FALLS.w / 2 + 9 * (1 - smooth(0, .1, q)); h = lerp(FALLS.y - .75, h, smooth(w * .6, w + 3.2, e)); }
     const fx = x - FALLS.x; if (fx > -4 && fx < 60) { const r = Math.abs(z - FALLS.z - 3 * noise(x / 13, 4.5, 69) * smooth(8, 20, fx)) / (7.5 + 2.2 * noise(x / 7, z / 7, 70) + .16 * Math.max(0, fx)), p = (1 - smooth(.62, 1.5, r)) * (1 - smooth(-2.2, 2.6, -fx)); if (p > 0) h = lerp(h, Math.min(h, -1.7 + .4 * noise(x / 5, z / 5, 73)), p); }   // plunge pool, open to the lake
   }
+  const tx = x - TERRACE.x, tz = z - TERRACE.z, tr = Math.hypot(tx, tz); if (tr < 124) {
+    const base = h, wob = 2.4 * noise(x / 11, z / 11, 81) + 1.1 * noise(x / 4.5, z / 4.5, 82), k = 1 - smooth(48.5 + wob, 55 + wob * 1.8 + 3 * noise(x / 19, z / 19, 83), tr), skirt = (1 - smooth(52, 92, tr)) * 4.6;
+    h = lerp(base + skirt * (.6 + .6 * noise(x / 13, z / 13, 84)), TERRACE.y + .55 * noise(x / 17, z / 17, 85) * smooth(46, 34, tr) + 1.5 * (1 - smooth(3, 9.5, tr)), k);
+    for (const f of TERRACE.falls) { const q = Math.hypot(x - f.px, z - f.pz); if (q < 13) h = lerp(h, Math.min(h, f.y ??= padFloor(f)) - 1.5 * (1 - smooth(2.5, 7.4, q)), (1 - smooth(7.2, 13, q)) * (1 - k)); }
+    const t = (tz + 43) / (TERRACE.foot - TERRACE.z + 43); if (t > -.1 && Math.abs(tx) < 26 && tz < 0) { const e = Math.min(1, Math.max(0, t)), H = lerp(TERRACE.y, rampFoot(), e * (.75 + .25 * e)); h = lerp(h, H, (1 - smooth(4.4, 12.5 - 4 * e, Math.abs(tx) + 1.2 * noise(x / 6, z / 6, 86))) * (1 - smooth(1, 1.16, t))); }
+  }
   const w = riverW(z), bank = smooth(w * .55, w + 26, rx);                  // carve the river bed
   h = lerp(-2.4 + .5 * noise(x / 9, z / 9, 77), h, bank);
   const pd = pathDist(x, z); if (pd < 2.2) h -= .16 * (1 - smooth(.9, 2.2, pd));   // worn track
-  for (const p of PLACES) { const q = p.r * 1.75, dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < q * q) h = lerp(h, padHeight(p), 1 - smooth(p.r * .8, q, Math.sqrt(dx * dx + dz * dz))); }
+  for (const p of PLACES) { if (p.top) continue; const q = p.r * 1.75, dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < q * q) h = lerp(h, padHeight(p), 1 - smooth(p.r * .8, q, Math.sqrt(dx * dx + dz * dz))); }
   return h;
 }
+let foot; const rampFoot = () => foot ??= rolling(TERRACE.x, TERRACE.foot, Math.hypot(TERRACE.x, TERRACE.foot)), padFloor = f => rolling(f.px, f.pz, Math.hypot(f.px, f.pz)) + 1.6;
+/** Water level of the two ponds under the terrace. */
+export const pondY = f => (f.y ??= padFloor(f)) - .42;
 const pads = new Map();
 export function padHeight(p) { let v = pads.get(p); if (v === undefined) { v = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p.x + a * p.r, z = p.z + b * p.r, d = Math.hypot(x, z); v += d > 230 ? lerp(Math.min(rolling(x, z, d), 7), rolling(x, z, d), smooth(24, 230, Math.abs(x - riverX(z)))) : rolling(x, z, d); } v = Math.max(3.2, v / 5) + (p.id === 'fort' ? 5 : 0); pads.set(p, v); } return v; }
 
@@ -122,9 +140,10 @@ export function cover(x, z, h, slope) {
   const pd = pathDist(x, z), n = noise(x / 5.3, z / 5.3, 61) * .5 + noise(x / 1.9, z / 1.9, 62) * .25;
   let dirt = 1 - smooth(.7, 2.1, pd + n * 1.3);
   dirt = Math.max(dirt, .85 * smooth(.42, .62, fbm(x / 21, z / 21, 2, 63) + .1 * n));
-  for (const p of PLACES) { const e = Math.hypot(x - p.x, z - p.z); if (e < p.r * 1.3) dirt = Math.max(dirt, (p.r > 20 ? .62 * smooth(-.25, .25, noise(x / 11, z / 11, 71) + .3 * smooth(p.r * .8, p.r * .2, e)) : 1) * (1 - smooth(p.r * .55, p.r * 1.15, e + n * 4))); }
+  for (const p of PLACES) { if (p.top) continue; const e = Math.hypot(x - p.x, z - p.z); if (e < p.r * 1.3) dirt = Math.max(dirt, (p.r > 20 ? .62 * smooth(-.25, .25, noise(x / 11, z / 11, 71) + .3 * smooth(p.r * .8, p.r * .2, e)) : 1) * (1 - smooth(p.r * .55, p.r * 1.15, e + n * 4))); }
   dirt = Math.max(dirt, 1 - smooth(.25, 1.1, h + n * .5));             // damp shore
-  const forest = smooth(.35, .8, forestDensity(x, z) + n * .25) * (1 - dirt);
+  const te = Math.hypot(x - TERRACE.x, z - TERRACE.z); if (te < 47) dirt = Math.min(dirt, pd < 2.6 && te > 20 ? dirt : .25 * smooth(.3, .6, noise(x / 9, z / 9, 87))); for (const f of TERRACE.falls) dirt = Math.max(dirt, 1 - smooth(6.4, 8.6, Math.hypot(x - f.px, z - f.pz) + n * 2));
+  const forest = Math.max(smooth(.35, .8, forestDensity(x, z) + n * .25) * (te < 47 ? 0 : 1), 1 - smooth(3, 5.5, te + n * 3)) * (1 - dirt);
   const alt = smooth(190, 420, h + n * 60);
   const rock = Math.max(smooth(.52, .86, slope + n * .10), alt * smooth(.22, .5, slope) );
   const grass = Math.max(0, 1 - dirt * 1.15) * (1 - rock) * (1 - forest * .6) * smooth(.35, 1.2, h) * (.72 + .28 * smooth(-.4, .5, noise(x / 17, z / 17, 64)));
@@ -157,13 +176,14 @@ export function scatterTile(tx, tz) {
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) for (let k = 0; k < K; k++) {
     n++; const ci = tx * 8 + i, cj = tz * 8 + j, x = (ci + hash(ci, cj, 100 + k)) * S, z = (cj + hash(ci, cj, 200 + k)) * S, u = hash(ci, cj, 300 + k), d = Math.hypot(x, z);
     if (u > .46 && u < .955) continue; if (d < 13 || pathDist(x, z) < 2.7) continue; let bad = false;
-    for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < p.r + 1) { bad = true; break; } if (bad || (common(x, z) && deckNear(x, z))) continue;
+    for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < p.r + 1) { bad = true; break; } if (!bad && Math.abs(x - TERRACE.x) < 90 && Math.abs(z - TERRACE.z) < 124) for (const f of TERRACE.falls) { const u = (x - f.px) * f.dx + (z - f.pz) * f.dz, v = Math.abs((z - f.pz) * f.dx - (x - f.px) * f.dz); if (u > -16 && u < 44 && v < 13 + Math.max(0, u) * .3) bad = true; } if (bad || (common(x, z) && deckNear(x, z))) continue;
     const f = forestDensity(x, z), tree = u < .024 + .33 * f * f + .1 * smooth(960, 1080, d) * f, rock = !tree && u > .980 - .016 * f; if (!tree && !rock) continue;
     const h = height(x, z); if (h < .9 || h > 430) continue; const yaw = hash(ci, cj, 400 + k) * 6.283, s = hash(ci, cj, 500 + k), id = `${tx},${tz},${n}`;
     const slope = Math.hypot(height(x + 1.5, z) - h, height(x, z + 1.5) - h) / 1.5;
     if (tree) { if (slope > .75) continue; const pine = hash(ci, cj, 600 + k) < smooth(16, 70, h) * .85 + smooth(.1, .5, noise(x / 210, z / 210, 93)) * .55; out.push({ id, x, y: h, z, kind: pine ? 'pine' : s > .45 ? 'oakA' : 'oakB', scale: pine ? .75 + s * .7 : .82 + s * .42, yaw, r: pine ? .3 : .42 }); }
     else { const sc = .45 + 1.5 * s ** 2.2; out.push({ id, x, y: h, z, kind: 'rock' + ((hash(ci, cj, 700 + k) * 3) | 0), scale: sc, yaw, r: sc * .95 }); }
   }
+  if (Math.abs(tx * TILE + 32 - TERRACE.x) < 80 && Math.abs(tz * TILE + 32 - TERRACE.z) < 80) MOUND.forEach(([u, v, sc, k], i) => { const x = TERRACE.x + u, z = TERRACE.z + v; if (Math.floor(x / TILE) !== tx || Math.floor(z / TILE) !== tz) return; const yaw = hash(i, 5, 701) * 6.283, id = `${tx},${tz},${900 + i}`; out.push(i ? { id, x, y: height(x, z) - .12 * sc, z, kind: 'rock' + k, scale: sc, yaw, r: sc * .95 } : { id, x, y: height(x, z) - .1, z, kind: 'oakA', scale: 1.42, yaw, r: .7 }); });
   return out;
 }
 const deckNear = (x, z) => BRIDGES.some(b => Math.hypot(x - b.x, z - b.z) < b.len / 2 + 6);
