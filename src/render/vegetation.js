@@ -38,7 +38,7 @@ export class Grass {
         float wide=1.+smoothstep(6.,34.,distance(root,cameraPosition.xz))*2.6;
         vec2 bend=dr*blade.w*t*t*H+gust(root)*t*t*H*.75; vec2 away=root-uRun.xz; float rd=length(away); bend+=away/max(rd,.05)*smoothstep(.75,.1,rd)*t*H*1.1; float press=1.-.55*smoothstep(.6,.1,rd);
         transformed=vec3(root.x+bend.x-dr.y*position.x*wide,fieldH(root)-.03+t*H*press*(1.-.25*dot(bend,bend)/max(H*H,.01)),root.y+bend.y+dr.x*position.x*wide); if(keep<.02)transformed=vec3(0.,-99.,0.);
-        vG=vec3(t,off.w,cv.g); vec3 tn;float tc,tl; territory(root,tn,tc,tl); vB=tn*max(tc*mix(1.,.24,uSubtle),min(tl,1.)*.6); vNy=.8;`,
+        vG=vec3(t,off.w,cv.g); vec3 tn;float tc,tl; territory(root,tn,tc,tl); vB=tn*max(tc*.17*uSubtle,min(tl,1.)*.6); vNy=.8;`,
       head: 'varying vec3 vG; varying vec3 vB; varying float vNy; uniform vec4 uC;',
       map: /* glsl */`{ vec3 gt=grassTint(vW.xz); vec3 b0=vec3(.034,.052,.014),b1=vec3(.165,.205,.055); vec3 c=mix(b0,b1,vG.x)*gt*(.72+.62*vG.y); c=mix(c,vec3(.24,.19,.085)*(.35+.65*vG.x),step(.86,vG.y)*.75);
         float o=max(vB.r,max(vB.g,vB.b)); float l=dot(c,vec3(.3,.55,.15)); if(o>.01)c=mix(c,(vB/o)*(l*2.2+.008)+c*.18,min(o,1.)*.74); diffuseColor.rgb=c; }`,
@@ -71,7 +71,7 @@ export class Flora {
         float S=.7+.6*fract(off.w*7.3+off.z*3.1); vec2 sz=SZ[int(k)]*S; float a=off.w*50.; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec2 q=R*position.xz*sz.x; vec2 bn=gust(w)*position.y*position.y*sz.y*.4; vec2 aw=w-uRun.xz; float rd=length(aw); bn+=aw/max(rd,.05)*smoothstep(.9,.2,rd)*position.y*sz.y*.6;
         transformed=keep<.5?vec3(0.,-99.,0.):vec3(w.x+q.x+bn.x,y0-.04+position.y*sz.y,w.y+q.y+bn.y); vMapUv=(vec2(mod(k,4.),k<4.?1.:0.)+vec2(uv.x*.98+.01,uv.y*.97+.015))*vec2(.25,.5); vF=vec3(position.y,off.z,1.-step(3.5,k)*step(k,4.5)); vNy=.7;`,
       head: 'varying vec3 vF; varying float vNy; uniform vec4 uC;',
-      map: `#include <map_fragment>\n{ vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))); diffuseColor.a*=1.+mip*.28; vec3 tn;float tc,tl; territory(vW.xz,tn,tc,tl); diffuseColor.rgb*=1.15; float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,min(l,.16)*tn*1.8+diffuseColor.rgb*.16,tc*mix(.5,.22,uSubtle)*vF.z); }`,
+      map: `#include <map_fragment>\n{ vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))); diffuseColor.a*=1.+mip*.28; vec3 tn;float tc,tl; territory(vW.xz,tn,tc,tl); diffuseColor.rgb*=1.15; float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,min(l,.16)*tn*1.8+diffuseColor.rgb*.16,tc*.22*uSubtle*vF.z); }`,
       normal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);', ao: LEAF_LIGHT('(.40+.60*vF.x)', '1.5'),
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.scene.add(this.mesh);

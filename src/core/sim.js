@@ -154,5 +154,5 @@ export class Sim {
   }
 }
 const clean = n => String(n).replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Player';
-const cleanLook = l => ({ who: l?.who === 'female' ? 'female' : 'male', outfit: num(Math.round(l?.outfit), 0, 9), skin: num(Math.round(l?.skin), 0, 5), hair: num(Math.round(l?.hair), 0, 5) });
+const cleanLook = l => ({ who: l?.who === 'female' ? 'female' : 'male', outfit: num(Math.round(l?.outfit), 0, 9), skin: num(Math.round(l?.skin), 0, 5), hair: num(Math.round(l?.hair), 0, 5), extra: num(Math.round(l?.extra ?? 1), 0, 2) });
 export { tkey, BRIDGES, pathDist, perimeter };
