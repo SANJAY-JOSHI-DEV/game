@@ -18,7 +18,7 @@ import { Sound } from './audio.js';
 const Q = {
   low: { px: 1.0, min: .6, msaa: 0, post: false, shadow: 1024, sr: 26, tex: 512, tufts: 4800, gr: 14, blades: 5, flora: 1500, fr: 32, lod: .62, k: 1.15, treeShadow: false, refl: false },
   medium: { px: 1.35, min: .62, msaa: 2, post: true, shadow: 1536, sr: 34, tex: 512, tufts: 11000, gr: 18, blades: 7, flora: 4200, fr: 46, lod: .8, k: 1.4, treeShadow: true, refl: false },
-  high: { px: 1.8, min: .7, msaa: 4, post: true, shadow: 2048, sr: 44, tex: 1024, tufts: 20000, gr: 27, blades: 8, flora: 9000, fr: 64, lod: 1.1, k: 1.7, treeShadow: true, refl: true },
+  high: { px: 1.8, min: .7, msaa: 4, post: true, shadow: 2048, sr: 44, tex: 1024, tufts: 21000, gr: 25, blades: 8, flora: 9000, fr: 64, lod: 1.1, k: 1.7, treeShadow: true, refl: true },
 };
 const params = new URLSearchParams(location.search);
 const store = { get: k => { try { return localStorage.getItem('kabza.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('kabza.' + k, v); } catch { /* private mode */ } } };
@@ -128,7 +128,7 @@ async function boot() {
     }
     const p = mine.root.position; U.uRun.value.set(p.x, p.y, p.z, trails.get(me.id).state === 1 ? 1 : .15); camera3(dt, p.x, p.y, p.z); camera.getWorldDirection(dir); foc.set(p.x + dir.x * q.sr * .45, p.y, p.z + dir.z * q.sr * .45); sky.update(dt, foc); view.update(dt);
     if (tk++ % 12 === 0) terrain.update(camera.position.x, camera.position.z); grass.update(camera.position, dir); plants.update(camera.position, dir); forest.update(camera.position); fx.flush(); if (S.mode !== 'home') hud.update(dt, sim, me, trails, cam.yaw);
-    renderer.info.reset(); renderer.toneMappingExposure = sky.exposure * 1.5; water.reflect(renderer, camera, [grass.mesh, plants.mesh, fx.m, ...Object.keys(forest.near).filter(k => k.includes('0')).map(k => forest.near[k])]); if (q.post) post.render(scene, camera, sky.exposure, S.hurt); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
+    renderer.info.reset(); renderer.toneMappingExposure = sky.exposure * .56; water.reflect(renderer, camera, [grass.mesh, plants.mesh, fx.m, ...Object.keys(forest.near).filter(k => k.includes('0')).map(k => forest.near[k])]); if (q.post) post.render(scene, camera, sky.exposure, S.hurt); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
   }
   /** Keeps the frame rate up: resolution drops first, then (auto mode) the quality level. */
   function adapt(ms) {

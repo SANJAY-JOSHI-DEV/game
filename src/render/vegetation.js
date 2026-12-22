@@ -33,7 +33,7 @@ export class Grass {
       key: 'grass', vertHead: `attribute vec4 off,blade; uniform vec4 uC; varying vec3 vG; varying vec3 vB; varying float vNy; ${VHEAD}`,
       vert: /* glsl */`
         float L=uC.z*2.; vec2 w=off.xy*L; w+=floor((uC.xy-w)/L+.5)*L; float ca=cos(off.z*6.283),sa=sin(off.z*6.283); vec2 rt=mat2(ca,sa,-sa,ca)*blade.xy; vec2 root=w+rt;
-        vec4 cv=fieldC(root); float dd=length((root-uC.xy)/uC.z); float keep=smoothstep(1.,.72,dd)*smoothstep(off.w*.42,off.w*.42+.22,cv.a)*step(abs(root.x),255.)*step(abs(root.y),255.);
+        vec4 cv=fieldC(root); float dd=length((root-uC.xy)/uC.z); float keep=smoothstep(1.,.86,dd)*smoothstep(off.w*.42,off.w*.42+.22,cv.a)*step(abs(root.x),255.)*step(abs(root.y),255.);
         float H=(.20+.26*cv.a)*(.75+.5*off.w)*keep*(.75+.5*texture2D(uNoise,root*.043).a); float t=position.y; float yw=blade.z+off.z*6.283; vec2 dr=vec2(cos(yw),sin(yw));
         float wide=1.+smoothstep(6.,34.,distance(root,cameraPosition.xz))*2.6;
         vec2 bend=dr*blade.w*t*t*H+gust(root)*t*t*H*.75; vec2 away=root-uRun.xz; float rd=length(away); bend+=away/max(rd,.05)*smoothstep(.75,.1,rd)*t*H*1.1; float press=1.-.55*smoothstep(.6,.1,rd);
@@ -47,7 +47,7 @@ export class Grass {
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.scene.add(this.mesh);
   }
-  update(cam, dir) { const c = this.uni.uC.value, k = c.z * .72, l = Math.hypot(dir.x, dir.z) || 1; c.x = cam.x + dir.x / l * k; c.y = cam.z + dir.z / l * k; }
+  update(cam, dir) { const c = this.uni.uC.value, k = c.z * .55, l = Math.hypot(dir.x, dir.z) || 1; c.x = cam.x + dir.x / l * k; c.y = cam.z + dir.z / l * k; }
   dispose() { if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh = null; } }
 }
 
@@ -76,7 +76,7 @@ export class Flora {
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.scene.add(this.mesh);
   }
-  update(cam, dir) { const c = this.uni.uC.value, k = c.z * .7, l = Math.hypot(dir.x, dir.z) || 1; c.x = cam.x + dir.x / l * k; c.y = cam.z + dir.z / l * k; }
+  update(cam, dir) { const c = this.uni.uC.value, k = c.z * .6, l = Math.hypot(dir.x, dir.z) || 1; c.x = cam.x + dir.x / l * k; c.y = cam.z + dir.z / l * k; }
 }
 
 const KINDS = ['oakA', 'oakB', 'pine'], VIEWS = 4, CELL = 256;

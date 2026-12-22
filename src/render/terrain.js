@@ -9,7 +9,7 @@ void addLayer(float l,float w,vec2 uv,vec2 dx,vec2 dy,inout vec3 a,inout vec3 n,
 
 export class Terrain {
   constructor(scene, chunkSource, arrays) {
-    this.scene = scene; this.src = chunkSource; this.chunks = new Map(); this.pending = new Set(); this.k = 1.5; this.group = new THREE.Group(); scene.add(this.group);
+    this.scene = scene; this.src = chunkSource; this.chunks = new Map(); this.pending = new Set(); this.k = 1.5; this.tick = 0; this.group = new THREE.Group(); scene.add(this.group);
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.userData.uniforms = { uGA: { value: arrays.a }, uGN: { value: arrays.n } };
     this.mat = patch(m, {
       key: 'terrain', vertHead: 'attribute vec4 cover; varying vec4 vC; varying vec3 vN;', vert: 'vC=cover; vN=normal;',
@@ -47,7 +47,7 @@ export class Terrain {
   build(key, d) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3, true)); g.setAttribute('cover', new THREE.BufferAttribute(d.cov, 4, true)); g.setIndex(this.index(d.n));
     g.boundingBox = new THREE.Box3(new THREE.Vector3(0, d.min, 0), new THREE.Vector3(d.size, d.max, d.size)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const m = new THREE.Mesh(g, this.mat); m.position.set(d.x, 0, d.z); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.visible = false; this.group.add(m); this.chunks.set(key, m);
+    const m = new THREE.Mesh(g, this.mat); m.position.set(d.x, 0, d.z); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.visible = false; m.userData.t = this.tick; this.group.add(m); this.chunks.set(key, m);
   }
   /** Wanted leaves for the current focus. A parent stays visible until all its children have arrived. */
   update(x, z) {
@@ -63,9 +63,9 @@ export class Terrain {
       want.push(key);
     };
     for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) visit(i * R, j * R, R);
-    const set = new Set(want); for (const [k, m] of this.chunks) { m.visible = set.has(k); if (m.visible) m.userData.t = this.tick; }
-    this.tick = (this.tick || 0) + 1;
-    if (this.chunks.size > 420) for (const [k, m] of this.chunks) if (!m.visible && this.tick - (m.userData.t || 0) > 40 && +k.split(',')[2] < 1024) { this.group.remove(m); m.geometry.dispose(); this.chunks.delete(k); }
+    const set = new Set(want); for (const [k, m] of this.chunks) { m.visible = set.has(k); }
+    this.tick++;
+    if (this.chunks.size > 420) for (const [k, m] of this.chunks) if (!m.visible && this.tick - m.userData.t > 40  /* every tile of the walk above counts as used, visible or not */ && +k.split(',')[2] < 1024) { this.group.remove(m); m.geometry.dispose(); this.chunks.delete(k); }
   }
-  request(key, x, z, size) { if (this.chunks.has(key) || this.pending.has(key)) return; this.pending.add(key); this.src(x, z, size).then(d => { this.pending.delete(key); this.build(key, d); }); }
+  request(key, x, z, size) { const c = this.chunks.get(key); if (c) { c.userData.t = this.tick; return; } if (this.pending.has(key)) return; this.pending.add(key); this.src(x, z, size).then(d => { this.pending.delete(key); this.build(key, d); }); }
 }

@@ -12,7 +12,7 @@ export class Runner {
   }
   material(m) {
     m.userData.uniforms = { uCloth: this.uCloth, uNeon: this.uNeon }; const h = 'uniform vec3 uCloth,uNeon;', rim = 'reflectedLight.indirectDiffuse*=1.0;';
-    if (m.name === 'cloth') return patch(m, { key: 'cloth', head: h, map: '{ vec4 tx=texture2D(map,vMapUv); float g=dot(tx.rgb,vec3(.33)); diffuseColor.rgb=mix(tx.rgb*.80,uCloth*g*2.15+g*g*.02,tx.a); }' });
+    if (m.name === 'cloth') return patch(m, { key: 'cloth', head: h, map: '{ vec4 tx=texture2D(map,vMapUv); float g=dot(tx.rgb,vec3(.33)); diffuseColor.rgb=mix(tx.rgb*.80,uCloth*g*2.7+g*g*.05,tx.a); }' });
     if (m.name === 'backpack') return patch(m, { key: 'backpack', head: h, map: 'vec4 bx=texture2D(map,vMapUv); diffuseColor.rgb=bx.rgb*.9;', emissive: 'totalEmissiveRadiance+=uGl*uNeon*bx.a*3.2;' });
     if (m.name === 'skin') return patch(m, { key: 'skin', head: h, map: '#include <map_fragment>\ndiffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15))),diffuseColor.rgb,.70)*vec3(.80,.78,.79);', ao: '{ float w=max(0.,dot(normal,normalize(vViewPosition))); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.05,.018,.012)*(1.-w)*uAmbSky; }' });
     if (m.name === 'gloves') return patch(m, { key: 'gloves', head: h });

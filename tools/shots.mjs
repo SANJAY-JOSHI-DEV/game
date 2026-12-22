@@ -1,6 +1,6 @@
 // Screenshot runner. usage: node tools/shots.mjs <outdir> <query> <width> <height> <shot,shot,...>
 import { open } from './browser.mjs';
-const [, , out, query, w, h, list] = process.argv, t0 = Date.now(); const { p, close } = await open('index.html?debug&fixed&' + query, +w, +h); const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
+const [, , out, query, w, h, list] = process.argv, t0 = Date.now(); const { p, close } = await open('index.html?debug&fixed&' + query, +w, +h, { deviceScaleFactor: +(process.env.DPR || 1) }); const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
 await p.waitForFunction('window.K&&K.S.mode=="home"', null, { timeout: 80000 }).catch(async () => log('NOT READY', await p.evaluate('document.getElementById("loadmsg").textContent'))); log('ready');
 const settle = () => p.evaluate(async () => { K.S.manual = true; for (let i = 0; i < 200; i++) { K.terrain.update(K.camera.position.x, K.camera.position.z); if (!K.terrain.pending.size && i > 3) break; await new Promise(r => setTimeout(r, 15)); } });
 // runs the match along a list of [angle, seconds] without drawing every step
