@@ -1,0 +1,10 @@
+{
+  // One Cloudflare Worker serves the game's files and the online rooms. See docs/ONLINE.md.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kabza-kar",
+  "main": "server/index.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": ".", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "KabzaRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KabzaRoom"] }]
+}

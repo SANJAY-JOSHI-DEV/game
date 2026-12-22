@@ -15,6 +15,7 @@ export const STEP = 1 / 30, SPEED = { walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP =
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
 export const COLORS = 8;
 const TURN = 8, PAD = .3, BUSY = { spade: 1.0, axe: .95, pick: 1.05, hammer: .85 }, HIT = .45, BAG = 400;
+const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', enter: 'cmdEnter', exit: 'cmdExit', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay' };
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const num = (v, a, b, d = 0) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), no = why => ({ ok: false, why }), yes = o => ({ ok: true, ...o });
 
@@ -112,7 +113,7 @@ export class Sim {
   input(id, i) { const r = this.get(id); if (!r || !i) return; r.want.a = wrap(num(i.a, -1e3, 1e3)); r.want.m = num(i.m, 0, 1); r.want.s = !!i.s; r.want.th = num(i.th, -1, 1); r.want.st = num(i.st, -1, 1); }
   command(id, c) {
     const r = this.get(id); if (!r || !r.online || !c || typeof c !== 'object') return no('Not in this world');
-    const f = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', enter: 'cmdEnter', exit: 'cmdExit', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay' }[c.t]; return f ? this[f](r, c) : no('Unknown command');
+    const f = typeof c.t === 'string' && Object.hasOwn(ORDERS, c.t) && ORDERS[c.t]; return f ? this[f](r, c) : no('Unknown command');
   }
   /** Spoken words: anyone in earshot hears them; bots think about an answer. */
   cmdSay(r, c) { const text = tidy(c.text); if (!text) return no('Write something first'); if (r.said > this.time) return no('One message at a time'); r.said = this.time + .9; this.emit({ type: 'chat', id: r.id, text, x: r.x, z: r.z }); if (!r.bot) for (const p of this.players.values()) if (p.bot && p.online) { const d = Math.hypot(p.x - r.x, p.z - r.z), called = text.toLowerCase().includes(p.name.toLowerCase()); if (c.to === p.id ? d < HEAR * 2 : called ? d < 60 : d < HEAR && !c.to) p.bot.hear(this, p, r, text, d - (called ? 100 : 0)); } return yes(); }
@@ -189,13 +190,17 @@ export class Sim {
   step() {
     this.time += STEP; this.tick++; this.stepCars(); this.stepBalls(); if (this.tick % 15 === 0) for (const r of this.players.values()) if (r.online && !r.bot) this.checkGoal(r); this.shove(); for (const r of this.players.values()) {
       if (!r.online || r.car) continue; r.px = r.x; r.pz = r.z; r.py = r.y; r.pdir = r.dir; if (r.bot) r.bot.step(r, this); if (r.busy > 0) { r.busy -= STEP; if (r.act && (r.act.t -= STEP) <= 0) this.strike(r); }
-      const w = r.want, act = r.busy > 0, m = act ? 0 : w.m; if (m > .08 || act) r.emote = null; let top = m < .08 ? 0 : w.s ? SPEED.sprint : m < .55 ? SPEED.walk * Math.max(.6, m / .55) : SPEED.walk + (SPEED.jog - SPEED.walk) * Math.min(1, (m - .55) / .3);
-      if (top && !r.air) { const q = this.g.at(r.x + Math.sin(r.dir) * .8, r.z + Math.cos(r.dir) * .8) - this.g.at(r.x, r.z); top *= Math.max(.6, Math.min(1.08, 1 - q * (q > 0 ? .5 : .1))); if (!this.g.onDeck(r.x, r.z) && this.g.raw(r.x, r.z) < 0) top *= .55; const off = Math.abs(wrap(w.a - r.dir)); if (off > 1.2) top *= .4; else if (off > .5) top *= 1 - (off - .5) * .5; }
-      r.speed += r.air ? Math.max(-1.6 * STEP, Math.min(2.4 * STEP, top - r.speed)) : Math.max(-(act ? 16 : r.speed > 4.6 ? 9 : 11) * STEP, Math.min((r.speed < 1.6 ? 7.5 : r.speed < 4 ? 6 : 3.6) * STEP, top - r.speed)); if (r.speed < .02 && !top) r.speed = 0;
-      const aim = act && r.face !== undefined ? r.face : top ? w.a : r.dir, d = wrap(aim - r.dir), k = r.air ? 1.8 : r.speed > 4.6 ? 4.6 : r.speed > 2 ? 6 : TURN; r.yaw += (Math.max(-k, Math.min(k, d * 9)) - r.yaw) * .34; if (Math.abs(d) < .004 && Math.abs(r.yaw) < .05) r.yaw = 0; const t = r.yaw * STEP; r.dir = wrap(r.dir + t); if (!act) r.face = undefined;
-      if (r.speed > 0) this.slide(r); this.fall(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
+      this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
     }
     if (this.tick % 150 === 0) for (const [id, t] of this.gone) if (this.time - t > REGROW) { const [tx, tz] = id.split(',').map(Number), o = this.g.trees(tx, tz).find(q => q.id === id); if (!o || this.list.some(p => p.online && Math.hypot(p.x - o.x, p.z - o.z) < 14) || this.touching(o.x, o.z) || this.land.get(o.x, o.z)) continue; this.gone.delete(id); this.emit({ type: 'regrow', item: o }); }
+  }
+  /** One step of one body: speed, turning, sliding along obstacles, gravity. Phones run the same code to predict their own character. */
+  walk(r) {
+    const w = r.want, act = r.busy > 0, m = act ? 0 : w.m; if (m > .08 || act) r.emote = null; let top = m < .08 ? 0 : w.s ? SPEED.sprint : m < .55 ? SPEED.walk * Math.max(.6, m / .55) : SPEED.walk + (SPEED.jog - SPEED.walk) * Math.min(1, (m - .55) / .3);
+    if (top && !r.air) { const q = this.g.at(r.x + Math.sin(r.dir) * .8, r.z + Math.cos(r.dir) * .8) - this.g.at(r.x, r.z); top *= Math.max(.6, Math.min(1.08, 1 - q * (q > 0 ? .5 : .1))); if (!this.g.onDeck(r.x, r.z) && this.g.raw(r.x, r.z) < 0) top *= .55; const off = Math.abs(wrap(w.a - r.dir)); if (off > 1.2) top *= .4; else if (off > .5) top *= 1 - (off - .5) * .5; }
+    r.speed += r.air ? Math.max(-1.6 * STEP, Math.min(2.4 * STEP, top - r.speed)) : Math.max(-(act ? 16 : r.speed > 4.6 ? 9 : 11) * STEP, Math.min((r.speed < 1.6 ? 7.5 : r.speed < 4 ? 6 : 3.6) * STEP, top - r.speed)); if (r.speed < .02 && !top) r.speed = 0;
+    const aim = act && r.face !== undefined ? r.face : top ? w.a : r.dir, d = wrap(aim - r.dir), k = r.air ? 1.8 : r.speed > 4.6 ? 4.6 : r.speed > 2 ? 6 : TURN; r.yaw += (Math.max(-k, Math.min(k, d * 9)) - r.yaw) * .34; if (Math.abs(d) < .004 && Math.abs(r.yaw) < .05) r.yaw = 0; const t = r.yaw * STEP; r.dir = wrap(r.dir + t); if (!act) r.face = undefined;
+    if (r.speed > 0) this.slide(r); this.fall(r);
   }
   /** People do not stand inside each other: overlapping bodies push apart, the slower one gives way. */
   shove() { const l = this.list.filter(r => r.online && !r.car); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > .62 || Math.abs(a.y - b.y) > 1.5) continue; const nx = d ? dx / d : 1, nz = d ? dz / d : 0, q = Math.min(.05, (.62 - d) / 2); for (const [r, s] of [[a, -1], [b, 1]]) { const x = r.x + nx * q * s, z = r.z + nz * q * s; if (this.open(r, x, z)) { r.x = x; r.z = z; } } } }

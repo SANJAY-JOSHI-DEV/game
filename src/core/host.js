@@ -1,5 +1,5 @@
 // Owns one world instance: who is in it, which session may control which character, bots, saving. The page uses it in-process;
-// the online server (stage 3) puts a socket in front of the same join/message/leave calls.
+// an online room (room.js) puts a socket in front of the same join/message/leave calls.
 import { Sim } from './sim.js';
 import { Bot, BOT_NAMES } from './bots.js';
 const BOT_LOOKS = [11, 2, 13, 8, 16, 1, 12, 7, 10, 4, 17, 9];
@@ -29,7 +29,5 @@ export class Host {
     for (const r of this.sim.list) if (r.id !== id && (r.bot || r.botState) && taken.has(r.color)) { const free = [1, 2, 3, 4, 5, 6, 7, 8].filter(c => !taken.has(c)).sort((a, b) => used(a) - used(b))[0]; if (free) this.sim.cmdLook(r, { look: r.look, color: free }); }
   }
   step() { this.sim.step(); }
-  /** State a remote client needs about characters within `radius` (interest management). */
-  snapshot(session, radius = 260) { const me = this.sim.get(this.sessions.get(session)); if (!me) return null; return { time: this.sim.time, you: me.id, inv: me.inv, players: this.sim.list.filter(r => r.online && Math.hypot(r.x - me.x, r.z - me.z) < radius).map(r => ({ id: r.id, name: r.name, bot: !!r.bot, color: r.color, look: r.look, x: r.x, z: r.z, dir: r.dir, speed: r.speed, tool: r.tool, busy: r.busy })) }; }
   save() { return { world: this.sim.save(), tokens: [...this.tokens] }; }
 }
