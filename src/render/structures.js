@@ -52,7 +52,7 @@ export class Structures {
     for (const g of this.gates.values()) { const s = g.s, [a, b] = s.pts, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; let open = 0; for (const p of this.sim.players.values()) if (p.online && Math.hypot(p.x - mx, p.z - mz) < 3.4 && this.sim.friend(s.owner, p.id)) { open = ((p.x - mx) * -(b[1] - a[1]) + (p.z - mz) * (b[0] - a[0]) > 0 ? 1 : -1); break; } if (open && Math.abs(g.o) < .05) g.d = open; const t = open ? g.d : 0; g.o += (t - g.o) * Math.min(1, dt * 5); g.a.rotation.y = g.a.userData.r + g.o * 1.45; g.b.rotation.y = g.b.userData.r - g.o * 1.45; g.a.visible = g.b.visible = Math.hypot(mx - cam.x, mz - cam.z) < V; }
   }
   /** The six closest lamps light the ground around them after dark. */
-  light(p, night) { this.lt = (this.lt || 0) + 1; if (this.lt % 15 !== 1) return; const n = []; if (night > .02) for (const l of [...this.lamps, ...[...this.dynLamps.values()].flat()]) { const d = (l[0] - p.x) ** 2 + (l[2] - p.z) ** 2; if (d < 6400) n.push([d, l]); } n.sort((a, b) => a[0] - b[0]); U.uLamp.value.forEach((u, i) => n[i] ? u.set(...n[i][1], night * 5.5 * (1 - smooth(3000, 6400, n[i][0]))) : u.set(0, -999, 0, 0)); }
+  light(p, night, more) { this.lt = (this.lt || 0) + 1; if (this.lt % 15 !== 1) return; const n = []; if (night > .02) for (const l of [...this.lamps, ...[...this.dynLamps.values()].flat(), ...(more ? [...more.values()].flat() : [])]) { const d = (l[0] - p.x) ** 2 + (l[2] - p.z) ** 2; if (d < 6400) n.push([d, l]); } n.sort((a, b) => a[0] - b[0]); U.uLamp.value.forEach((u, i) => n[i] ? u.set(...n[i][1], night * 5.5 * (1 - smooth(3000, 6400, n[i][0]))) : u.set(0, -999, 0, 0)); }
   dispose() { this.scene.remove(this.group); this.group.traverse(o => o.isMesh && o.geometry.dispose()); }
 }
 
