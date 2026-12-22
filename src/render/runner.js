@@ -19,11 +19,13 @@ const RIM = 'vec3 rim=vec3(0.); { float e=pow(1.-max(0.,dot(normal,normalize(vVi
 const HIT_AT = .45, LOOPS = ['walk', 'jog', 'run', 'sneak'], q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), v5 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 
-export async function loadCast() {
-  const [m, f, mj, fj, tools] = await Promise.all([model('people/moves_m.glb'), model('people/moves_f.glb'), json('people/moves_m.json'), json('people/moves_f.json'), meshes('props/tools.glb')]), got = new Map();
+/** first = [person, big]: someone to start fetching right away, beside everything else. */
+export async function loadCast(first) {
+  const got = new Map(), person = (i, big) => { const f = PEOPLE[i].file + (big ? '' : '_s'); let p = got.get(f); if (!p) { p = model(`people/${f}.glb`); got.set(f, p); p.catch(() => got.delete(f)); } return p; }; if (first) person(...first).catch(() => {});
+  const [m, f, mj, fj, tools] = await Promise.all([model('people/moves_m.glb'), model('people/moves_f.glb'), json('people/moves_m.json'), json('people/moves_f.json'), meshes('props/tools.glb')]);
   const cast = { m: { clips: m.animations, meta: mj }, f: { clips: f.animations, meta: fj }, tools: {} }; for (const t of tools) cast.tools[t.name.replace(/_\d+$/, '')] = t;
   /** One person, fetched once: `big` has full-size textures, the other file half-size ones. A failed download is forgotten so the next request tries again. */
-  cast.person = (i, big) => { const f = PEOPLE[i].file + (big ? '' : '_s'); let p = got.get(f); if (!p) { p = model(`people/${f}.glb`); got.set(f, p); p.catch(() => got.delete(f)); } return p; };
+  cast.person = person;
   return cast;
 }
 export class Runner {

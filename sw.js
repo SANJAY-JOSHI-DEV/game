@@ -35,13 +35,13 @@ const FILES = {"index.html":"4c3979fd6186c713",
 "src/core/sim.js":"a558935f38636f9b",
 "src/core/worker.js":"81b65ed1fe0fbc2d",
 "src/core/world.js":"54e9aff932610104",
-"src/main.js":"9e6239cffa017743",
+"src/main.js":"c547a25d53fdcc9f",
 "src/render/atmosphere.js":"4f088e2eea820d42",
 "src/render/blocks.js":"b3622c27f95dd352",
 "src/render/effects.js":"f3ffb434a60c2971",
 "src/render/kit.js":"7abdf9f0411ffd0a",
 "src/render/post.js":"80c74c0872597d04",
-"src/render/runner.js":"59f8edb57a846053",
+"src/render/runner.js":"c4ad97a305524f92",
 "src/render/shared.js":"ef460f00b6263bbf",
 "src/render/structures.js":"ab60abb9af382d1f",
 "src/render/terrain.js":"61cb2d8b32c5dc5e",
@@ -144,7 +144,7 @@ const FILES = {"index.html":"4c3979fd6186c713",
 "assets/people/viper_s.glb":"14f19a041293226b",
 "assets/props/props.glb":"96a6d98a9b49d000",
 "assets/props/rocks.glb":"b556c5f308e5b0e3",
-"assets/props/tools.glb":"34b0985b4f923ea8"}, BYTES = 37450032;
+"assets/props/tools.glb":"34b0985b4f923ea8"}, BYTES = 37450337;
 /*end*/
 const STORE = 'kabza-files', BASE = new URL('./', self.location).href, CODE = /\.(html|css|js|json|webmanifest)$/, at = p => new URL(p === 'index.html' ? './' : p, BASE).href, key = p => `${BASE}${p}?v=${FILES[p]}`;
 const mark = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(v => v.toString(16).padStart(2, '0')).join('');

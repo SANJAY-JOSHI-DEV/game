@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Host } from './core/host.js';
 import { STEP, CONTEST, wrap, cleanLook } from './core/sim.js';
+import { personOf } from './core/people.js';
 import { LAKE, FALLS, PLACES, TERRACE, WORLD, common, inWorld, riverX, riverW } from './core/world.js';
 import { BLOCKS } from './core/blocks.js';
 import { GOALS } from './core/goals.js';
@@ -25,7 +26,7 @@ async function boot() {
   const canvas = $('gl'), probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('This browser cannot start WebGL 2. Update Chrome or Safari and open the game again.');
   const L = ['low', 'medium', 'high'], guess = guessLevel(probe), learnt = store.get('level'), set = new Settings(store, { level: L.includes(learnt) && L.indexOf(learnt) < L.indexOf(guess) ? learnt : guess, dpr: devicePixelRatio || 1, samples: probe.getParameter(probe.MAX_SAMPLES) }); probe.getExtension('WEBGL_lose_context')?.loseContext(); if (params.has('q')) set.set('preset', params.get('q'), true); if (params.has('t')) set.set('time', params.get('t'), true); if (params.has('w')) set.set('weather', params.get('w'), true);
   const view = new View(canvas, set), sound = new Sound(set), pace = new Pace(set, view); let n = 0; const tot = 19, step = p => p.then(v => { $('bar').style.width = 90 * ++n / tot + '%'; return v; });
-  await saves.init(); const fresh = params.has('new'), [cast, saved] = await Promise.all([step(loadCast()), step(fresh ? Promise.resolve(null) : saves.get('world')), view.load(step)]).then(r => [r[0], r[1]]);
+  await saves.init(); const fresh = params.has('new'), [cast, saved] = await Promise.all([step(loadCast([personOf(JSON.parse(store.get('who') || 'null')?.look?.person), set.get('chars') !== 'low'])), step(fresh ? Promise.resolve(null) : saves.get('world')), view.load(step)]).then(r => [r[0], r[1]]);
   // ---- world
   const code = /^\d{6}$/.test(params.get('room') || '') ? params.get('room') : null; let host = null, roomError = null; if (code) { $('loadmsg').textContent = `Joining room ${niceCode(code)}…`; host = new Remote(code, store); try { await host.start(); } catch (e) { host.leave(); host = null; roomError = e.message; } } const online = !!host; let server = online; if (!online) hasServer().then(v => { server = v; if (v && mode === 'home' && !S.menu) home(); });
   if (!host) try { host = new Host({ save: saved || undefined, bots: set.get('bots') }); } catch (e) { console.warn('Old save could not be read, starting a new world', e.message); host = new Host({ bots: set.get('bots') }); } const sim = host.sim; let token = online ? host.token : fresh ? null : store.get('token'), me = null, mode = 'load', acc = 0;
@@ -190,7 +191,7 @@ async function boot() {
 
   // ---- first view: wait until the ground around the start is there
   sky(true); const s0 = known || api.starters()[0]; for (let i = 0; i < 600; i++) { const p = view.prepare(s0.x, s0.z); $('bar').style.width = 90 + 10 * Math.min(1, i / 60) * p + '%'; if (p === 1 && i > 2) break; await new Promise(r => setTimeout(r, 25)); }
-  home(); await Promise.race([doll.ready, new Promise(r => setTimeout(r, 9000))]); frame(.016); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 650); if (params.has('debug')) window.K = { S, frame, host, sim, get me() { return me; }, get mode() { return mode; }, cam, ctl, view, ui, set, pace, api, B, blocks: K, aimAt, bodies, handle, save, sky, THREE, U, saves, sound, shell };
+  home(); await Promise.race([doll.ready, new Promise(r => setTimeout(r, 25000))]); frame(.016); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 650); if (params.has('debug')) window.K = { S, frame, host, sim, get me() { return me; }, get mode() { return mode; }, cam, ctl, view, ui, set, pace, api, B, blocks: K, aimAt, bodies, handle, save, sky, THREE, U, saves, sound, shell };
   requestAnimationFrame(loop); if (online && store.get('rejoin') === code) { store.del('rejoin'); if (host.known) join(); }
 }
 boot().catch(e => { console.error(e); $('loadmsg').textContent = e.message || 'Something went wrong. Reload the page to try again.'; $('bar').parentElement.hidden = true; });
