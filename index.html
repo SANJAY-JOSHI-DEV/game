@@ -1,57 +1,23 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>कब्ज़ा रन</title>
-<meta name="claude:search" content="A 3D territory-capture running game with Hindi menus. Steer a runner with your thumb through a sunlit valley with rivers, forests and mountains, draw a glowing trail, and return home to claim the land you circled. Includes character and colour choice, time of day, graphics quality and a map. Similar to Paper.io style area-capture games.">
+<title>Kabza Run</title>
+<meta name="claude:search" content="A 3D open-world territory game with a persistent world. Walk through unclaimed land with a virtual joystick or phone tilt to make it yours, gather wood and stone, build freeform walls, towers, houses and gates, shape the terrain, and share the map with computer-controlled neighbours. Includes villages, bridges, a castle ruin and a waterfall, character outfits, full graphics settings and FPS targets.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="description" content="खुली दुनिया में दौड़ो, घेरा बनाओ, ज़मीन पर कब्ज़ा करो।">
+<meta name="description" content="Walk through free land to claim it, build on it and defend it in one living 3D world.">
 <meta name="theme-color" content="#11160f">
 <link rel="stylesheet" href="css/game.css">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
 <canvas id="gl"></canvas>
-<div id="touch"></div>
-<div id="stick" hidden><i></i></div>
-
-<div id="hud" hidden>
-  <ol id="rank"></ol>
-  <time id="clock">4:30</time>
-  <div id="mapbox"><canvas id="mini" width="148" height="148" aria-label="नक्शा खोलें"></canvas></div>
-  <button id="gear" aria-label="सेटिंग"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg></button>
-  <p id="msg" role="status"></p>
-  <output id="fps" hidden></output>
-</div>
-
-<section id="load" class="screen">
-  <h1>कब्ज़ा रन</h1><div class="bar"><i id="bar"></i></div><p id="loadmsg">दुनिया तैयार हो रही है…</p>
+<div id="look"></div>
+<div id="tags" aria-hidden="true"></div>
+<div id="ui"></div>
+<section id="load">
+  <h1>Kabza Run</h1><div class="bar"><i id="bar"></i></div><p id="loadmsg">Preparing the world…</p>
 </section>
-
-<section id="home" class="screen" hidden>
-  <header><h1>कब्ज़ा रन</h1><p>घेरा बनाओ। ज़मीन तुम्हारी।</p></header>
-  <div class="dock">
-    <div class="row" id="pickWho" role="group" aria-label="किरदार"><button data-v="male">अर्जुन</button><button data-v="female">मीरा</button></div>
-    <div class="row dots" id="pickCol" role="group" aria-label="रंग"></div>
-    <button id="play" class="go">दौड़ शुरू करो</button>
-    <button id="set2" class="link">ग्राफ़िक्स और समय</button>
-  </div>
-</section>
-
-<section id="opts" class="sheet" hidden>
-  <div class="panel">
-    <h2>सेटिंग</h2>
-    <h3>ग्राफ़िक्स</h3><div class="row" id="pickQ"><button data-v="auto">ऑटो</button><button data-v="low">लो</button><button data-v="medium">मीडियम</button><button data-v="high">हाई</button></div>
-    <h3>दिन का समय</h3><div class="row wrap" id="pickT"></div>
-    <h3>कैमरा दूरी</h3><input id="zoom" type="range" min="3.4" max="9" step=".1" value="5.4" aria-label="कैमरा दूरी">
-    <div class="row"><button id="snd" aria-pressed="true">आवाज़ चालू</button><button id="fpsb" aria-pressed="false">FPS दिखाओ</button></div>
-    <div class="row"><button id="quit">मुख्य स्क्रीन</button><button id="close" class="go">वापस खेल में</button></div>
-  </div>
-</section>
-
-<section id="mapv" class="sheet" hidden><div class="panel mapp"><canvas id="big" width="720" height="720"></canvas><button id="mapx" class="go">नक्शा बंद करो</button></div></section>
-
-<section id="end" class="sheet" hidden><div class="panel"><h2 id="endt"></h2><ol id="endl"></ol><button id="again" class="go">फिर से खेलो</button></div></section>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

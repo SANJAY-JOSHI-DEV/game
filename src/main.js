@@ -1,145 +1,142 @@
+// Glue: connects the world (Host/Sim), the picture (View), input, camera and screens. Rules live in core, looks in render.
 import * as THREE from 'three';
-import { U, PLAYER, makeNoise } from './render/shared.js';
-import { Atmosphere, TIMES } from './render/atmosphere.js';
-import { Terrain } from './render/terrain.js';
-import { Grass, Flora, Trees } from './render/vegetation.js';
-import { Props } from './render/props.js';
-import { Water } from './render/water.js';
-import { Post } from './render/post.js';
-import { TerritoryView, Trail, Particles } from './render/effects.js';
-import { Runner } from './render/runner.js';
-import { Sim, STEP, practiceBot, wrap } from './core/sim.js';
-import { HALF, FIELD, lerp } from './core/world.js';
-import { makeWorker, textureArray, texture, model, json, geometries } from './assets.js';
-import { Input } from './input.js';
-import { Hud, $, pct } from './hud.js';
+import { Host } from './core/host.js';
+import { STEP, CONTEST, wrap } from './core/sim.js';
+import { LAKE, FALLS, PLACES, WORLD, common, inWorld, riverX, riverW } from './core/world.js';
+import { PIECES, SHAPES, outline, centre } from './core/build.js';
+import { U, colorOf } from './render/shared.js';
+import { TIMES } from './render/atmosphere.js';
+import { Runner, loadCast, OUTFITS } from './render/runner.js';
+import { Settings, guessLevel } from './app/settings.js';
+import { store, saves } from './app/storage.js';
+import { Controls } from './app/controls.js';
+import { CameraRig } from './app/camera.js';
+import { View } from './app/view.js';
+import { Pace } from './app/perf.js';
+import { UI, area } from './app/ui.js';
 import { Sound } from './audio.js';
-
-const Q = {
-  low: { px: 1.0, min: .6, msaa: 0, post: false, shadow: 1024, sr: 26, tex: 512, tufts: 4800, gr: 14, blades: 5, flora: 1500, fr: 32, lod: .62, k: 1.15, treeShadow: false, refl: false },
-  medium: { px: 1.35, min: .62, msaa: 2, post: true, shadow: 1536, sr: 34, tex: 512, tufts: 11000, gr: 18, blades: 7, flora: 4200, fr: 46, lod: .8, k: 1.4, treeShadow: true, refl: false },
-  high: { px: 1.8, min: .7, msaa: 4, post: true, shadow: 2048, sr: 44, tex: 1024, tufts: 21000, gr: 25, blades: 8, flora: 9000, fr: 64, lod: 1.1, k: 1.7, treeShadow: true, refl: true },
-};
-const params = new URLSearchParams(location.search);
-const store = { get: k => { try { return localStorage.getItem('kabza.' + k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('kabza.' + k, v); } catch { /* private mode */ } } };
-const opt = { q: params.get('q') || store.get('q') || 'auto', time: params.get('t') || store.get('time') || 'golden', who: params.get('who') || store.get('who') || 'male', col: +(params.get('col') || store.get('col') || 1), zoom: +(store.get('zoom') || 5.4) };
-const S = { mode: 'load', shake: 0, hurt: 0, face: 0 };
-
-function guess(gl) {
-  const e = gl.getExtension('WEBGL_debug_renderer_info'), n = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '', a = +(/Adreno.*?(\d{3})/.exec(n) || [])[1], m = +(/Mali-G(\d+)/.exec(n) || [])[1];
-  if (a) return a >= 730 ? 'high' : a >= 610 ? 'medium' : 'low'; if (m) return m >= 710 ? 'high' : m >= 57 && m !== 57 ? 'medium' : 'low'; if (/Apple|NVIDIA|Radeon/i.test(n)) return 'high'; return (navigator.deviceMemory || 4) >= 6 ? 'medium' : 'low';
-}
+const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = () => Math.random() - .5;
 
 async function boot() {
-  const canvas = $('gl'); let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { throw new Error('इस ब्राउज़र में WebGL2 नहीं चल रहा। Chrome अपडेट करके दोबारा खोलें।'); }
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.info.autoReset = false;
-  let level = Q[opt.q] ? opt.q : guess(renderer.getContext()), auto = !Q[opt.q], q = Q[level];
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .25, 9000); makeNoise();
-  let n = 0; const tot = 19, step = p => p.then(v => { $('bar').style.width = (100 * ++n / tot) + '%'; return v; });
-  const work = makeWorker(), aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy()), L = ['grass', 'dirt', 'forest', 'rock'];
-  const ground = sz => Promise.all([textureArray(L.map(l => `env/${l}_a.webp`), sz, aniso), textureArray(L.map(l => `env/${l}_n.webp`), sz, 2)]);
-  const [fd, items, ga, trees, rocks, leaf, bark, barkN, flora, male, female, mm, fm, pg, pa, pn, leafN] = await Promise.all([step(work('field')), step(work('props')), step(ground(q.tex)), step(geometries('env/trees.glb')), step(geometries('env/rocks.glb')), step(texture('env/leaf_a.webp')), step(texture('env/bark_a.webp', { repeat: true, aniso })), step(texture('env/bark_n.webp', { srgb: false, repeat: true })), step(texture('env/flora_a.webp', { flip: true })), step(model('char/male.glb')), step(model('char/female.glb')), step(json('char/male.json')), step(json('char/female.json')), step(geometries('env/props.glb')), step(texture('env/props_a.webp', { aniso })), step(texture('env/props_n.webp', { srgb: false })), step(texture('env/leaf_n.webp', { srgb: false }))]);
-  const w = FIELD + 1, at = (x, z) => { const u = Math.min(FIELD - 1e-3, Math.max(0, x + HALF)), v = Math.min(FIELD - 1e-3, Math.max(0, z + HALF)), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * w + i; return lerp(lerp(fd.H[k], fd.H[k + 1], f), lerp(fd.H[k + w], fd.H[k + w + 1], f), g); }; const field = { ...fd, at };
-  const hh = new Uint16Array(w * w); for (let i = 0; i < hh.length; i++) hh[i] = THREE.DataUtils.toHalfFloat(fd.H[i]);
-  const mkt = (d, f, t) => { const x = new THREE.DataTexture(d, w, w, f, t); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; return x; }; U.uFieldH.value = mkt(hh, THREE.RedFormat, THREE.HalfFloatType); U.uFieldC.value = mkt(fd.C, THREE.RGBAFormat, THREE.UnsignedByteType);
-  const arr = { a: ga[0], n: ga[1] }, sky = new Atmosphere(renderer, scene), terrain = new Terrain(scene, (x, z, s) => work('chunk', [x, z, s]), arr), gu = terrain.mat.userData.uniforms;
-  const forest = new Trees(scene, renderer, items, { ...trees, ...rocks }, { leaf, leafN, bark, barkN, ground: gu }), props = new Props(scene, pg, pa, pn, at), grass = new Grass(scene), plants = new Flora(scene, flora), water = new Water(scene), post = new Post(renderer), fx = new Particles(scene), sound = new Sound(), hud = new Hud(field);
-  const gltf = { male: [male, mm], female: [female, fm] };
+  const canvas = $('gl'), probe = document.createElement('canvas').getContext('webgl2'); if (!probe) throw new Error('This browser cannot start WebGL 2. Update Chrome or Safari and open the game again.');
+  const set = new Settings(store, { level: guessLevel(probe), dpr: devicePixelRatio || 1, samples: probe.getParameter(probe.MAX_SAMPLES) }); probe.getExtension('WEBGL_lose_context')?.loseContext(); if (params.has('q')) set.set('preset', params.get('q'), true); if (params.has('t')) set.set('time', params.get('t'), true); if (params.has('w')) set.set('weather', params.get('w'), true);
+  const view = new View(canvas, set), sound = new Sound(set), pace = new Pace(set, view); let n = 0; const tot = 19, step = p => p.then(v => { $('bar').style.width = 90 * ++n / tot + '%'; return v; });
+  await saves.init(); const fresh = params.has('new'), [cast, saved] = await Promise.all([step(loadCast()), step(fresh ? Promise.resolve(null) : saves.get('world')), view.load(step)]).then(r => [r[0], r[1]]);
+  // ---- world
+  let host; try { host = new Host({ save: saved || undefined, bots: set.get('bots') }); } catch (e) { console.warn('Old save could not be read, starting a new world', e.message); host = new Host({ bots: set.get('bots') }); } const sim = host.sim; let token = fresh ? null : store.get('token'), me = null, mode = 'load', acc = 0;
+  const who = JSON.parse(store.get('who') || 'null') || { look: { who: 'male', outfit: 0, skin: 1, hair: 0, extra: 1 }, color: 1, name: 'Player' }; const known = token && host.tokens.get(token) ? sim.get(host.tokens.get(token)) : null; if (known) Object.assign(who, { look: known.look, color: known.color, name: known.name });
+  view.attach(sim); const cam = new CameraRig(view.camera, sim, set), send = m => host.message('local', m), bodies = new Map(), at = (x, z) => sim.g.at(x, z), S = { menu: false, edit: false, hold: false, sprint: false, time: 0, stand: { x: 0, z: 0 }, face: 0 };
+  let saveState = '', saving = false; async function save() { if (saving || mode !== 'play') return; saving = true; const ok = await saves.set('world', host.save()); saveState = ok ? (saves.kind === 'memory' ? 'not saved: storage is blocked' : 'saved on this device') : 'could not save'; saving = false; }
 
-  // ---- match state
-  let sim, view, bodies = new Map(), trails = new Map(), me, mine; const cam = { yaw: Math.PI, pos: new THREE.Vector3(), look: new THREE.Vector3(), dist: opt.zoom, first: true };
-  function match() {
-    for (const b of bodies.values()) scene.remove(b.root); for (const t of trails.values()) { scene.remove(t.mesh); t.g.dispose(); } bodies.clear(); trails.clear();
-    sim = new Sim(field, items); const id = opt.col, rid = id === 3 ? 2 : 3; me = sim.add(id, 0, 0, Math.PI * .5); const o = [33, -30]; const foe = sim.add(rid, o[0], o[1], 0, practiceBot(o)); foe.idle = true; const b = foe.bot; foe.bot = (r, s) => { r.moving = me.moving || s.time > 1e8; if (r.moving) b(r, s); };
-    for (const r of sim.runners) { const k = r === me ? opt.who : opt.who === 'male' ? 'female' : 'male', body = new Runner(gltf[k][0], gltf[k][1], PLAYER[r.id - 1]); scene.add(body.root); bodies.set(r.id, body); trails.set(r.id, new Trail(scene, PLAYER[r.id - 1], at)); }
-    view = new TerritoryView(sim); hud.land(sim.t.owner); mine = bodies.get(me.id); U.uRunCol.value.copy(PLAYER[me.id - 1].glow); document.documentElement.style.setProperty('--me', PLAYER[me.id - 1].css); cam.first = true; cam.yaw = me.dir;
+  // ---- people
+  function body(r) { let b = bodies.get(r.id); if (!b) { b = new Runner(cast, r.look, colorOf(r)); b.key = lookKey(r); b.px = r.x; view.scene.add(b.root); bodies.set(r.id, b); b.tag = document.createElement('div'); b.tag.className = 'tag'; b.tag.hidden = true; $('tags').append(b.tag); } else if (b.key !== lookKey(r)) { b.key = lookKey(r); b.setLook(r.look, colorOf(r)); } return b; }
+  const lookKey = r => JSON.stringify([r.look, r.color]); function drop(id) { const b = bodies.get(id); if (b) { view.scene.remove(b.root); b.dispose(); b.tag.remove(); bodies.delete(id); } }
+  const V = new THREE.Vector3();
+  function people(dt, k) {
+    const c = view.camera.position, Q = { low: [26, 1], medium: [45, 1], high: [75, 1] }[set.get('chars')], cs = set.get('charShadow'), near = [];
+    for (const r of sim.players.values()) {
+      const d = Math.hypot(r.x - c.x, r.z - c.z); if (!r.online || d > 170 || (mode !== 'play' && r === me)) { drop(r.id); continue; } const b = body(r), x = lerp(r.px, r.x, k), z = lerp(r.pz, r.z, k), y = at(x, z), a = r.pdir + wrap(r.dir - r.pdir) * k; b.root.position.set(x, y, z); b.root.rotation.y = a; b.skip = (b.skip || 0) + dt; const every = r === me || d < Q[0] ? 0 : d < Q[0] * 2 ? .05 : .12; if (b.skip < every) continue; const vis = r === me || V.set(x, y + 1, z).project(view.camera).z < 1; if (!vis && r !== me) { b.root.visible = d < 6; if (!b.root.visible) { b.skip = Math.min(b.skip, .2); b.tag.hidden = true; continue; } } b.root.visible = r !== me || cam.near > .95; const sl = at(x + Math.sin(a), z + Math.cos(a)) - y;
+      if (b.update(b.skip, { speed: r.speed, yaw: r.yaw, slope: sl, tool: r.tool, act: r.busy > 0 ? r.busy : 0, look: r === me ? wrap(cam.yaw - a) : 0, d }) && d < 45) { const v = r === me ? 1 : Math.max(0, 1 - d / 24), h = sim.g.raw(x, z), deck = sim.g.onDeck(x, z), wet = h < .02 && !deck; sound.play('step', v * (r.speed > 5 ? 1 : r.speed > 2.5 ? .75 : .45), { hard: deck ? 1 : 0, wet }); if (v > .2 && set.get('parts') > 0 && r.speed > 2.4) puff(x, y, z, a, wet); } b.shadow(cs === 'all' || (cs === 'near' && (r === me || d < 18))); b.skip = 0;
+      if (r !== me && d < 42) near.push([d, r, b, x, y, z]); else b.tag.hidden = true;
+    } for (const id of bodies.keys()) if (!sim.get(id)) drop(id); near.sort((a, b) => a[0] - b[0]); const names = set.get('names') && mode === 'play' && !S.menu; near.forEach(([d, r, b, x, y, z], i) => { V.set(x, y + 2.05, z).project(view.camera); const show = names && i < 8 && V.z < 1 && Math.abs(V.x) < 1.05 && Math.abs(V.y) < 1; b.tag.hidden = !show; if (!show) return; const key = r.name + !!r.bot; if (b.tag.dataset.k !== key) { b.tag.dataset.k = key; b.tag.textContent = r.name; if (r.bot) { const e = document.createElement('i'); e.textContent = 'BOT'; b.tag.append(e); } } b.tag.style.transform = `translate(${((V.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - V.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; b.tag.style.opacity = clamp(1.6 - d / 28, .35, 1); });
   }
+  const C = new THREE.Vector3(), dust = (r, g, b) => C.set(r, g, b).multiplyScalar(.35 + U.uSunCol.value.y * .11); function puff(x, y, z, a, wet) { const c = wet ? dust(.6, .7, .75) : dust(.34, .27, .19); for (let i = 0; i < (wet ? 5 : 2); i++) view.fx.emit(x + rnd() * .3, y + .06, z + rnd() * .3, rnd() * .7 - Math.sin(a) * .5, (wet ? 1 : .25) + Math.random() * .5, rnd() * .7 - Math.cos(a) * .5, wet ? 4 : .1, c, 1, wet ? .3 : .10, .6 + Math.random() * .5, wet ? .07 : .16); }
 
-  // ---- quality
-  let W = 0, H = 0, scale = 1;
-  function resize(force) {
-    const pw = innerWidth, ph = innerHeight, px = Math.min(devicePixelRatio || 1, q.px) * scale, a = Math.max(2, Math.round(pw * px)), b = Math.max(2, Math.round(ph * px)); if (a === W && b === H && !force) return; W = a; H = b;
-    if (q.post) { renderer.setPixelRatio(1); renderer.setSize(Math.round(pw * Math.min(devicePixelRatio || 1, q.px)), Math.round(ph * Math.min(devicePixelRatio || 1, q.px)), false); post.resize(a, b, q.msaa); } else { post.dispose(); renderer.setPixelRatio(1); renderer.setSize(a, b, false); }
-    camera.aspect = pw / ph; camera.fov = pw < ph ? 66 : 54; camera.updateProjectionMatrix(); fx.uH.value = H / (2 * Math.tan(camera.fov * Math.PI / 360)) ;
-  }
-  async function quality(name) {
-    const old = q.tex; level = name; q = Q[name]; scale = 1; if (q.tex !== old) { const [a, b] = await ground(q.tex); gu.uGA.value.dispose(); gu.uGN.value.dispose(); gu.uGA.value = a; gu.uGN.value = b; }
-    sky.setShadow(q.shadow, q.sr); grass.set(q.tufts, q.gr, q.blades); plants.set(q.flora, q.fr, q.msaa > 0); forest.setQuality({ a2c: q.msaa > 0 || !q.post, treeShadow: q.treeShadow, lod: q.lod }); terrain.k = q.k; water.setReflection(q.refl); resize(true);
-  }
-  await quality(level); sky.set(TIMES[opt.time] ? opt.time : 'golden'); match(); addEventListener('resize', () => resize(true));
-
-  // ---- events
-  const V = new THREE.Vector3(), C = new THREE.Vector3(), rnd = () => Math.random() - .5;
+  // ---- events from the world
   function handle(e) {
-    const own = e.id === me.id, P = PLAYER[e.id - 1], T = trails.get(e.id), near = p => Math.max(0, 1 - Math.hypot(p.x - me.x, p.z - me.z) / 60);
-    if (e.type === 'start') { T.start(); if (own) { sound.play('start'); if (!S.taught) { S.taught = 1; hud.say('घेरा बनाओ और अपनी ज़मीन पर लौटो', 3200); } } }
-    if (e.type === 'capture') {
-      T.close(); view.capture(e.id, e.cells, e.x, e.z); hud.land(sim.t.owner); const v = own ? 1 : near(e) * .5; if (e.cells.length > 12) { sound.play('capture', v); if (own && !e.fresh) hud.say(`+${pct(100 * e.cells.length / sim.t.total)} ज़मीन आपकी`); }
-      const k = Math.min(260, e.cells.length); for (let i = 0; i < k; i++) { const c = e.cells[(Math.random() * e.cells.length) | 0], x = c % FIELD - HALF + Math.random(), z = ((c / FIELD) | 0) - HALF + Math.random(); fx.emit(x, at(x, z) + .1, z, rnd() * .5, .8 + Math.random() * 1.6, rnd() * .5, -.1, P.glow, 3.2, 0, 1.2 + Math.random() * 1.3, .05 + Math.random() * .05); }
+    const own = me && e.id === me.id, r = sim.get(e.id), c = view.camera.position, near = p => Math.max(0, 1 - Math.hypot(p.x - c.x, p.z - c.z) / 55), full = set.get('parts'), P = r && colorOf(r);
+    if (e.type === 'claim') { view.win.claim(e.cells); if (own && !e.start) { S.claimed = (S.claimed || 0) + e.cells.length / 2; if (e.cells.length > 2 && S.time - (S.cs || 0) > .22) { S.cs = S.time; sound.play('claim', .8); } } if (near(e) > 0 && e.cells.length > 1) { const k = Math.min(e.start || e.from ? 90 : 5, e.cells.length / 2) * full; for (let i = 0; i < k; i++) { const q = (Math.random() * e.cells.length / 2 | 0) * 2, x = e.cells[q] + Math.random(), z = e.cells[q + 1] + Math.random(); view.fx.emit(x, at(x, z) + .08, z, rnd() * .3, .4 + Math.random() * .8, rnd() * .3, -.05, P.glow, 1.5, 0, .8 + Math.random() * .8, .03 + Math.random() * .025); } if (e.start || e.from) view.pulses.add(e.x, e.z, 26); } }
+    if (e.type === 'act') { const b = bodies.get(e.id); b?.act(e.tool); }
+    if (e.type === 'hit') {
+      const v = own ? 1 : near(e) * .8, y = at(e.x, e.z); sound.play(e.tool, v); if (own) { cam.shake = Math.max(cam.shake, .35); if (set.get('buzz')) navigator.vibrate?.(12); if (e.why) ui.say(e.why, 1800, true); if (e.gain) { ui.got(Object.entries(e.gain).map(([k, n]) => `+${n} ${k}`).join('  ')); } }
+      const hx = r ? r.x + Math.sin(r.dir) * .9 : e.x, hz = r ? r.z + Math.cos(r.dir) * .9 : e.z, chip = e.tool === 'axe' || e.tool === 'hammer' ? [.45, .30, .16] : e.tool === 'pick' ? [.4, .39, .37] : [.2, .14, .08]; if (v > .1) for (let i = 0; i < 9 * full; i++) view.fx.emit(hx + rnd() * .3, y + (e.tool === 'spade' ? .1 : 1), hz + rnd() * .3, rnd() * 2.6, 1 + Math.random() * 2, rnd() * 2.6, 8, dust(...chip), 1.2, 1, .5 + Math.random() * .4, .03 + Math.random() * .04);
+      if (e.done) { view.trees.fell(e.item, r ? r.dir : 0); sound.play(e.tool === 'axe' ? 'crack' : 'break', v); if (e.tool === 'pick') burst(e.item.x, y + .4, e.item.z, [.4, .39, .37], 24); } if (e.box) view.touch(e.box); if (e.broken) { view.built(e.damage); burst(...ground(centre(e.damage)), [.42, .38, .32], 50); sound.play('break', v); if (me && e.damage.owner === me.id) ui.say(`${r.name} broke your ${PIECES[e.damage.kind].name.toLowerCase()}`, 3200, true); }
     }
-    if (e.type === 'cut' || e.type === 'homeless') {
-      if (T.state === 1) { for (const p of T.pts) for (let i = 0; i < 2; i++) fx.emit(p[0] + rnd() * .5, at(p[0], p[1]) + .2, p[1] + rnd() * .5, rnd() * 3.4, 1 + Math.random() * 3.2, rnd() * 3.4, 5, P.glow, 5, 0, .5 + Math.random() * .8, .045 + Math.random() * .05); T.break(); }
-      bodies.get(e.id).fall(); sound.play('cut', own || e.by === me.id ? 1 : near(e) * .6); if (own) { S.shake = 1; S.hurt = 1; navigator.vibrate?.(120); hud.say(e.type === 'cut' ? 'रेखा कट गई! अपनी ज़मीन पर लौटो' : 'सारी ज़मीन गई! नई शुरुआत करो', 2800); } else if (e.by === me.id) { S.shake = .45; hud.say(`आपने ${P.name} की रेखा काट दी!`); }
-      for (let i = 0; i < 16; i++) fx.emit(e.x + rnd(), at(e.x, e.z) + .15, e.z + rnd(), rnd() * 2, .5 + Math.random(), rnd() * 2, .4, C.set(.30, .24, .17).multiplyScalar(.4 + U.uSunCol.value.y * .12), 1, .32, 1.1 + Math.random(), .35);
-    }
-    if (e.type === 'end') finish();
+    if (e.type === 'build') { view.built(e.s, e.box); sound.play('build', own ? 1 : near(e) * .7); burst(...ground([e.x, e.z]), [.34, .28, .2], 26); if (own) { S.taught = 1; save(); } } if (e.type === 'remove') { view.built(e.s); sound.play('break', own ? .7 : near(e) * .5); burst(...ground([e.x, e.z]), [.34, .28, .2], 26); if (own) save(); }
+    if (e.type === 'contestEnd' && own) { if (e.won) { sound.play('take'); ui.say('This land is yours now', 2800); } else ui.say('Takeover stopped', 2000, true); } if (e.type === 'contestEnd' && e.won && me && e.from === me.id) { ui.say(`${r.name} took some of your land`, 3400, true); sound.play('alarm'); }
+    if (e.type === 'alarm' && own) { sound.play('alarm'); ui.say(e.why === 'attack' ? `${sim.get(e.by).name} is breaking your walls` : `${sim.get(e.by).name} is taking your land. Go there to stop it`, 3600, true); S.alarm = { x: e.x, z: e.z, t: 12 }; if (set.get('buzz')) navigator.vibrate?.([60, 50, 60]); } if (e.type === 'look') { view.win.recolour(); for (const s of sim.builds.values()) if (s.owner === e.id) view.structs.mark(s); } if (e.type === 'regrow') view.trees.refresh();
   }
-  function finish() { S.mode = 'end'; const l = hud.ranking(sim); $('endt').textContent = l[0].id === me.id ? 'जीत आपकी!' : `${PLAYER[l[0].id - 1].name} जीत गया`; $('endl').replaceChildren(...l.map(r => hud.li(r, r.id === me.id))); $('end').hidden = false; }
+  const ground = ([x, z]) => [x, sim.g.raw(x, z) + .4, z]; function burst(x, y, z, c, n) { if (Math.hypot(x - view.camera.position.x, z - view.camera.position.z) > 80) return; for (let i = 0; i < n * set.get('parts'); i++) view.fx.emit(x + rnd() * 3, y, z + rnd() * 3, rnd() * 2, .4 + Math.random() * 1.3, rnd() * 2, .3, dust(...c), 1, .24, 1.1 + Math.random(), .4); }
+  view.trees.onLand = (t, ax) => { const x = t.x + ax.z * -0 + Math.sin(0), d = Math.hypot(t.x - view.camera.position.x, t.z - view.camera.position.z); sound.play('fall', Math.max(0, 1 - d / 60)); burst(x, t.y + .3, t.z, [.3, .27, .18], 20); if (d < 14) cam.shake = .6; };
 
-  // ---- UI
-  const input = new Input($('touch'), $('stick'), d => zoom(cam.dist + d)), press = (box, v) => { for (const b of box.children) b.setAttribute('aria-pressed', b.dataset.v === String(v)); };
-  function zoom(v) { cam.dist = Math.max(3.4, Math.min(9, v)); $('zoom').value = cam.dist; store.set('zoom', cam.dist.toFixed(1)); }
-  for (const p of PLAYER) { const b = document.createElement('button'); b.dataset.v = p.id; b.style.setProperty('--c', p.css); b.setAttribute('aria-label', p.name); $('pickCol').append(b); } for (const k in TIMES) { const b = document.createElement('button'); b.dataset.v = k; b.textContent = TIMES[k].label; $('pickT').append(b); }
-  const choose = (box, key, fn) => { press(box, opt[key]); box.addEventListener('click', e => { const v = e.target.closest('button')?.dataset.v; if (!v) return; opt[key] = key === 'col' ? +v : v; store.set(key, v); press(box, v); fn(v); }); };
-  choose($('pickWho'), 'who', match); choose($('pickCol'), 'col', match); choose($('pickT'), 'time', v => sky.set(v)); choose($('pickQ'), 'q', v => { auto = !Q[v]; quality(auto ? guess(renderer.getContext()) : v); });
-  const play = () => { sound.start(); $('home').hidden = $('end').hidden = true; $('hud').hidden = false; S.mode = 'play'; S.pause = false; cam.first = true; cam.yaw = me.dir; hud.say('अंगूठे से दिशा दो', 3000); };
-  const home = () => { match(); S.mode = 'home'; S.pause = false; $('home').hidden = false; $('hud').hidden = $('end').hidden = $('opts').hidden = true; };
-  $('play').onclick = play; $('again').onclick = () => { match(); play(); }; const opts = v => { $('opts').hidden = !v; S.pause = v && S.mode === 'play'; $('quit').hidden = S.mode !== 'play'; $('close').textContent = S.mode === 'play' ? 'वापस खेल में' : 'हो गया'; };
-  $('gear').onclick = $('set2').onclick = () => opts(true); $('close').onclick = () => opts(false); $('quit').onclick = home; $('zoom').value = cam.dist; $('zoom').oninput = e => zoom(+e.target.value); $('mapbox').onclick = () => { $('mapv').hidden = false; hud.update(0, sim, me, trails, cam.yaw, true); }; $('mapx').onclick = () => { $('mapv').hidden = true; };
-  $('snd').onclick = e => { sound.set(!sound.on); e.target.textContent = sound.on ? 'आवाज़ चालू' : 'आवाज़ बंद'; e.target.setAttribute('aria-pressed', sound.on); }; $('fpsb').onclick = e => { const f = $('fps'); f.hidden = !f.hidden; e.target.setAttribute('aria-pressed', !f.hidden); }; if (params.has('fps')) $('fps').hidden = false;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) sound.c?.suspend(); else { sound.c?.resume(); last = performance.now(); } });
+  // ---- building
+  const B = { on: false, kind: 'fence', shape: 'line', size: 6, sides: 6, turn: 0, far: 6, levels: 1, tone: Math.random(), drawn: null, raw: null, plan: null, t: 0 };
+  function request() { if (B.shape === 'free') return B.drawn ? { kind: B.kind, pts: B.drawn, free: true, levels: B.levels, tone: B.tone } : null; const a = cam.yaw, x = me.x + Math.sin(a) * B.far, z = me.z + Math.cos(a) * B.far, o = outline(B.kind, B.shape, { x, z, yaw: a + B.turn * Math.PI / 180, size: B.size, sides: B.sides }); return { kind: B.kind, pts: o.pts, closed: o.closed, levels: B.levels, tone: B.tone }; }
+  function preview(dt) { if ((B.t -= dt) > 0) return; B.t = .09; const q = request(), p = q ? sim.plan(me, q) : null, key = JSON.stringify([q?.kind, q?.pts, q?.levels, p?.why]); B.req = q; if (key === B.key) return; B.key = key; if (p?.s?.pts?.length && p.s.pts.length > (PIECES[B.kind].point ? 0 : 1)) view.ghost.show(p.s, !p.why); else view.ghost.hide(); ui.buildState(p); }
+  function build(on) { if (on === B.on) return; B.on = on; view.ghost.hide(); B.key = null; if (on) { ui.buildPanel(B, () => { B.t = 0; }); if (me.tool !== 'hammer') send({ t: 'tool', tool: 'hammer' }); } else ui.buildClose(); }
+  function ray(e) { const c = view.camera; V.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, .5).unproject(c).sub(c.position).normalize(); const o = c.position; for (let d = 1, s = .25; d < 60; d += s, s = Math.min(1, s * 1.03)) { const x = o.x + V.x * d, y = o.y + V.y * d, z = o.z + V.z * d; if (y < sim.g.raw(x, z)) return [x, z]; } return null; }
 
-  // ---- camera
-  const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)); let spin = 0;
-  function camera3(dt, x, y, z) {
-    if (S.mode === 'home' || S.mode === 'load') {
-      spin += dt; const tall = innerWidth < innerHeight, a = S.face + .35 + Math.sin(spin * .22) * .45, d = tall ? 4.1 : 3.7, r = tall ? 0 : -.75; V.set(x + Math.sin(a) * d, y + 1.45, z + Math.cos(a) * d); V.y = Math.max(V.y, at(V.x, V.z) + .4); C.set(x + Math.cos(a) * r, y + (tall ? .78 : .98), z - Math.sin(a) * r);
-    } else {
-      cam.yaw += wrap(me.dir - cam.yaw) * (1 - Math.exp(-dt * 2.1)); const d = cam.dist * (innerWidth < innerHeight ? 1.12 : 1), hgt = 1.25 + d * .22, fx0 = Math.sin(cam.yaw), fz = Math.cos(cam.yaw); let k = 1;
-      for (let i = 1; i <= 8; i++) { const s = d * i / 8, b = sim.blocked(x - fx0 * s, z - fz * s, .15), top = b ? (b.kind.startsWith('rock') ? b.y + b.scale * .9 : 1e3) : 0; if (b && b.kind !== 'fence' && b.kind !== 'crate' && y + .9 + (hgt - .9) * i / 8 < top) { k = Math.max(.35, (i - 1) / 8); break; } }
-      cam.k = damp(cam.k ?? 1, k, k < (cam.k ?? 1) ? 14 : 3, dt); V.set(x - fx0 * d * cam.k, y + lerp(1.7, hgt, cam.k), z - fz * d * cam.k); V.y = Math.max(V.y, Math.max(at(V.x, V.z), at((V.x + x) / 2, (V.z + z) / 2) - .1, 0) + .65); C.set(x + fx0 * 2.2, y + 1.12, z + fz * 2.2);
-    }
-    if (cam.first) { cam.pos.copy(V); cam.look.copy(C); cam.first = false; } const r = S.mode === 'play' ? 10 : 5; cam.pos.x = damp(cam.pos.x, V.x, r, dt); cam.pos.z = damp(cam.pos.z, V.z, r, dt); cam.pos.y = damp(cam.pos.y, V.y, 5, dt); cam.look.lerp(C, 1 - Math.exp(-dt * 12)); camera.position.copy(cam.pos); camera.lookAt(cam.look);
-    if (S.shake > 0) { const t = U.uTime.value * 34, s = S.shake * S.shake; camera.position.x += Math.sin(t) * .10 * s; camera.position.y += Math.sin(t * 1.3 + 2) * .10 * s; camera.rotation.z += Math.sin(t * .9) * .022 * s; S.shake = Math.max(0, S.shake - dt * 1.9); } S.hurt = Math.max(0, S.hurt - dt * .8); camera.updateMatrixWorld();
+  // ---- UI bridge
+  const mapPt = (x, z) => [(x / WORLD) + .5, (z / WORLD) + .5];
+  function drawMap(cv, { view: v = { z: 1, x: 0, y: 0 }, spots, sel } = {}) {
+    const x = cv.getContext('2d'), W = cv.width, k = W * v.z, ox = W / 2 - (v.x + .5) * k, oy = W / 2 - (v.y + .5) * k, p = (a, b) => { const [u, w] = mapPt(a, b); return [ox + u * k, oy + w * k]; }, f = W / 560; x.clearRect(0, 0, W, W); x.imageSmoothingEnabled = true; x.drawImage(view.map, ox, oy, k, k); x.globalAlpha = .72; x.drawImage(view.win.cv, ox, oy, k, k); x.globalAlpha = 1; x.textAlign = 'center'; x.font = `700 ${13 * f}px Mukta`; const label = (t, a, b) => { x.lineWidth = 3 * f; x.strokeStyle = 'rgba(10,14,8,.8)'; x.strokeText(t, a, b); x.fillStyle = '#f5f2e8'; x.fillText(t, a, b); };
+    for (const q of PLACES) label(q.name, ...p(q.x, q.z)); label('Falls', ...p(FALLS.x, FALLS.z)); if (v.z > 1.8) { x.fillStyle = '#e8dcc0'; for (const s of sim.builds.values()) { const [a, b] = p(...centre(s)); x.fillRect(a - 2 * f, b - 2 * f, 4 * f, 4 * f); } }
+    const dot = (r, big) => { const [a, b] = p(r.x, r.z); x.beginPath(); x.arc(a, b, (big ? 6 : 4) * f, 0, 7); x.fillStyle = colorOf(r).css; x.fill(); x.lineWidth = 1.6 * f; x.strokeStyle = big ? '#fff' : 'rgba(10,14,8,.8)'; x.stroke(); }; if (!spots) for (const r of sim.players.values()) if (r.online && r !== me) dot(r); if (me && !spots) { const [a, b] = p(me.x, me.z); x.save(); x.translate(a, b); x.rotate(-me.dir + Math.PI); x.beginPath(); x.moveTo(0, -11 * f); x.lineTo(7 * f, 8 * f); x.lineTo(0, 4 * f); x.lineTo(-7 * f, 8 * f); x.closePath(); x.fillStyle = colorOf(me).css; x.fill(); x.lineWidth = 2 * f; x.strokeStyle = '#fff'; x.stroke(); x.restore(); const [hx, hy] = p(me.home.x, me.home.z); label('Home', hx, hy - 10 * f); }
+    if (spots) spots.forEach((s, i) => { const [a, b] = p(s.x, s.z); x.beginPath(); x.arc(a, b, (i === sel ? 17 : 13) * f, 0, 7); x.fillStyle = i === sel ? '#f5f2e8' : 'rgba(17,22,15,.88)'; x.fill(); x.lineWidth = 2 * f; x.strokeStyle = '#f5f2e8'; x.stroke(); x.fillStyle = i === sel ? '#141a10' : '#f5f2e8'; x.textBaseline = 'middle'; x.fillText(i + 1, a, b + f); x.textBaseline = 'alphabetic'; });
+  }
+  function mini() {
+    const cv = ui.el.mini, x = cv.getContext('2d'), W = cv.width, R = 130, k = W / (R * 2), s = view.map.width / WORLD, a = me; x.save(); x.fillStyle = '#1a2016'; x.fillRect(0, 0, W, W); x.translate(W / 2, W / 2); x.rotate(cam.yaw - Math.PI); x.imageSmoothingEnabled = true; const q = R * 1.45; const dr = (c, m) => { const sx = (a.x + WORLD / 2 - q) * m, sy = (a.z + WORLD / 2 - q) * m; x.drawImage(c, sx, sy, q * 2 * m, q * 2 * m, -q * k, -q * k, q * 2 * k, q * 2 * k); }; dr(view.map, s); x.globalAlpha = .75; dr(view.win.cv, view.win.cv.width / WORLD); x.globalAlpha = 1;
+    const pt = (px, pz, c, r) => { let dx = (px - a.x) * k, dz = (pz - a.z) * k; const d = Math.hypot(dx, dz), m = W / 2 - 9; if (d > m) { dx *= m / d; dz *= m / d; } x.beginPath(); x.arc(dx, dz, r, 0, 7); x.fillStyle = c; x.fill(); x.lineWidth = 2; x.strokeStyle = 'rgba(10,14,8,.85)'; x.stroke(); }; for (const r of sim.players.values()) if (r !== a && r.online && Math.hypot(r.x - a.x, r.z - a.z) < R) pt(r.x, r.z, colorOf(r).css, 5); pt(a.home.x, a.home.z, '#f5f2e8', 4.5); if (S.alarm) pt(S.alarm.x, S.alarm.z, Math.sin(S.time * 9) > 0 ? '#ff5a48' : '#fff', 7); x.rotate(-me.dir + Math.PI); x.beginPath(); x.moveTo(0, -11); x.lineTo(7, 8); x.lineTo(0, 4); x.lineTo(-7, 8); x.closePath(); x.fillStyle = colorOf(me).css; x.fill(); x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke(); x.restore();
+  }
+  const api = {
+    outfits: OUTFITS, click: () => { sound.start(); sound.play('click'); }, playing: () => mode === 'play', me: () => me, level: () => ({ low: 'Low', medium: 'Medium', high: 'High' })[set.device.level], gpu: () => `Drawing with WebGL 2 on ${view.gpu.replace(/ANGLE \(|\)$/g, '').slice(0, 80)}.`, unsupported: id => id === 'fps' ? v => typeof v === 'number' && v > pace.hz * 1.05 ? `Your screen refreshes ${pace.hz} times per second, so higher targets cannot show more frames.` && null : null : view.unsupported(id),
+    menu: v => { S.menu = v; ctl.block(v || S.edit || mode !== 'play'); if (!v && mode === 'home') ui.home.hidden = false; }, editing: v => { S.edit = v; ctl.block(v); }, zoom: f => cam.zoom(f), recentre: () => cam.recentre(me.dir), sprint: v => { if (set.get('sprint') === 'toggle') { if (v) ctl.sprintBtn = !ctl.sprintBtn; } else ctl.sprintBtn = v; }, tool: t => { const r = send({ t: 'tool', tool: t }); if (!r.ok) ui.say(r.why, 1200, true); },
+    act: v => { S.hold = v; if (v) { sound.start(); if (me.tool === 'hands') ui.tools(ui.el.tools.hidden); else swing(true); } }, build, take: () => { const r = send({ t: 'contest' }); if (!r.ok) { ui.say(r.why, 2600, true); sound.play('no'); } }, remove: () => { const t = sim.target(me); if (t?.build) { const r = send({ t: 'remove', id: t.build.id }); if (!r.ok) ui.say(r.why, 2000, true); } },
+    place: () => { const q = request(); if (!q) return; const r = send({ t: 'build', ...q }); if (r.ok) { B.drawn = null; B.key = null; B.t = 0; B.tone = Math.random(); if (B.shape === 'free') ui.buildPanel(B, () => { B.t = 0; }); if (set.get('buzz')) navigator.vibrate?.(20); } else { ui.say(r.why, 2200, true); sound.play('no'); } },
+    look: (look, color, name) => { Object.assign(who, { look, color, name }); store.set('who', JSON.stringify(who)); host.recolour?.(me.id, color); send({ t: 'look', look, color, name }); }, preview: (look, color, name) => { Object.assign(who, { look, color, name }); store.set('who', JSON.stringify(who)); standIn(); }, allow: (id, on) => send({ t: 'allow', id, on }),
+    people: () => sim.list.filter(r => r.online || r === me).map(r => ({ id: r.id, name: r.name, bot: !!r.bot, me: r === me, css: colorOf(r).css, area: (sim.land.area.get(r.id) || 0), friend: !!me?.allow.includes(r.id) })).sort((a, b) => b.area - a.area), starters: () => (S.spots ||= sim.starters(6)), drawMap, pickSpot: (l, u, v) => { let b = -1, d = .06; l.forEach((s, i) => { const [a, c] = mapPt(s.x, s.z), e = Math.hypot(a - u, c - v); if (e < d) { d = e; b = i; } }); return b; },
+    join, quit, choose: async (id, v) => { if (id === 'move' && v === 'tilt') { const r = await ctl.startTilt(); if (r !== 'ok') { ui.say(r === 'denied' ? 'Motion sensor not allowed. Joystick stays on' : 'No motion sensor here. Joystick stays on', 3200, true); set.set('move', 'stick'); ui.refresh(); return; } ui.say('Tilt is on. Hold the phone comfortably and press Calibrate', 3600); } if (id === 'move' && v === 'stick') ctl.stopTilt(); set.set(id, v); },
+    action: id => { if (id === 'calibrate') ui.say(ctl.calibrate() ? 'Calibrated. This is now standing still' : 'Turn on Phone Tilt first', 2200, !ctl.tilt.live); if (id === 'layout') { if (mode === 'play') ui.editLayout(); else ui.say('Join the world first to move the buttons', 2200, true); } if (id === 'layoutReset') { set.layout = {}; set.save(); ui.layout(); ui.say('Buttons are back in place', 1600); } if (id === 'recentre') { if (me) cam.recentre(me.dir); ui.close(); } if (id === 'resetAll') { ctl.stopTilt(); set.reset(); ui.settings('reset'); ui.say('Settings reset', 1600); } if (id === 'wipe') wipe(); },
+  };
+  const ui = new UI(set, api);
+  const ctl = new Controls({ pad: ui.el.pad, base: ui.el.base, knob: ui.el.knob, look: $('look') }, set, {
+    look: (dx, dy) => cam.look(dx, dy), zoom: f => cam.zoom(f), start: e => { sound.start(); ui.tools(false); if (B.on && B.shape === 'free') { B.raw = []; const p = ray(e); if (p) B.raw.push(p); } }, drag: e => { if (!(B.on && B.shape === 'free') || !B.raw) return false; const p = ray(e), l = B.raw[B.raw.length - 1]; if (p && (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > .35)) { B.raw.push(p); if (B.raw.length > 2) { B.drawn = B.raw.slice(); B.t = Math.min(B.t, .02); } } return true; }, end: () => { if (B.raw) { if (B.raw.length > 2) { B.drawn = B.raw; ui.buildPanel(B, () => { B.t = 0; }); } B.raw = null; } }, tiltLost: () => { set.set('move', 'stick'); ui.say('The motion sensor stopped. Joystick is back on', 3200, true); }, cleared: () => { S.hold = false; },
+    key: c => { if (mode !== 'play') return; if (c === 'Escape') { if (ui.sheetName) ui.close(); else if (B.on) build(false); else ui.settings(); return; } if (ui.sheetName) return; if (c === 'KeyE' || c === 'Space') { S.hold = true; swing(true); } const T = { Digit1: 'hands', Digit2: 'spade', Digit3: 'axe', Digit4: 'pick', Digit5: 'hammer' }[c]; if (T) api.tool(T); if (c === 'KeyB') build(!B.on); if (c === 'KeyM') ui.map(); if (c === 'KeyI') ui.bag(); if (c === 'KeyC') cam.recentre(me.dir); if (c === 'KeyF') api.take(); },
+  }); addEventListener('keyup', e => { if (e.code === 'KeyE' || e.code === 'Space') S.hold = false; });
+  const swing = say => { if (me.tool === 'hands' || me.busy > 0) return; const r = send({ t: 'act', mode: ui.mode }); if (!r.ok && say) { ui.say(r.why, 1600, true); sound.play('no', .6); } };
+  set.on((ch, v) => { view.apply(ch); if (ch.includes('fov')) view.aspect(); if (ch.includes('bots')) { host.setBots(v.bots); } if (ch.includes('time') || ch.includes('weather')) sky(true); pace.reset(); });
+
+  // ---- time of day and weather. One world day lasts 48 minutes; the weather changes with the world clock.
+  const HOUR = 120; let sk = 0; function weatherNow() { const w = set.get('weather'); if (w !== 'auto') return w; const t = sim.time / 420 | 0, h = (Math.imul(t + 7, 2654435761) >>> 0) / 2 ** 32; return h < .56 ? 'clear' : h < .8 ? 'cloudy' : h < .9 ? 'mist' : 'rain'; }
+  const hour = () => ((sim.time / HOUR) + 8.4) % 24; function sky(force) { if (!force && (sk += 1) % 30) return; const t = set.get('time'), h = t === 'cycle' ? hour() : null, key = [t, weatherNow(), h === null ? '' : Math.round(h * 40)].join(); if (key === S.sky && !force) return; S.sky = key; view.sky.set(h === null ? t : 'cycle', weatherNow(), h); }
+
+  // ---- start screen: your character standing on real ground
+  let doll = null; function standIn() { if (!doll) { doll = new Runner(cast, who.look, colorOf(who)); view.scene.add(doll.root); } else doll.setLook(who.look, colorOf(who)); }
+  function home() { mode = 'home'; ctl.block(true); const s = known || me ? (me || known) : api.starters()[0]; S.stand = { x: s.x, z: s.z }; standIn(); cam.first = true; ui.showHome({ back: !!(token && host.tokens.get(token)), ...who, note: saves.kind === 'memory' ? 'Storage is blocked in this browser, so your world will not be kept after closing.' : 'Solo world with computer-controlled neighbours. Online play with friends comes in the next stage. Your world pauses while the game is closed.' }); }
+  function join(spot) {
+    const r = host.join('local', { token, name: who.name, color: who.color, look: who.look, spot }); if (!r.ok) { ui.say(r.why, 3000, true); return; } token = r.token; store.set('token', token); store.set('who', JSON.stringify(who)); me = sim.get(r.id); host.recolour?.(me.id, me.color); if (doll) { view.scene.remove(doll.root); doll.dispose(); doll = null; } mode = 'play'; acc = 0; S.menu = false; ctl.block(false); if (!spot) me.dir = me.pdir = known ? me.dir : 0; cam.yaw = me.dir; cam.pitch = .2; cam.first = true; document.documentElement.style.setProperty('--me', colorOf(me).css); ui.hideHome(); pace.reset(); S.taught = known || !spot ? 1 : 0; S.walk = 0; view.win.recolour(); for (const s of sim.builds.values()) view.structs.mark(s); save();
+    if (set.get('move') === 'tilt') ctl.startTilt().then(q => { if (q !== 'ok') { set.set('move', 'stick'); ui.say('Motion sensor unavailable. Joystick is on', 3000, true); } });
+  }
+  async function quit() { build(false); await (saving ? 0 : save()); host.leave('local'); S.spots = null; home(); ui.sheet.hidden = true; }
+  async function wipe() { mode = 'wipe'; await saves.del('world'); store.del('token'); location.reload(); }
+
+  // ---- HUD state
+  let ht = 0; function hud(dt) {
+    if ((ht -= dt) > 0) return; ht = .12; const o = sim.land.get(me.x, me.z), P = o && sim.get(o), t = sim.target(me), why = me.tool === 'hands' ? null : sim.blockAct(me, t), c = me.contest; let land; if (o === me.id) land = ['Your Territory', 'own']; else if (P) land = [`${P.name}'s land${P.bot ? ' (bot)' : ''}`, sim.friend(o, me.id) ? 'own' : 'rival']; else if (common(me.x, me.z)) land = ['Common land', '']; else if (!inWorld(me.x, me.z)) land = ['Edge of the world', '']; else if (sim.g.raw(me.x, me.z) <= .1) land = ['Water', '']; else land = ['Unclaimed Land', ''];
+    const g = P && !sim.friend(o, me.id) ? sim.guard(me.x, me.z) : null; let prompt = ''; if (me.tool === 'axe' && t && !why) prompt = 'Hold to chop'; if (me.tool === 'pick' && t && !why) prompt = 'Hold to mine'; if (me.tool === 'spade' && !why) prompt = 'Hold to shape the ground'; if (me.tool === 'hammer' && t && !why) prompt = sim.friend(t.build.owner, me.id) ? `Hold to repair (${Math.round(100 * t.build.hp / t.build.max)}%)` : `Hold to break (${Math.round(100 * t.build.hp / t.build.max)}%)`; if (P && !sim.friend(o, me.id) && g && me.tool === 'hands') prompt = g;
+    ui.update({ name: me.name, area: (sim.land.area.get(me.id) || 0), land, inv: me.inv, net: `Solo world, ${saveState || 'saving…'}`, tool: me.tool, can: me.tool === 'hands' || (!!t && !why), prompt, take: !!P && !sim.friend(o, me.id) && !g, taking: c ? (c.held ? 'Owner is defending' : `Taking over ${Math.round(100 * c.t / CONTEST.time)}%`) : null, removable: me.tool === 'hammer' && t?.build?.owner === me.id && !B.on, sprint: ctl.sprint });
+    if (!S.taught) { if (!S.walk) ui.hint(set.get('move') === 'tilt' ? 'Tilt the phone to walk. Drag anywhere to look around.' : 'Use the joystick to walk. Drag on the right to look around.'); else if ((sim.land.area.get(me.id) || 0) < 420) ui.hint('Walk through Unclaimed Land to Claim Land. It stays yours.'); else ui.hint('Chop trees with the axe, then press Build to make walls and houses.'); if (S.walk > 90) { S.taught = 1; } } else ui.hint(''); if (S.alarm && (S.alarm.t -= .12) < 0) S.alarm = null; mini();
   }
 
   // ---- frame
-  let last = performance.now(), acc = 0, ft = 16.7, slow = 0, tk = 0, frames = 0; const dir = new THREE.Vector3(), foc = new THREE.Vector3();
+  let amb = 0, sv = 0, stat = 0; const aim = { s: 0 };
   function frame(dt) {
-    if (S.mode === 'play' && !S.pause) {
-      if (input.active) sim.steer(me.id, wrap(cam.yaw + Math.atan2(-input.x, -input.y)));
-      acc = Math.min(acc + dt, .2); while (acc >= STEP) { sim.step(); acc -= STEP; for (const e of sim.drain()) handle(e); }
-    } const k = S.mode === 'play' ? acc / STEP : 0;
-    for (const r of sim.runners) {
-      const b = bodies.get(r.id), x = lerp(r.px, r.x, k), z = lerp(r.pz, r.z, k), y = at(x, z), d = wrap(r.pdir + wrap(r.dir - r.pdir) * k), sp = S.mode === 'play' && !S.pause ? r.speed : 0, sl = at(x + Math.sin(d), z + Math.cos(d)) - y; b.root.position.set(x, y, z); b.root.rotation.y = r === me && S.mode === 'home' ? (S.face = Math.atan2(U.uSunDir.value.x, U.uSunDir.value.z) - .5) : d;
-      if (b.update(S.pause ? 0 : dt, sp, sp ? r.yaw : 0, sl)) { const v = r === me ? 1 : Math.max(0, 1 - Math.hypot(r.x - me.x, r.z - me.z) / 22); sound.play('step', v); if (v > .2) { const c = field.C[((((z + HALF) | 0) * w) + ((x + HALF) | 0)) * 4]; for (let i = 0; i < 1 + c / 60; i++) fx.emit(x + rnd() * .3, y + .06, z + rnd() * .3, rnd() * .7 - Math.sin(d) * .5, .25 + Math.random() * .5, rnd() * .7 - Math.cos(d) * .5, .1, C.set(.34, .27, .19).multiplyScalar(.35 + U.uSunCol.value.y * .11), 1, .05 + c / 255 * .20, .7 + Math.random() * .5, .16); } }
-      const t = trails.get(r.id); if (t.state === 1) { t.add(x, z); if (Math.random() < dt * 26 && !S.pause) fx.emit(x + rnd() * .5, y + .1 + Math.random() * .4, z + rnd() * .5, rnd() * .5, .5 + Math.random() * .7, rnd() * .5, -.2, PLAYER[r.id - 1].glow, 3, 0, .7 + Math.random() * .7, .035 + Math.random() * .03); } t.update(dt);
-    }
-    const p = mine.root.position; U.uRun.value.set(p.x, p.y, p.z, trails.get(me.id).state === 1 ? 1 : .15); camera3(dt, p.x, p.y, p.z); camera.getWorldDirection(dir); foc.set(p.x + dir.x * q.sr * .45, p.y, p.z + dir.z * q.sr * .45); sky.update(dt, foc); view.update(dt);
-    if (tk++ % 12 === 0) terrain.update(camera.position.x, camera.position.z); grass.update(camera.position, dir); plants.update(camera.position, dir); forest.update(camera.position); fx.flush(); if (S.mode !== 'home') hud.update(dt, sim, me, trails, cam.yaw);
-    renderer.info.reset(); renderer.toneMappingExposure = sky.exposure * .56; water.reflect(renderer, camera, [grass.mesh, plants.mesh, fx.m, ...Object.keys(forest.near).filter(k => k.includes('0')).map(k => forest.near[k])]); if (q.post) post.render(scene, camera, sky.exposure, S.hurt); else { renderer.setRenderTarget(null); renderer.render(scene, camera); }
+    S.time += dt; ctl.update(dt);
+    if (mode === 'play') {
+      const m = ctl.size; send({ t: 'input', a: m > .01 ? cam.yaw + Math.atan2(-ctl.x, -ctl.y) : me.dir, m, s: ctl.sprint && m > .1 }); if (S.hold && !S.menu && me.tool !== 'hands') swing(false); acc = Math.min(acc + dt, .25); while (acc >= STEP) { host.step(); acc -= STEP; for (const e of sim.drain()) handle(e); } S.walk += me.speed * dt; if ((sv += dt) > 10) { sv = 0; save(); }
+    } sky(); const k = mode === 'play' ? acc / STEP : 1; let x, y, z;
+    if (mode === 'play') { x = lerp(me.px, me.x, k); z = lerp(me.pz, me.z, k); y = at(x, z); cam.update(dt, x, y, z, me.speed, me.dir, me.look.who === 'female' ? 1.42 : 1.5); }
+    else { ({ x, z } = S.stand); y = at(x, z); const s = U.uSunDir.value, tall = innerWidth < innerHeight; S.face = Math.atan2(s.x, s.z) - .45; doll.root.position.set(x, y, z); doll.root.rotation.y = S.face; doll.update(dt, { speed: 0, yaw: 0, slope: 0, tool: 'hands', act: 0, look: 0, d: 3 }); doll.shadow(true); const a = S.face + .28 + Math.sin(S.time * .2) * (set.get('calm') ? 0 : .3), d = tall ? (S.menu ? 5 : 3.5) : 3.6, off = tall ? 0 : -.8, lift = tall ? (S.menu ? -.75 : .1) : 0, c = view.camera; c.position.set(x + Math.sin(a) * d, 0, z + Math.cos(a) * d); c.position.y = Math.max(y + 1.35, at(c.position.x, c.position.z) + .4); c.lookAt(x + Math.cos(a) * off, y + 1.0 + lift, z - Math.sin(a) * off); c.updateMatrixWorld(); }
+    people(dt, k); if (B.on) preview(dt); if (mode === 'play') { hud(dt); if ((amb += dt) > .8) { amb = 0; const c = view.camera.position; sound.ambience({ river: Math.max(0, Math.min(Math.abs(c.x - riverX(c.z)) - riverW(c.z), Math.hypot(c.x - LAKE.x, c.z - LAKE.z) - LAKE.r)), falls: Math.hypot(c.x - FALLS.x, c.z - FALLS.z), rain: view.sky.rain, night: view.sky.night, wood: 1 }); } }
+    U.uRun.value.set(x, y, z, 1); view.frame(dt, { x, y, z }, mode === 'play' ? cam.near : 3.4);
   }
-  /** Keeps the frame rate up: resolution drops first, then (auto mode) the quality level. */
-  function adapt(ms) {
-    ft += (ms - ft) * .06; if (++frames % 30) return; if (!$('fps').hidden) $('fps').textContent = `${Math.round(1000 / ft)} FPS · ${level} · ${W}×${H}\n${renderer.info.render.calls} draw · ${(renderer.info.render.triangles / 1000) | 0}k tri`;
-    if (S.mode !== 'play' || frames < 120 || params.has('fixed')) return; if (ft > 24 && scale > q.min) { scale = Math.max(q.min, scale - .08); resize(); slow = 0; } else if (ft > 31 && auto && level !== 'low' && ++slow > 4) { slow = 0; quality(level === 'high' ? 'medium' : 'low'); } else if (ft < 17.6 && scale < 1) { scale = Math.min(1, scale + .04); resize(); }
-  }
-  const loop = t => { const ms = Math.min(200, t - last); last = t; if (!S.manual) { frame(Math.min(.1, ms / 1000)); adapt(ms); } requestAnimationFrame(loop); };
-  // wait for the nearest ground before showing the world
-  for (let i = 0; i < 400 && (i < 3 || terrain.pending.size); i++) { terrain.update(0, 0); $('bar').style.width = Math.min(100, 86 + i) + '%'; await new Promise(r => setTimeout(r, 25)); }
-  S.mode = 'home'; frame(.016); $('home').hidden = false; $('load').classList.add('off'); setTimeout(() => $('load').hidden = true, 650);
-  if (params.has('debug')) window.K = { S, frame, get sim() { return sim; }, get me() { return me; }, cam, camera, play, home, match, quality, sky, renderer, terrain, scene, U, trails, bodies, forest, grass, plants, water, view, handle, THREE, input, hud };
-  requestAnimationFrame(t => { last = t; loop(t); });
+  let lost = false; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; ui.say('Graphics paused, recovering…', 8000); }); canvas.addEventListener('webglcontextrestored', () => { save().finally(() => location.reload()); });
+  const loop = t => { requestAnimationFrame(loop); if (S.manual || lost || document.hidden || !pace.due(t)) return; const dt = Math.min(.1, pace.last ? (t - pace.last) / 1000 : .016), a = performance.now(); frame(dt); pace.frame(t, performance.now() - a); if (mode === 'play') pace.adapt(); if ((stat += dt) > .5) { stat = 0; const s = set.get('stats'); if (s !== 'off') ui.text(ui.el.stats, pace.text(s === 'full')); ui.live(`Measured now: ${pace.fps.toFixed(0)} FPS, ${pace.ft.toFixed(1)} ms per frame. Your screen refreshes about ${pace.hz} times per second.`); } };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ctl.clear(); save(); sound.c?.suspend(); } else { sound.c?.resume(); pace.reset(); } }); addEventListener('pagehide', () => save()); const rs = () => { view.resize(true); ui.layout(); }; addEventListener('resize', rs); screen.orientation?.addEventListener?.('change', () => { ctl.clear(); setTimeout(rs, 120); }); document.addEventListener('gesturestart', e => e.preventDefault());
+
+  // ---- first view: wait until the ground around the start is there
+  sky(true); const s0 = known || api.starters()[0]; for (let i = 0; i < 600; i++) { const p = view.prepare(s0.x, s0.z); $('bar').style.width = 90 + 10 * Math.min(1, i / 60) * p + '%'; if (p === 1 && i > 2) break; await new Promise(r => setTimeout(r, 25)); }
+  home(); frame(.016); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 650); if (params.has('debug')) window.K = { S, frame, host, sim, get me() { return me; }, get mode() { return mode; }, cam, ctl, view, ui, set, pace, api, B, bodies, handle, save, sky, THREE, U, saves, sound };
+  requestAnimationFrame(loop);
 }
-boot().catch(e => { console.error(e); $('loadmsg').textContent = e.message || 'कुछ गड़बड़ हुई। पेज दोबारा खोलें।'; });
+boot().catch(e => { console.error(e); $('loadmsg').textContent = e.message || 'Something went wrong. Reload the page to try again.'; $('bar').parentElement.hidden = true; });

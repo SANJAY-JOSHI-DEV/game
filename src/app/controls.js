@@ -1,0 +1,45 @@
+// Movement input (joystick, tilt, keyboard) and look input (drag, pinch, mouse). Knows nothing about the game.
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export class Controls {
+  /** el: { pad, base, knob, look }. Calls onLook(dx,dy), onZoom(factor), onTap(). */
+  constructor(el, set, on) {
+    this.el = el; this.s = set; this.on = on; this.x = this.y = 0; this.blocked = true; this.keys = new Set(); this.sprintBtn = false; this.stick = { id: null, x: 0, y: 0 }; this.tilt = { live: false, b: 0, g: 0, x: 0, y: 0, zero: null, state: 'off' }; this.looks = new Map(); this.pinch = 0;
+    const { pad, look } = el; pad.addEventListener('pointerdown', e => this.down(e)); pad.addEventListener('pointermove', e => this.move(e)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(n, e => { if (e.pointerId === this.stick.id) this.release(); });
+    look.addEventListener('pointerdown', e => { if (this.blocked) return; e.preventDefault(); try { look.setPointerCapture(e.pointerId); } catch { /* synthetic */ } this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, t: performance.now() }); this.pinch = 0; this.on.start?.(e); });
+    look.addEventListener('pointermove', e => { const p = this.looks.get(e.pointerId); if (!p || this.blocked) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (this.looks.size >= 2) { const [a, b] = [...this.looks.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (this.pinch) this.on.zoom(this.pinch / Math.max(d, 1)); this.pinch = d; } else if (!this.on.drag?.(e)) this.on.look(dx, dy); });
+    const up = e => { const p = this.looks.get(e.pointerId); if (!p) return; this.looks.delete(e.pointerId); this.pinch = 0; this.on.end?.(e); if (e.type === 'pointerup' && Math.hypot(p.x - p.ox, p.y - p.oy) < 8 && performance.now() - p.t < 260) this.on.tap?.(e); }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) look.addEventListener(n, up);
+    look.addEventListener('wheel', e => { if (this.blocked) return; e.preventDefault(); this.on.zoom(Math.exp(clamp(e.deltaY, -200, 200) * .0012)); }, { passive: false });
+    addEventListener('keydown', e => { if (e.target.closest?.('input,textarea,select')) return; if (!e.repeat) { this.keys.add(e.code); this.on.key?.(e.code); } if (/^(Arrow|Space)/.test(e.code) && !this.blocked) e.preventDefault(); }); addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.clear()); document.addEventListener('contextmenu', e => e.preventDefault());
+    this.onTilt = e => { if (e.beta === null || e.gamma === null) return; const t = this.tilt; t.b = e.beta; t.g = e.gamma; t.live = true; t.last = performance.now(); if (!t.zero) this.calibrate(); };
+  }
+  // ---- joystick
+  get R() { return 58 * this.s.get('stickSize') * this.s.get('ui'); }
+  down(e) {
+    if (this.blocked || this.stick.id !== null || this.s.get('move') === 'tilt') return; e.preventDefault(); const b = this.el.base.getBoundingClientRect(), k = this.stick; let cx = b.left + b.width / 2, cy = b.top + b.height / 2; if (this.s.get('stickMode') === 'float') { cx = e.clientX; cy = e.clientY; const p = this.el.pad.getBoundingClientRect(); this.el.base.style.translate = `${cx - (p.left + p.width / 2)}px ${cy - (p.top + p.height / 2)}px`; } else if (Math.hypot(e.clientX - cx, e.clientY - cy) > this.R * 1.9) return;
+    try { this.el.pad.setPointerCapture(e.pointerId); } catch { /* synthetic */ } k.id = e.pointerId; k.cx = cx; k.cy = cy; this.el.base.classList.add('on'); this.move(e);
+  }
+  move(e) { const k = this.stick; if (e.pointerId !== k.id) return; let dx = (e.clientX - k.cx) / this.R, dy = (e.clientY - k.cy) / this.R; const d = Math.hypot(dx, dy); if (d > 1) { dx /= d; dy /= d; } this.el.knob.style.transform = `translate(${dx * this.R}px,${dy * this.R}px)`; const m = Math.min(1, Math.max(0, Math.min(1, d) - .12) / .88 * this.s.get('moveSens')), l = Math.hypot(dx, dy) || 1; k.x = dx / l * m; k.y = dy / l * m; }
+  release() { const k = this.stick; k.id = null; k.x = k.y = 0; this.el.knob.style.transform = ''; this.el.base.style.translate = ''; this.el.base.classList.remove('on'); }
+  // ---- tilt
+  /** Must be called from a tap: iPhones only show the permission question then. Resolves to 'ok', 'denied' or 'missing'. */
+  async startTilt() {
+    const t = this.tilt, D = window.DeviceOrientationEvent; if (!D) return t.state = 'missing'; if (typeof D.requestPermission === 'function') { try { if (await D.requestPermission() !== 'granted') return t.state = 'denied'; } catch { return t.state = 'denied'; } }
+    t.live = false; t.zero = null; removeEventListener('deviceorientation', this.onTilt); addEventListener('deviceorientation', this.onTilt); for (let i = 0; i < 15 && !t.live; i++) await new Promise(r => setTimeout(r, 100)); if (!t.live) { this.stopTilt(); return t.state = 'missing'; } return t.state = 'ok';
+  }
+  stopTilt() { removeEventListener('deviceorientation', this.onTilt); Object.assign(this.tilt, { live: false, x: 0, y: 0, state: 'off', zero: null }); }
+  /** Sensor axes turned to the way the screen is held: x = right, y = towards the player. */
+  axes() { const a = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180, b = this.tilt.b, g = this.tilt.g; return [g * Math.cos(a) + b * Math.sin(a), b * Math.cos(a) - g * Math.sin(a)]; }
+  calibrate() { if (!this.tilt.live) return false; this.tilt.zero = this.axes(); this.tilt.x = this.tilt.y = 0; return true; }
+  tiltStep(dt) {
+    const t = this.tilt; if (!t.live || !t.zero) return; if (performance.now() - t.last > 3000) { t.live = false; t.state = 'missing'; this.on.tiltLost?.(); return; } const [x, y] = this.axes(), S = this.s, dead = S.get('tiltDead'), max = Math.max(dead + 3, S.get('tiltMax')) / S.get('tiltSens'); let dx = x - t.zero[0], dy = y - t.zero[1]; dy = (dy + 540) % 360 - 180; const d = Math.hypot(dx, dy), m = clamp((d - dead) / Math.max(1, max - dead), 0, 1), k = 1 - Math.exp(-dt * (4 + 26 * (1 - S.get('tiltSmooth')))); t.x += ((d ? dx / d * m : 0) - t.x) * k; t.y += ((d ? dy / d * m : 0) - t.y) * k; if (Math.hypot(t.x, t.y) < .02 && !m) t.x = t.y = 0;
+  }
+  // ---- combined
+  clear() { this.keys.clear(); this.release(); this.looks.clear(); this.sprintBtn = false; this.x = this.y = 0; this.on.cleared?.(); }
+  block(v) { if (v && !this.blocked) this.clear(); this.blocked = v; }
+  /** Final movement vector: x right, y down the screen (towards the camera), length 0..1. */
+  update(dt) {
+    let x = 0, y = 0; if (this.blocked) { this.x = this.y = 0; this.sprint = false; if (this.tilt.live) this.tiltStep(dt); return; } const K = this.keys, d = (a, b) => (K.has(a) || K.has(b) ? 1 : 0); x = d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft'); y = d('KeyS', 'ArrowDown') - d('KeyW', 'ArrowUp'); if (x || y) { const l = Math.hypot(x, y); x /= l; y /= l; if (K.has('AltLeft')) { x *= .4; y *= .4; } }
+    else if (this.stick.id !== null) { x = this.stick.x; y = this.stick.y; } else if (this.s.get('move') === 'tilt') { this.tiltStep(dt); x = this.tilt.x; y = this.tilt.y; } this.x = x; this.y = y; this.sprint = this.sprintBtn || K.has('ShiftLeft') || K.has('ShiftRight');
+  }
+  get size() { return Math.hypot(this.x, this.y); }
+}

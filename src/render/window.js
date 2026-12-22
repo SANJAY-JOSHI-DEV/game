@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { TILE, WORLD } from '../core/world.js';
 import { tkey } from '../core/ground.js';
-import { U } from './shared.js';
+import { U, COLOR } from './shared.js';
 const N = 512, T = 8, mod = (a, n) => ((a % n) + n) % n;
 export const FAR = 1024;                                              // texels across the whole world (2 m each)
 export class Window {
@@ -12,7 +12,7 @@ export class Window {
     const mk = (f, t, d, n = N, w = THREE.RepeatWrapping) => { const x = new THREE.DataTexture(d, n, n, f, t); x.magFilter = x.minFilter = THREE.LinearFilter; x.wrapS = x.wrapT = w; x.needsUpdate = true; renderer.initTexture(x); return x; };
     this.H = mk(THREE.RedFormat, THREE.HalfFloatType, new Uint16Array(N * N)); this.C = mk(THREE.RGBAFormat, THREE.UnsignedByteType, new Uint8Array(N * N * 4)); this.L = mk(THREE.RGBAFormat, THREE.UnsignedByteType, new Uint8Array(N * N * 4)); this.F = mk(THREE.RGBAFormat, THREE.UnsignedByteType, new Uint8Array(FAR * FAR * 4), FAR, THREE.ClampToEdgeWrapping);
     const pt = (f, t, d) => { const x = new THREE.DataTexture(d, TILE, TILE, f, t); x.needsUpdate = true; return x; }; this.pH = pt(THREE.RedFormat, THREE.HalfFloatType, new Uint16Array(4096)); this.pC = pt(THREE.RGBAFormat, THREE.UnsignedByteType, new Uint8Array(16384)); this.pL = pt(THREE.RGBAFormat, THREE.UnsignedByteType, new Uint8Array(16384)); this.pF = new THREE.DataTexture(new Uint8Array(4096), 32, 32, THREE.RGBAFormat, THREE.UnsignedByteType);
-    Object.assign(U.uFieldH, { value: this.H }); U.uFieldC.value = this.C; U.uTerr.value = this.L; U.uFar.value = this.F; this.at = new THREE.Vector2(); this.dead = false;
+    U.uFieldH.value = this.H; U.uFieldC.value = this.C; U.uTerr.value = this.L; U.uFar.value = this.F; this.at = new THREE.Vector2(); this.dead = false;
     this.cv = Object.assign(document.createElement('canvas'), { width: FAR, height: FAR }); this.cx = this.cv.getContext('2d');  // same picture for the map screen
     for (const k of sim.land.tiles.keys()) this.dirty.set(k, 2);
   }
@@ -25,8 +25,8 @@ export class Window {
     let n = 0; for (const [k, f] of this.dirty) { this.land(k, f); this.dirty.delete(k); if (++n >= 4) break; } U.uWin.value.set(x, z, 1, 0);
   }
   get ready() { return this.want?.every(w => w[0] > 190 || this.have.has(w[3])); }
-  upload(t, k) { const h = this.pH.image.data; for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) h[j * TILE + i] = THREE.DataUtils.toHalfFloat(t.H[j * 65 + i]); this.pC.image.data.set(t.C); const x = mod(t.tx * TILE, N), y = mod(t.tz * TILE, N); this.copy(this.pH, this.H, x, y); this.copy(this.pC, this.C, x, y); this.have.set(k, 1); this.land(k, 1); }
-  /** Terrain edits: re-upload the tiles that changed. */
+  upload(t, k) { const h = this.pH.image.data; for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) h[j * TILE + i] = THREE.DataUtils.toHalfFloat(t.H[j * 65 + i]); this.pC.image.data.set(t.C); this.mask?.(t.tx * TILE, t.tz * TILE, this.pC.image.data); const x = mod(t.tx * TILE, N), y = mod(t.tz * TILE, N); this.copy(this.pH, this.H, x, y); this.copy(this.pC, this.C, x, y); this.have.set(k, 1); this.land(k, 1); }
+  /** Terrain edits and new buildings: re-upload the tiles that changed. */
   touch(b) { for (let i = Math.floor((b.x0 - 1) / TILE); i <= Math.floor((b.x1 + 1) / TILE); i++) for (let j = Math.floor((b.z0 - 1) / TILE); j <= Math.floor((b.z1 + 1) / TILE); j++) { const k = tkey(i, j), t = this.sim.g.tiles.get(k); if (t && this.have.has(k)) this.upload(t, k); } }
   claim(cells) { for (let i = 0; i < cells.length; i += 2) for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const k = tkey(Math.floor((cells[i] + a) / TILE), Math.floor((cells[i + 1] + b) / TILE)); if (!this.dirty.has(k)) this.dirty.set(k, 2); } }
   recolour() { for (const k of this.sim.land.tiles.keys()) this.dirty.set(k, 2); }
@@ -47,4 +47,4 @@ export class Window {
   }
   dispose() { this.dead = true; for (const t of [this.H, this.C, this.L, this.F, this.pH, this.pC, this.pL, this.pF]) t.dispose(); }
 }
-let SRGB = []; export const setPalette = l => { SRGB = l; };
+const SRGB = COLOR.map(c => c.rgb);
