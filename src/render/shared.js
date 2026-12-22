@@ -48,7 +48,7 @@ void territory(vec2 p,out vec3 tint,out float cov,out float line){
 }`;
 
 /** Adds shared uniforms, world position and aerial perspective to a built-in material. */
-export function patch(mat, { vert = '', vertHead = '', head = '', map = '', rough = '', normal = '', emissive = '', ao = '', noFog = false, lamps = false, key = '' } = {}) {
+export function patch(mat, { vert = '', vertHead = '', head = '', map = '', rough = '', metal = '', normal = '', emissive = '', ao = '', noFog = false, lamps = false, key = '' } = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, mat.userData.uniforms || {});
     s.vertexShader = s.vertexShader
@@ -58,6 +58,7 @@ export function patch(mat, { vert = '', vertHead = '', head = '', map = '', roug
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSL}\n${head}`);
     if (map) f = f.replace('#include <map_fragment>', map);
     if (rough) f = f.replace('#include <roughnessmap_fragment>', rough);
+    if (metal) f = f.replace('#include <metalnessmap_fragment>', metal);
     if (normal) f = f.replace('#include <normal_fragment_maps>', normal);
     if (emissive) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emissive}`);
     if (ao) f = f.replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${ao}`);

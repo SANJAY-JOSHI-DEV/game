@@ -4,7 +4,7 @@ import { TILE, inWorld, common, hash, PLACES, BRIDGES, pathDist } from './world.
 import { Ground, tkey, inside } from './ground.js';
 import { Land } from './land.js';
 import { landmarks } from './landmarks.js';
-import { PEOPLE } from './people.js';
+import { personOf } from './people.js';
 import { Blocks, BLOCKS, KINDS, YMAX } from './blocks.js';
 import { tidy, HEAR } from './chat.js';
 import { GOALS } from './goals.js';
@@ -231,5 +231,5 @@ export class Sim {
 }
 const clean = n => String(n).replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Player';
 /** A look is one person from the cast. Characters saved by older versions (body, outfit, hair) become the closest person. */
-export const cleanLook = l => ({ person: Number.isFinite(l?.person) ? num(Math.round(l.person), 0, PEOPLE.length - 1) : l?.who ? (l.who === 'female' ? 10 : 0) + num(Math.round(l.outfit), 0, 8) : 3 });
+export const cleanLook = l => ({ person: personOf(Number.isFinite(l?.person) ? l.person : l?.who ? (l.who === 'female' ? 10 : 0) + num(Math.round(l.outfit), 0, 8) : 3) });
 export { tkey, BRIDGES, pathDist, perimeter };

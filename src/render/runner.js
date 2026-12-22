@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { patch } from './shared.js';
 import { model, json, meshes } from '../assets.js';
-import { PEOPLE } from '../core/people.js';
+import { PEOPLE, personOf } from '../core/people.js';
 export { PEOPLE };
 export const EMOTES = { wave: 'Wave', clap: 'Clap', cheer: 'Cheer', dance: 'Dance', sit: 'Sit' };
 /** Tool geometry in its own space: s = shaft axis sign (towards the working end), edge = axis that cuts, carry/fixed = where the hand holds it along the shaft (m) */
@@ -20,35 +20,51 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { 
 export async function loadCast() {
   const [m, f, mj, fj, tools] = await Promise.all([model('people/moves_m.glb'), model('people/moves_f.glb'), json('people/moves_m.json'), json('people/moves_f.json'), meshes('props/tools.glb')]), got = new Map();
   const cast = { m: { clips: m.animations, meta: mj }, f: { clips: f.animations, meta: fj }, tools: {} }; for (const t of tools) cast.tools[t.name.replace(/_\d+$/, '')] = t;
-  /** One person, fetched once. A failed download is forgotten so the next request tries again. */
-  cast.person = i => { let p = got.get(i); if (!p) { p = model(`people/${PEOPLE[i].file}.glb`); got.set(i, p); p.catch(() => got.delete(i)); } return p; };
+  /** One person, fetched once: `big` has full-size textures, the other file half-size ones. A failed download is forgotten so the next request tries again. */
+  cast.person = (i, big) => { const f = PEOPLE[i].file + (big ? '' : '_s'); let p = got.get(f); if (!p) { p = model(`people/${f}.glb`); got.set(f, p); p.catch(() => got.delete(f)); } return p; };
   return cast;
 }
 export class Runner {
-  constructor(cast, look) {
-    this.cast = cast; this.root = new THREE.Group(); this.casts = true; this.near = true; this.mats = new Set(); this.want = -1; this.tool = 'hands'; this.phase = Math.random(); this.w = { move: 0, turn: 0, act: 0, jog: 0, run: 0, air: 0, drive: 0, em: 0, look: 0 }; this.lean = this.pitch = this.twist = this.turnHead = this.acc = this.last = this.drop = this.foot = 0; this.fy = [0, 0]; this.swing = null; this.blink = 1 + Math.random() * 3; this.idleT = 4 + Math.random() * 8; this.setLook(look);
+  /** big = full-size textures; far = distance (m) from which the light mesh is drawn. */
+  constructor(cast, look, big = true, far = 14) {
+    this.cast = cast; this.far = far; this.root = new THREE.Group(); this.casts = true; this.near = true; this.mats = new Set(); this.want = -1; this.tool = 'hands'; this.phase = Math.random(); this.w = { move: 0, turn: 0, act: 0, jog: 0, run: 0, air: 0, drive: 0, em: 0, look: 0 }; this.lean = this.pitch = this.twist = this.turnHead = this.acc = this.last = this.drop = this.foot = 0; this.fy = [0, 0]; this.swing = null; this.blink = 1 + Math.random() * 3; this.idleT = 4 + Math.random() * 8; this.setLook(look, big);
   }
-  setLook(l) { const i = clamp(l?.person | 0, 0, PEOPLE.length - 1); if (i !== this.want) { this.want = i; this.ready = this.become(i); } }
+  setLook(l, big = true) { const i = personOf(l?.person), k = i * 2 + big; if (k !== this.want) { this.want = k; this.ready = this.become(k); } }
   /** Swaps to another person. Whoever is shown stays until the new one has arrived. */
-  async become(i, again = 2) {
-    let g; try { g = await this.cast.person(i); } catch { if (again && !this.gone) { await new Promise(r => setTimeout(r, 1500)); if (this.want === i) return this.become(i, again - 1); } return; }
-    if (this.gone || this.want !== i) return; const tool = this.tool; this.strip(); const sex = PEOPLE[i].sex; this.meta = this.cast[sex].meta; this.model = clone(g.scene); this.root.add(this.model); const B = this.b = {}; this.blinks = []; this.hair = [];
-    this.model.traverse(o => { if (o.isBone) B[o.name] = o; if (!o.isMesh) return; o.material = this.material(o.material); o.castShadow = this.casts; o.receiveShadow = true; o.frustumCulled = false; if (o.material.name === 'hair') this.hair.push(o); if (o.morphTargetInfluences) this.blinks.push(o); });
+  async become(k, again = 2) {
+    const i = k >> 1; let g; try { g = await this.cast.person(i, k & 1); } catch { if (again && !this.gone) { await new Promise(r => setTimeout(r, 1500)); if (this.want === k) return this.become(k, again - 1); } return; }
+    if (this.gone || this.want !== k) return; const tool = this.tool; this.strip(); const sex = PEOPLE[i].sex; this.meta = this.cast[sex].meta; this.model = clone(g.scene); this.root.add(this.model); const B = this.b = {}, own = new Map(); let sk = null; this.blinks = []; this.lod = {};
+    this.model.traverse(o => { if (o.isBone) B[o.name] = o; if (!o.isMesh) return; if (!own.has(o.material)) own.set(o.material, this.material(o.material)); o.material = own.get(o.material); if (sk && sk.boneInverses.every((m, j) => m.equals(o.skeleton.boneInverses[j]))) o.skeleton = sk; else sk ||= o.skeleton; this.lod[o.name] = o; o.castShadow = this.casts; o.receiveShadow = true; o.frustumCulled = false; if (o.morphTargetInfluences?.length) this.blinks.push(o); });
     this.hips = B.Pelvis.position.y; B.Pelvis.position.multiplyScalar(1 / this.hips); this.leg = [B.LThigh.position.length(), B.LCalf.position.length(), B.LFoot.position.length()];
     this.mix = new THREE.AnimationMixer(this.model); this.ac = {}; for (const a of this.cast[sex].clips) { if (a.name === 'fist') continue; const c = this.ac[a.name] = this.mix.clipAction(a); c.enabled = true; c.setEffectiveWeight(a.name === 'idle' ? 1 : 0); c.play(); c.timeScale = ['idle', 'look', 'sit', 'crouch'].includes(a.name) ? 1 : 0; } this.ac.idle.time = Math.random() * this.meta.idle.duration;
     this.fist = []; for (const t of this.cast[sex].clips.find(a => a.name === 'fist').tracks) { const m = /^(R\w+)\.quaternion$/.exec(t.name); if (m && B[m[1]]) this.fist.push([B[m[1]], new THREE.Quaternion().fromArray(t.values)]); }
     // Bones that get changed after the clips have been applied; the mixer needs its own values back before the next frame.
-    this.own = [...['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LThigh', 'LCalf', 'LFoot', 'RThigh', 'RCalf', 'RFoot'].map(n => B[n]), ...this.fist.map(f => f[0])].map(b => [b, b.quaternion.clone()]); this.pel = B.Pelvis.position.clone(); this.first = true; this.tool = 'hands'; this.hold(tool); this.update(0, { speed: 0 });
+    this.own = [...['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LThigh', 'LCalf', 'LFoot', 'RThigh', 'RCalf', 'RFoot'].map(n => B[n]), ...this.fist.map(f => f[0])].map(b => [b, b.quaternion.clone()]); this.pel = B.Pelvis.position.clone(); this.first = true; this.tail = B.Tail0 && this.strand(PEOPLE[i].pack); this.detail(5); this.tool = 'hands'; this.hold(tool); this.update(0, { speed: 0 });
   }
   material(src) {
     const m = src.clone(); this.mats.add(m); const wrap = '{ float w=max(0.,dot(normal,normalize(vViewPosition))); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.10,.035,.022)*(1.-w)*skin*uAmbSky; reflectedLight.directDiffuse*=mix(vec3(1.),vec3(1.06,.99,.96),skin); }';
+    if (m.name === 'hero') { // one sheet per outfit; _mask: r skin, g metal, b glow, a contact shade
+      m.metalness = 1; return patch(m, { key: 'hero', metal: 'float metalnessFactor=vMask.g*.85;', vertHead: 'attribute vec4 _mask; varying vec4 vMask;', vert: 'vMask=_mask;', head: 'varying vec4 vMask; float skin=0.;', map: '#include <map_fragment>\n{ vec3 t=diffuseColor.rgb; skin=vMask.r*smoothstep(1.06,1.35,t.r/max(t.g,.004))*smoothstep(.008,.05,t.r); }',
+        rough: 'float roughnessFactor=roughness; { float gl=texture2D(normalMap,vNormalMapUv).b; roughnessFactor=clamp(.92-gl*.62,.24,1.); }', normal: '{ vec3 nm=vec3(texture2D(normalMap,vNormalMapUv).xy*2.-1.,0.); nm.z=sqrt(max(0.,1.-dot(nm.xy,nm.xy))); nm.xy*=1.2; normal=normalize(tbn*nm); }',
+        emissive: 'totalEmissiveRadiance+=diffuseColor.rgb*vMask.b*2.6;', ao: FILL + wrap + '{ float a=vMask.a; reflectedLight.indirectDiffuse*=a; reflectedLight.indirectSpecular*=a*a; reflectedLight.directDiffuse*=.55+.45*a; vec3 dd=reflectedLight.directDiffuse; float pk=max(dd.r,max(dd.g,dd.b)); reflectedLight.directDiffuse=mix(vec3(pk),dd,1.-.25*skin*smoothstep(.4,1.4,pk))/(1.+max(0.,pk-.42)*mix(.75,1.15,skin)); }' });
+    }
     if (m.name === 'person') return patch(m, { key: 'person', head: 'float skin=0.;', map: '#include <map_fragment>\n{ vec3 t=diffuseColor.rgb; skin=smoothstep(1.12,1.45,t.r/max(t.g,.01))*smoothstep(1.02,1.3,t.g/max(t.b,.01))*smoothstep(.03,.12,t.r)*(vMapUv.x>.5?1.:.5); }', rough: 'float roughnessFactor=roughness; { float gl=texture2D(normalMap,vNormalMapUv).b; roughnessFactor=clamp(.92-gl*.62,.28,1.); }', normal: '{ vec3 nm=vec3(texture2D(normalMap,vNormalMapUv).xy*2.-1.,0.); nm.z=sqrt(max(0.,1.-dot(nm.xy,nm.xy))); nm.xy*=1.15; normal=normalize(tbn*nm); }', ao: FILL + wrap });
-    if (m.name === 'hair') { m.alphaTest = .32; m.alphaToCoverage = true; m.transparent = false; return patch(m, { key: 'hair2', ao: FILL + 'reflectedLight.directSpecular*=.5;' }); }
+    if (m.name === 'hair') { m.alphaTest = .32; m.alphaToCoverage = true; m.transparent = false; return patch(m, { key: 'hair3', map: '#include <map_fragment>\n{ vec2 q=fwidth(vMapUv)*vec2(textureSize(map,0)); diffuseColor.a*=1.+.28*clamp(log2(max(max(q.x,q.y),1.)),0.,4.); }', ao: FILL + 'reflectedLight.directSpecular*=.5;' }); }
     return patch(m, { key: 'held', ao: FILL });
   }
   strip() { if (!this.model) return; this.hold('hands'); this.mix.stopAllAction(); this.mix.uncacheRoot(this.model); this.model.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); for (const m of this.mats) m.dispose(); this.mats.clear(); this.root.remove(this.model); this.model = null; }
   dispose() { this.gone = true; this.strip(); }
   shadow(v) { if (this.casts === v) return; this.casts = v; this.model?.traverse(o => { if (o.isMesh) o.castShadow = v; }); }
+  /** Swaps between the full and the light mesh, with a little slack so it never flickers. */
+  detail(d) { const { body, body_lod: low } = this.lod || {}; if (!body || !low) return; const v = d > this.far + (this.light ? -1 : 1); this.light = v; body.visible = !v; low.visible = v; }
+  /** Long hair: three bones that trail behind the head, fall under gravity and rest on the back or the pack. */
+  strand(pack) { const b = [0, 1, 2].map(i => this.b['Tail' + i]), seg = [b[1].position.clone(), b[2].position.clone()]; seg.push(seg[1].clone()); return { b, pack: pack || [1.3, .17], rest: b.map(o => o.quaternion.clone()), seg, len: seg.map(s => s.length()), p: null, q: null }; }
+  sway(dt) {
+    const T = this.tail, h = Math.min(dt, .05); if (!T.p) { T.p = [0, 1, 2, 3].map(() => new THREE.Vector3()); T.q = T.p.map(() => new THREE.Vector3()); } T.b.forEach((b, i) => b.quaternion.copy(T.rest[i])); T.b[0].updateWorldMatrix(true, true); const root = T.b[0].getWorldPosition(v0), jump = !T.on || root.distanceToSquared(T.p[0]) > 4; T.on = true;
+    T.b.forEach((b, i) => { v1.copy(T.seg[i]).applyMatrix4(b.matrixWorld); if (jump) { T.p[i + 1].copy(v1); T.q[i + 1].copy(v1); return; } const p = T.p[i + 1], q = T.q[i + 1]; v2.copy(p).sub(q).multiplyScalar(Math.exp(-h * 3.2)); q.copy(p); p.add(v2); p.y -= 6 * h * h; p.lerp(v1, 1 - Math.exp(-h * [9, 5, 3][i])); }); T.p[0].copy(root); if (jump) T.q[0].copy(root);
+    const inv = this.inv ||= new THREE.Matrix4(), M = this.model.matrixWorld, s = this.model.getWorldScale(v3).x; inv.copy(M).invert(); for (let n = 0; n < 2; n++) for (let i = 1; i < 4; i++) { const p = T.p[i], a = T.p[i - 1]; v1.copy(p).applyMatrix4(inv); const up = T.pack[0] - v1.y, back = v1.z + T.pack[1]; if (up > 0 && back > 0) { if (up < back) v1.y = T.pack[0]; else v1.z = -T.pack[1]; p.copy(v1.applyMatrix4(M)); } v1.copy(p).sub(a); const l = v1.length() || 1; p.copy(a).addScaledVector(v1, T.len[i - 1] * s / l); }
+    T.b.forEach((b, i) => { b.parent.getWorldQuaternion(q0).invert(); v1.copy(T.p[i + 1]).sub(T.p[i]).normalize().applyQuaternion(q0); v2.copy(T.seg[i]).normalize().applyQuaternion(T.rest[i]); b.quaternion.copy(q1.setFromUnitVectors(v2, v1)).multiply(T.rest[i]); b.updateWorldMatrix(false, false); });
+  }
   /** Puts a tool in the right hand. */
   hold(t) {
     if (t === this.tool) return; this.tool = t; if (this.held) { this.held.removeFromParent(); this.held.material.dispose(); this.mats.delete(this.held.material); this.held = null; } const src = this.cast.tools[t], T = HELD[t]; if (!src || !T || !this.model) return;
@@ -98,6 +114,7 @@ export class Runner {
         if (Math.abs(this.drop) > .003 || Math.abs(this.fy[0]) > .004 || Math.abs(this.fy[1]) > .004) { B.Pelvis.position.y += this.drop; this.root.updateMatrixWorld(true); L.forEach((p, i) => { p.y += this.fy[i]; this.legTo(i ? 'R' : 'L', p); }); }
       }
     }
+    this.detail(d); if (this.tail) { if (d < 30 && dt) { this.root.updateMatrixWorld(true); this.sway(dt); } else if (d >= 30) this.tail.on = false; }
     const near = d < 26; if (near !== this.near) { this.near = near; } if (near) { this.blink -= dt; if (this.blink < -.17) this.blink = Math.random() < .15 ? .12 : 1.8 + Math.random() * 4; const b = this.blink < 0 ? Math.sin(Math.min(1, -this.blink / .17) * Math.PI) : 0; for (const m of this.blinks) m.morphTargetInfluences[0] = b; }
     const f = Math.floor(this.phase * 2), hit = f !== this.foot && W.move > .5 && W.act < .5 && !air; this.foot = f; return hit;
   }
