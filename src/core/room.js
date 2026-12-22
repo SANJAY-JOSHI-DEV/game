@@ -2,7 +2,7 @@
 // `send(session, text)` and `close(session, why)` are given by the server around it.
 import { Host } from './host.js';
 import { TOOLS, STEP } from './sim.js';
-export const PROTOCOL = 2, EMOTES = [null, 'wave', 'clap', 'cheer', 'dance', 'sit'], TOOLKEYS = Object.keys(TOOLS), ROOM_BOTS = 5, ROOM_SIZE = 8;
+export const PROTOCOL = 3, EMOTES = [null, 'wave', 'clap', 'cheer', 'dance', 'sit'], TOOLKEYS = Object.keys(TOOLS), ROOM_BOTS = 5, ROOM_SIZE = 8;
 const EVERY = 3, LOG = 3000, IDLE = 600, r2 = v => Math.round(v * 100) / 100;
 /** What everyone may know about a player. Tokens, bags and bot memories stay on the server. */
 export const card = r => ({ id: r.id, name: r.name, bot: !!r.bot, color: r.color, look: r.look, home: r.home, allow: r.allow, online: r.online });
@@ -48,8 +48,8 @@ export class Room {
     for (const [s, c] of this.on) {
       const id = this.host.sessions.get(s), me = id && this.sim.get(id); if (this.sim.time - c.last > IDLE) { this.drop(s, 'idle'); continue; }
       const mine = ev.filter(e => PRIVATE.has(e.type) ? e.id === id : e.type === 'chat' ? me && Math.hypot(e.x - me.x, e.z - me.z) < 30 : !(PREDICTED.has(e.type) && e.id === id)), o = { t: 's', q: this.seq, time: r2(this.sim.time), p: (all || !me ? rows : rows.filter(([r]) => Math.hypot(r.x - me.x, r.z - me.z) < 190)).map(l => l[1]) };
-      if (mine.length) o.ev = mine; if (cards) o.cards = cards; if (balls.length) o.b = balls; if (cars.length) o.c = cars; if (me) { o.n = c.n + this.tick - c.at; o.me = this.me(me); } this.send(s, JSON.stringify(o));
-    }
+      if (mine.length) o.ev = mine; if (cards) o.cards = cards; if (balls.length) o.b = balls; if (cars.length) o.c = cars; if (me && this.sim.wild) { const w = this.sim.wild.rows(me.x, me.z, 125, all); if (w.length) o.w = w; } if (me) { o.n = c.n + this.tick - c.at; o.me = this.me(me); } this.send(s, JSON.stringify(o));
+    } this.sim.wild?.sent();
   }
   save() { return this.host.save(); }
 }

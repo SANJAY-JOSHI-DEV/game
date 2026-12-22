@@ -11,6 +11,7 @@ import { Particles, Rain, Pulses, Border } from '../render/effects.js';
 import { BlockView } from '../render/blocks.js';
 import { Balls, Rubble, Loose } from '../render/toys.js';
 import { Cars } from '../render/cars.js';
+import { Animals } from '../render/animals.js';
 import { Window } from '../render/window.js';
 import { makeWorker, textureArray, texture, geometries, meshes } from '../assets.js';
 const K = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], G = ['grass', 'dirt', 'forest', 'rock'];
@@ -29,7 +30,7 @@ export class View {
   /** Connects the picture to a running world. */
   attach(sim) {
     this.sim = sim; const a = this.a, S = this.scene, r = this.renderer, rock = Object.fromEntries(a.rocks.map(m => [m.name, m.geometry])); this.sky = new Atmosphere(r, S); this.win = new Window(r, sim, this.work, id => colorOf(sim.get(id)) ? (sim.get(id)?.color || 1) - 1 : 0); this.structs = new Structures(S, sim, { kit: a.kit }); this.win.mask = (x, z, d) => this.structs.mask(x, z, d);
-    this.terrain = new Terrain(S, (x, z, s) => this.work('chunk', [x, z, s]), a.ground, sim.g); this.trees = new Trees(S, r, sim, { ...a.trees, ...rock }, { leaf: a.leaf, leafN: a.leafN, bark: a.bark, barkN: a.barkN, rock: a.rocks[0].material }); this.props = new Props(S, sim, a.props, { geo: a.pg, mat: a.old }); this.grass = new Grass(S); this.flora = new Flora(S, a.flora); this.water = new Water(S); this.post = new Post(r); this.fx = new Particles(S); this.rain = new Rain(S); this.pulses = new Pulses(); this.border = new Border(sim); this.ghost = new Ghost(S, sim); this.blocks = new BlockView(S, sim, a.kit); this.balls = new Balls(S, sim); this.rubble = new Rubble(S, sim); this.loose = new Loose(S, sim); this.cars = new Cars(S, sim); this.structs.lamps.push(...this.props.lamps); this.apply(['all']);
+    this.terrain = new Terrain(S, (x, z, s) => this.work('chunk', [x, z, s]), a.ground, sim.g); this.trees = new Trees(S, r, sim, { ...a.trees, ...rock }, { leaf: a.leaf, leafN: a.leafN, bark: a.bark, barkN: a.barkN, rock: a.rocks[0].material }); this.props = new Props(S, sim, a.props, { geo: a.pg, mat: a.old }); this.grass = new Grass(S); this.flora = new Flora(S, a.flora); this.water = new Water(S); this.post = new Post(r); this.fx = new Particles(S); this.rain = new Rain(S); this.pulses = new Pulses(); this.border = new Border(sim); this.ghost = new Ghost(S, sim); this.blocks = new BlockView(S, sim, a.kit); this.balls = new Balls(S, sim); this.rubble = new Rubble(S, sim); this.loose = new Loose(S, sim); this.cars = new Cars(S, sim); this.animals = new Animals(S, sim); this.structs.lamps.push(...this.props.lamps); this.apply(['all']);
   }
   // ---- settings
   unsupported(id) { if (id === 'aa') return v => (v === 'msaa8' && this.samples < 8) || (v === 'msaa4' && this.samples < 4) ? `This device supports up to MSAA ${this.samples}×.` : null; if (id === 'aniso') return v => v > this.aniso ? `This device supports up to ${this.aniso}× filtering.` : null; if (id === 'shadow') return v => v > this.renderer.capabilities.maxTextureSize ? 'Too large for this device.' : null; return null; }
@@ -37,7 +38,7 @@ export class View {
   apply(ch) {
     if (!this.sim) return; const v = this.s.v, all = ch.includes('all'), has = (...k) => all || k.some(i => ch.includes(i)), calm = v.calm;
     if (has('shadow', 'shadowDist')) this.sky.setShadow(v.shadow, v.shadowDist); if (has('grass', 'grassDist')) this.grass.set(Math.round(21000 * v.grass), v.grassDist, v.grass < .4 ? 7 : v.grass < .8 ? 10 : 12); if (has('plants', 'view', 'aa')) this.flora.set(Math.round(8500 * v.plants), Math.min(90, 34 + 30 * v.plants), this.msaa > 0); if (has('aa', 'trees', 'view', 'shadow', 'ground', 'env')) this.trees.setQuality({ a2c: this.msaa > 0, treeShadow: v.shadow > 0, lod: .45 + .4 * v.ground, view: v.view, density: v.trees }); if (has('ground')) this.terrain.k = v.ground;
-    if (has('chars')) this.cars.level = v.chars;
+    if (has('chars')) this.cars.level = this.animals.level = v.chars;
     if (has('view', 'env')) { this.structs.view = v.view * v.env; this.structs.lp = null; this.props.last.x = 1e9; } if (has('water', 'reflect')) this.water.setQuality({ reflect: v.reflect, fine: v.water === 'full' }); U.uWind.value.z = v.sway ? 1 : 0; U.uCloudQ.value = { off: 0, simple: 1, full: 2 }[v.clouds]; U.uSubtle.value = v.tint; this.boost = v.view < 350 ? 1 : 0;
     if (has('bloom', 'ao', 'dof', 'mblur', 'grade', 'aa', 'calm')) { Object.assign(this.post.o, { bloom: v.bloom, ao: v.ao, dof: v.dof, mb: calm ? 0 : v.mblur, fxaa: v.aa === 'fxaa', grade: v.grade }); this.resize(true); } if (has('scale', 'saver')) this.resize();
     if (!all && has('tex')) this.reloadGround(); if (!all && has('aniso')) { const n = Math.min(v.aniso, this.aniso); for (const t of [this.a.ground.a, this.a.ground.n, ...this.a.kitTex, ...this.a.plain]) { t.anisotropy = n; t.needsUpdate = true; } }

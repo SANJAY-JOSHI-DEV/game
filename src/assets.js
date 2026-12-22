@@ -38,3 +38,10 @@ export async function binary(p) {
   for (const k in H) { const [v, i, off] = H[k], g = o[k] = new THREE.BufferGeometry(); let a = base + off; const q = new Int16Array(b, a, v * 4), f = new Float32Array(v * 3); for (let j = 0; j < v; j++) for (let c = 0; c < 3; c++) f[j * 3 + c] = q[j * 4 + c] * 3 / 32767; a += v * 8; g.setAttribute('position', new THREE.BufferAttribute(f, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, a, v * 4), 4, true)); a += v * 4; g.setAttribute('_c', new THREE.BufferAttribute(new Uint8Array(b, a, v * 4), 4, true)); a += v * 4; g.setAttribute('_d', new THREE.BufferAttribute(new Uint8Array(b, a, v * 4), 4, true)); a += v * 4; g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, a, i), 1)); g.computeBoundingSphere(); }
   return o;
 }
+/** Rigged animals made by tools/animals/export.py: {name: {J: rest joints, geo: [three detail levels]}, rig: {B, P}}. */
+export async function beasts(p) {
+  const r = await fetch(url(p)); if (!r.ok) throw new Error('Could not load ' + p); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n))), o = { rig: H._ }, base = 8 + n;
+  for (const k in H) { if (k === '_') continue; const { S, J, L } = H[k]; o[k] = { J, geo: L.map(([v, i, off]) => { const g = new THREE.BufferGeometry(); let a = base + off; const q = new Int16Array(b, a, v * 4), f = new Float32Array(v * 3); for (let j = 0; j < v; j++) for (let c = 0; c < 3; c++) f[j * 3 + c] = q[j * 4 + c] * S / 32767; a += v * 8; g.setAttribute('position', new THREE.BufferAttribute(f, 3));
+    for (const [name, T, norm] of [['normal', Int8Array, true], ['_c', Uint8Array, true], ['_d', Uint8Array, true], ['skinIndex', Uint8Array, false], ['skinWeight', Uint8Array, true]]) { g.setAttribute(name, new THREE.BufferAttribute(new T(b, a, v * 4), 4, norm)); a += v * 4; } g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, a, i), 1)); g.computeBoundingSphere(); g.boundingSphere.radius *= 1.6; return g; }) }; }
+  return o;
+}

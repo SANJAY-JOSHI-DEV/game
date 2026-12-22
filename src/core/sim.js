@@ -10,6 +10,7 @@ import { tidy, HEAR } from './chat.js';
 import { GOALS } from './goals.js';
 import { newBall, roll } from './ball.js';
 import { newCar, drive, stance, room, CAR } from './car.js';
+import { Wild } from './wild.js';
 import { PIECES, badShape, cost, lines, maxHp, segDist, centre, perimeter, surface, freehand } from './build.js';
 export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, CLIMB = 2.5, STEPUP = .55, LEDGE = .62, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, LOOSE = { time: 1.25, back: 420, reach: 1.7 }, MAX_PIECES = 160;
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
@@ -20,13 +21,13 @@ export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const num = (v, a, b, d = 0) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), no = why => ({ ok: false, why }), yes = o => ({ ok: true, ...o });
 
 export class Sim {
-  /** `cars`: false keeps vehicles out of the world. */
-  constructor(save, { cars = true } = {}) {
-    this.withCars = cars; this.balls = new Map();
+  /** `cars`, `wild`: false keeps vehicles or animals out of the world. */
+  constructor(save, { cars = true, wild = true } = {}) {
+    this.withCars = cars; this.wild = null; this.balls = new Map();
     this.g = new Ground(); this.land = new Land(); this.players = new Map(); this.builds = new Map(); this.gone = new Map(); this.time = 0; this.nextId = 1; this.nextBuild = 1; this.events = []; this.seg = new Map(); this.stat = new Map(); this.tick = 0; this.blocks = new Blocks(); this.cars = new Map(); this.nextCar = 1;
     const L = landmarks(); this.fixed = L.pieces; for (const s of L.pieces) this.index(s);
     for (const p of L.props) { if (p.seg) this.line(p.seg, p); const c = Math.cos(p.yaw), n = Math.sin(p.yaw); for (const [x, z, r] of p.c) { const o = { x: p.x + x * c + z * n, z: p.z - x * n + z * c, r: r * (p.s || 1), kind: p.kind }; const k = this.sk(o.x, o.z); (this.stat.get(k) || this.stat.set(k, []).get(k)).push(o); } }
-    if (save) this.restore(save); if (this.withCars && !this.cars.size) this.park(); this.kickOff();
+    if (save) this.restore(save); if (this.withCars && !this.cars.size) this.park(); this.kickOff(); if (wild) this.wild = new Wild(this);
   }
   // ---- collision
   sk(x, z) { return (Math.floor(x / 4) + 1024) * 4096 + Math.floor(z / 4) + 1024; }
@@ -49,8 +50,10 @@ export class Sim {
   open(r, x, z) {
     if (!inWorld(x, z) && Math.hypot(x, z) > Math.hypot(r.x, r.z)) return false; const y0 = r.y;
     if (!this.dry(x, z) && (this.dry(r.x, r.z) || this.g.raw(x, z) < this.g.raw(r.x, r.z))) return false; const L = Math.hypot(x - r.x, z - r.z) || 1, k = .7 / L, y = this.g.at(r.x + (x - r.x) * k, r.z + (z - r.z) * k); if (y - y0 > .85) return false;
-    const a = r.y + (r.air ? LEDGE : STEPUP), b = r.y + BODY, c = Math.min(this.clearance(x, z, r, a, b), this.carGap(x, z, r)); return c >= 0 || c > Math.min(this.clearance(r.x, r.z, r, a, b), this.carGap(r.x, r.z, r)) + 1e-6;
+    const a = r.y + (r.air ? LEDGE : STEPUP), b = r.y + BODY, c = Math.min(this.clearance(x, z, r, a, b), this.carGap(x, z, r), this.beast(x, z, r)); return c >= 0 || c > Math.min(this.clearance(r.x, r.z, r, a, b), this.carGap(r.x, r.z, r), this.beast(r.x, r.z, r)) + 1e-6;
   }
+  /** Distance to the nearest big animal; people walk around those as well. */
+  beast(x, z, r) { return this.wild ? this.wild.gap(x, z, r.y) - PAD * .6 : 9; }
   /** Distance to the nearest parked or moving car; people walk around cars. */
   carGap(x, z, r) { let d = 9; for (const c of this.cars.values()) { if (Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4 || r.y > c.y + CAR.h) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z, u = Math.abs(dx * k - dz * s) - CAR.wid / 2, v = Math.abs(dx * s + dz * k + .05) - CAR.len / 2; d = Math.min(d, (u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v)) - PAD * .7); } return d; }
   carDry(x, z, c) { return inWorld(x, z) && (this.g.onDeck(x, z) || this.g.raw(x, z) > -.25 || this.g.raw(x, z) > this.g.raw(c.x, c.z)); }
@@ -67,12 +70,12 @@ export class Sim {
   cmdExit(r) {
     const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (Math.abs(c.v) > 6) return no('Slow down first'); for (const [a, b] of [[1.55, .1], [-1.55, .1], [1.55, -1.4], [-1.55, -1.4], [0, -2.9], [0, 3.2], [2.3, 0], [-2.3, 0]]) { const x = c.x + a * Math.cos(c.dir) + b * Math.sin(c.dir), z = c.z - a * Math.sin(c.dir) + b * Math.cos(c.dir), y = this.floorAt(x, z, c.y + 1); if (Math.abs(y - c.y) > 1.6 || !this.dry(x, z) || this.clearance(x, z, r, y + STEPUP, y + BODY) < 0) continue; this.leaveCar(r); Object.assign(r, { x, z, y, px: x, pz: z, py: y, speed: 0, dir: c.dir, pdir: c.dir }); this.emit({ type: 'exit', id: r.id, c: c.id, x, y, z, dir: c.dir }); return yes(); } return no('No room to get out here');
   }
-  cmdHorn(r) { const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (r.said > this.time) return no('Busy'); r.said = this.time + .5; this.emit({ type: 'horn', id: r.id, x: c.x, z: c.z }); return yes(); }
+  cmdHorn(r) { const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (r.said > this.time) return no('Busy'); r.said = this.time + .5; this.emit({ type: 'horn', id: r.id, x: c.x, z: c.z }); this.wild?.scare(c.x, c.z, 45); return yes(); }
   leaveCar(r) { const c = this.cars.get(r.car); if (c) { c.driver = 0; c.th = 0; } r.car = null; r.vy = 0; r.air = false; }
   seat(r, c) { r.x = c.x; r.z = c.z; r.y = c.y; r.dir = c.dir; r.speed = 0; r.yaw = 0; r.air = false; r.vy = 0; }
   stepCars() {
     for (const c of this.cars.values()) {
-      const r = c.driver ? this.get(c.driver) : null; if (c.driver && (!r || !r.online || r.car !== c.id)) c.driver = 0; c.rider = r; const hit = drive(this, c, STEP, r?.want || {}); if (hit > 2.2) this.emit({ type: 'crash', c: c.id, id: c.driver, x: c.x, z: c.z, f: Math.min(1, hit / 16) }); if (r) { this.seat(r, c); r.px = c.px; r.pz = c.pz; r.py = c.py; r.pdir = c.pdir; }
+      const r = c.driver ? this.get(c.driver) : null; if (c.driver && (!r || !r.online || r.car !== c.id)) c.driver = 0; c.rider = r; const hit = Math.max(drive(this, c, STEP, r?.want || {}), this.wild?.dodge(c) || 0); if (hit > 2.2) this.emit({ type: 'crash', c: c.id, id: c.driver, x: c.x, z: c.z, f: Math.min(1, hit / 16) }); if (r) { this.seat(r, c); r.px = c.px; r.pz = c.pz; r.py = c.py; r.pdir = c.pdir; }
       const v = Math.hypot(c.v, c.s); if (v > .5) for (const p of this.players.values()) if (p.online && !p.car && Math.abs(p.y - c.y) < 1.4 && Math.hypot(p.x - c.x, p.z - c.z) < 4) { const g = this.carGap(p.x, p.z, p); if (g > .05) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), u = (p.x - c.x) * k - (p.z - c.z) * s, d = u >= 0 ? 1 : -1, q = CAR.wid / 2 + PAD + .12 - Math.abs(u), x = p.x + k * d * q, z = p.z - s * d * q; if (this.clearance(x, z, p, p.y + STEPUP, p.y + BODY) >= 0 && this.dry(x, z)) { p.x = x; p.z = z; } else c.v *= .4; if (v > 4 && !p.air) { p.vy = Math.min(4.2, v * .28); p.air = true; p.speed = Math.min(5, v * .4); p.dir = Math.atan2(k * d, -s * d); this.emit({ type: 'bump', id: p.id, x: p.x, z: p.z }); } }
     }
   }
@@ -193,7 +196,7 @@ export class Sim {
   guard1(x, z, o) { const p = this.get(o); return !!p && Math.hypot(x - p.home.x, z - p.home.z) < HOME_R; }
   // ---- step
   step() {
-    this.time += STEP; this.tick++; this.stepCars(); this.stepBalls(); if (this.tick % 15 === 0) for (const r of this.players.values()) if (r.online && !r.bot) this.checkGoal(r); this.shove(); for (const r of this.players.values()) {
+    this.time += STEP; this.tick++; this.stepCars(); this.wild?.step(); this.stepBalls(); if (this.tick % 15 === 0) for (const r of this.players.values()) if (r.online && !r.bot) this.checkGoal(r); this.shove(); for (const r of this.players.values()) {
       if (!r.online || r.car) continue; r.px = r.x; r.pz = r.z; r.py = r.y; r.pdir = r.dir; if (r.bot) r.bot.step(r, this); if (r.busy > 0) { r.busy -= STEP; if (r.act && (r.act.t -= STEP) <= 0) this.strike(r); }
       this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
     }
