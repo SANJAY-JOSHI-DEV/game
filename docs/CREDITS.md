@@ -1,20 +1,27 @@
-# एसेट सूची और लाइसेंस
+# Assets and licences
 
-हर फ़ाइल का स्रोत यहाँ लिखा है। किसी मौजूदा गेम से कुछ नहीं लिया गया।
+Every downloaded file is listed here. Nothing comes from an existing game.
 
-| चीज़ | स्रोत | लाइसेंस |
+| What | Source | Licence |
 |---|---|---|
-| इंसान का बेस मेश, चेहरे/शरीर के आकार, हड्डियाँ | [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2) | CC0 |
-| त्वचा, बाल, आँखें, भौंहें, जैकेट, टी-शर्ट, जूते | MakeHuman core assets (Ubuntu पैकेज `makehuman-data` 1.2) | CC0 (नीचे नोट) |
-| दौड़ना, मुड़ना, खड़े रहना, गिरना, उठना | [CMU Graphics Lab Motion Capture](http://mocap.cs.cmu.edu), BVH रूपांतर: B. Hahne | मुफ़्त, व्यावसायिक इस्तेमाल भी |
-| पेड़ की छाल | Poly Haven `bark_brown_02`, [ez-tree](https://github.com/dgreenheck/ez-tree) पैकेज से | CC0 |
-| पगडंडी, जंगल की ज़मीन, चट्टान (असली स्कैन) | Poly Haven: [rocky_trail](https://polyhaven.com/a/rocky_trail), [forest_leaves_04](https://polyhaven.com/a/forest_leaves_04), [rock_face_03](https://polyhaven.com/a/rock_face_03) | CC0 |
-| हिंदी फ़ॉन्ट Mukta | Ek Type, `@fontsource/mukta` से | OFL 1.1 (`assets/fonts/OFL.txt`) |
+| Human base mesh, body and face shapes, skeleton | [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2) | CC0 |
+| Skin, eyes, brows, lashes, hair, outfits, shoes, hat | MakeHuman core assets (Ubuntu package `makehuman-data` 1.2) | CC0 (see note) |
+| Walk, jog, run, turn, idle | [CMU Graphics Lab Motion Capture](http://mocap.cs.cmu.edu), clips 08_03, 09_04, 16_46, 16_48, 16_49, 82_08, BVH conversion by B. Hahne via [cmu-mocap](https://github.com/una-dinosauria/cmu-mocap) | Free, commercial use included |
+| Path, forest floor, rock ground | Poly Haven: rocky_trail, forest_leaves_04, rock_face_03 | CC0 |
+| Leaves, ferns, flowers, bushes | Poly Haven: tree_small_02, island_tree_02, fir_sapling_medium, fern_02, nettle_plant, searsia_lucida, grass_medium_02, periwinkle_plant, flower_empodium, celandine_01, dandelion_01 | CC0 |
+| Tree bark | Poly Haven: jolcham_oak_bark_01, pine_bark | CC0 |
+| Building materials | Poly Haven: castle_wall_slates, medieval_blocks_05, white_rough_plaster, old_planks_02, weathered_brown_planks, roof_07, roof_slates_02, thatch_roof_angled, cobblestone_floor_08 | CC0 |
+| Tools | Poly Haven: rusted_spade_01, wooden_axe_03, picke_dirty_01, wooden_hammer_01 | CC0 |
+| Boulders and cliffs | Poly Haven: rock_moss_set_01, rock_face_01, rock_face_02 | CC0 |
+| Props | Poly Haven: covered_car, street_lamp_01, wooden_crate_01, wooden_crate_02, wine_barrel_01, stone_fire_pit, large_castle_door, old_tyre, concrete_road_barrier_02, tree_stump_01, tree_stump_02, dead_tree_trunk_02, dry_branches_medium_01, wooden_bucket_01, wooden_lantern_01 | CC0 |
+| Mukta font | Ek Type, from `@fontsource/mukta` | OFL 1.1 (`assets/fonts/OFL.txt`) |
 | three.js, meshopt decoder | [three.js](https://threejs.org) | MIT (`vendor/three/LICENSE`) |
-| घास की ज़मीन, पत्ते, घास, फूल, पेड़, पत्थर, झोपड़ी, कंटेनर, बाड़, बैग | इसी प्रोजेक्ट में बनाए गए, कोड `tools/` में | आपका प्रोजेक्ट |
-| आसमान, पानी, सारी आवाज़ें | कोड से बनती हैं, कोई फ़ाइल नहीं | आपका प्रोजेक्ट |
+| Grass, tree shapes, houses, bridges, castle, container, fence, backpack | Made in this project, code in `src/` and `tools/` | This project |
+| Tool swings, sky, water, all sounds | Made by code | This project |
 
-**CMU का सुझाया आभार:** The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+Any Poly Haven item opens at `https://polyhaven.com/a/<name>`; the whole library is [CC0](https://polyhaven.com/license).
 
-**MakeHuman नोट:** पुराने पैकेज की फ़ाइलों के अंदर अब भी AGPL3 लिखा मिलता है, पर MakeHuman का आधिकारिक लाइसेंस पेज कहता है कि सारे core assets CC0 हैं
-और श्रेय देना भी ज़रूरी नहीं ([लाइसेंस](https://static.makehumancommunity.org/about/license.html), [2020 का बदलाव](https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html))। दोनों पेज खोलकर जाँचे गए।
+**CMU's suggested credit:** The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+**MakeHuman note:** files inside the old package still carry an AGPL3 header. MakeHuman's official licence pages say all core assets are CC0 and need no credit
+([licence](https://static.makehumancommunity.org/about/license.html), [2020 change](https://static.makehumancommunity.org/oldsite/faq/what_changed_regarding_the_license_in_2020.html)). Both pages were opened and checked.

@@ -1,18 +1,18 @@
-# कब्ज़ा रन (Kabza Run)
+# Kabza Run
 
-मोबाइल ब्राउज़र के लिए 3D ज़मीन-कब्ज़ा गेम। अभी **स्टेज 1**: असली जैसे किरदार और खुली दुनिया का एक हिस्सा।
+A 3D open-world territory game for mobile browsers. Walk free land to make it yours, gather, build, shape the ground and hold it against neighbours.
 
-- नियम, तकनीक, सीमाएँ और आगे का प्लान: [docs/STAGE1.md](docs/STAGE1.md)
-- हर एसेट का स्रोत और लाइसेंस: [docs/CREDITS.md](docs/CREDITS.md)
+- Rules, limits and tests: [docs/STAGE2.md](docs/STAGE2.md)
+- Source and licence of every asset: [docs/CREDITS.md](docs/CREDITS.md)
 
 ```
-npm test            # नियमों और दुनिया की जाँच
-npm start           # http://localhost:8080
-node tools/check.mjs touch   # असली टच से पूरा खेल
+npm test     # rules and world
+npm start    # http://localhost:8080
 ```
 
-| फ़ोल्डर | काम |
+| Folder | Contents |
 |---|---|
-| `src/core` | नियम, दुनिया, सिमुलेशन (ग्राफ़िक्स से अलग, सर्वर पर भी चलेगा) |
-| `src/render` | ज़मीन, पौधे, पानी, आसमान, किरदार, असर |
-| `tools` | एसेट बनाने वाला कोड और स्क्रीनशॉट जाँच |
+| `src/core` | Rules, world, bots, saving. No graphics, so it can also run on a server |
+| `src/render` | Land, plants, water, sky, buildings, people, effects |
+| `src/app` | Controls, camera, menus, settings |
+| `tools` | Asset pipeline, screenshots, phone QA suite |

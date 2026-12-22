@@ -104,6 +104,7 @@ export function height(x, z) {
     const sh = LAKE.r + 13 * noise(x / 46, z / 46, 66), t = 1 - smooth(sh, sh * 1.75, lx); if (t > 0) h = lerp(h, Math.min(h, 1.6 + 1.2 * noise(x / 40, z / 40, 67)), t * (1 - k));
     const b = 1 - smooth(sh * .72, sh * 1.08, lx); if (b > 0) h = lerp(h, -3.4 + .6 * noise(x / 12, z / 12, 68), b * (1 - k));
     if (k > .5) { const [sx, sz] = FALLS.spring, dx = FALLS.x - sx, dz = FALLS.z - sz, q = Math.min(1.1, Math.max(0, ((x - sx) * dx + (z - sz) * dz) / (dx * dx + dz * dz))), e = Math.hypot(x - sx - dx * q - 6 * Math.sin(q * 9) * (1 - q) * q * 4, z - sz - dz * q - 9 * Math.sin(q * 7) * (1 - q) * q * 4), w = FALLS.w / 2 + 9 * (1 - smooth(0, .1, q)); h = lerp(FALLS.y - .75, h, smooth(w * .6, w + 3.2, e)); }
+    const fx = x - FALLS.x; if (fx > -4 && fx < 60) { const r = Math.abs(z - FALLS.z - 3 * noise(x / 13, 4.5, 69) * smooth(8, 20, fx)) / (7.5 + 2.2 * noise(x / 7, z / 7, 70) + .16 * Math.max(0, fx)), p = (1 - smooth(.62, 1.5, r)) * (1 - smooth(-2.2, 2.6, -fx)); if (p > 0) h = lerp(h, Math.min(h, -1.7 + .4 * noise(x / 5, z / 5, 73)), p); }   // plunge pool, open to the lake
   }
   const w = riverW(z), bank = smooth(w * .55, w + 26, rx);                  // carve the river bed
   h = lerp(-2.4 + .5 * noise(x / 9, z / 9, 77), h, bank);
