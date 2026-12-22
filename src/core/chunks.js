@@ -1,5 +1,5 @@
 // Chunk + field generation. Runs inside a worker, or on the main thread where workers are blocked.
-import { height, cover, buildField, scatter, HALF } from './world.js';
+import { height, cover, groundTile, scatterTile } from './world.js';
 export function chunk(x, z, size) {
   const n = size <= 32 ? 32 : 24, w = n + 1, e = size / n, W = w + 2, H = new Float32Array(W * W);
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = height(x + (i - 1) * e, z + (j - 1) * e);
@@ -14,7 +14,4 @@ export function chunk(x, z, size) {
   for (let i = 0; i < n; i++) put(q++, i, 0, d); for (let j = 0; j < n; j++) put(q++, n, j, d); for (let i = n; i > 0; i--) put(q++, i, n, d); for (let j = n; j > 0; j--) put(q++, 0, j, d);
   return { x, z, size, n, pos, nor, cov, min, max };
 }
-export function field() { const f = buildField(); return { H: f.H, C: f.C, playable: f.playable }; }
-export function props() { const o = [], S = 10; for (let i = -66; i < 66; i++) for (let j = -66; j < 66; j++) { const far = Math.hypot(i, j) * S; if (far > 640) continue; const l = scatter(i, j, S); for (const p of far > 300 ? l.slice(0, far > 450 ? 1 : 2) : l) o.push(p); } return o; }
-export const jobs = { chunk: a => chunk(...a), field, props };
-export { HALF };
+export const jobs = { chunk: a => chunk(...a), tile: ([x, z]) => groundTile(x, z), scatter: ([x, z]) => scatterTile(x, z) };

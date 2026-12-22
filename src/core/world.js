@@ -1,7 +1,6 @@
 // Deterministic world: height, ground cover and placement come from pure functions of (x, z).
 // Metres; y = 0 is the water level. Client and server get the same map from the same seed.
-export const FIELD = 512;            // territory grid is FIELD x FIELD one-metre cells centred on the origin
-export const HALF = FIELD / 2;
+export const WORLD = 2048;           // metres across; land is stored in sparse tiles, so this can grow later
 const SEED = 7331;
 
 const fract = v => v - Math.floor(v);
@@ -27,45 +26,102 @@ export function fbm(x, z, oct, s = 0) { let a = 1, t = 0, r = 0; for (let i = 0;
 function ridged(x, z, oct, s) { let a = 1, t = 0, r = 0, w = 1; for (let i = 0; i < oct; i++) { let n = 1 - Math.abs(noise(x, z, s + i)); n *= n * w; w = Math.min(1, n * 1.8); r += a * n; t += a; a *= .5; x = x * 2.07 + 31.7; z = z * 2.07 + 11.3; } return r / t; }
 
 /** River centre line and half width */
-export const riverX = z => 142 + 46 * Math.sin(z / 150 + .6) + 19 * Math.sin(z / 57);
-const riverW = z => 13 + 5 * Math.sin(z / 83 + 1);
-/** Walking paths: signed-free distance to two meandering tracks */
-export function pathDist(x, z) {
-  const a = Math.abs(z - (34 * Math.sin(x / 71) + 12 * Math.sin(x / 23 + 2))) ;
-  const b = Math.abs(x + 62 - 40 * Math.sin(z / 88 + 1.4) - 9 * Math.sin(z / 27));
-  return Math.min(a, b);
-}
-export const HUT = { x: -96, z: -52, r: 11 }, YARD = { x: 58, z: 70, r: 12 };
+export const riverX = z => 142 + 46 * Math.sin(z / 150 + .6) + 19 * Math.sin(z / 57) + 120 * smooth(230, 720, Math.abs(z)) * Math.sin(z / 390 + (z > 0 ? 0 : 1.1));
+export const riverW = z => 13 + 5 * Math.sin(z / 83 + 1);
 
-export function height(x, z) {
-  const d = Math.hypot(x, z), rx = Math.abs(x - riverX(z));
+/** Places people know by name. `r` = levelled ground, `common` = shared land nobody can claim. */
+export const PLACES = [
+  { id: 'hut', name: 'Forest Hut', x: -96, z: -52, r: 11, common: 0 },
+  { id: 'yard', name: 'Old Yard', x: 58, z: 70, r: 12, common: 0 },
+  { id: 'riverbend', name: 'Riverbend', x: 262, z: 8, r: 50, common: 54 },
+  { id: 'pinehollow', name: 'Pine Hollow', x: -322, z: -372, r: 44, common: 48 },
+  { id: 'lakeside', name: 'Lakeside', x: -268, z: 262, r: 40, common: 44 },
+  { id: 'fort', name: 'Old Fort', x: 452, z: -402, r: 52, common: 56 },
+  { id: 'depot', name: 'Supply Depot', x: 560, z: 352, r: 34, common: 38 },
+  { id: 'farm', name: 'Meadow Farm', x: 24, z: 448, r: 46, common: 50 },
+  { id: 'watch', name: 'Hill Watch', x: -668, z: -96, r: 18, common: 22 },
+];
+export const place = id => PLACES.find(p => p.id === id);
+export const HUT = PLACES[0], YARD = PLACES[1];
+export const LAKE = { x: -430, z: 306, r: 96 };
+/** Plateau stream that drops into the lake. y = water surface on the plateau. */
+export const FALLS = { x: -546, z: 306, y: 25.2, w: 5, spring: [-742, 338] };
+
+/** Roads: smoothed control points, sampled every few metres and hashed for quick distance queries. */
+const track = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const RAW = [
+  { w: 2.2, p: track(86, i => { const x = -1020 + i * 24; return [x, 34 * Math.sin(x / 71) + 12 * Math.sin(x / 23 + 2)]; }) },
+  { w: 2.0, p: track(82, i => { const z = -980 + i * 24; return [-62 + 40 * Math.sin(z / 88 + 1.4) + 9 * Math.sin(z / 27), z]; }) },
+  { w: 1.8, p: [[-94, -360], [-160, -392], [-240, -362], [-322, -372], [-420, -320], [-520, -240], [-600, -140], [-668, -96], [-700, -20], [-742, 28]] },
+  { w: 1.8, p: [[-90, 236], [-160, 214], [-220, 240], [-268, 262], [-316, 236], [-380, 176], [-470, 160], [-560, 196], [-640, 262], [-700, 306]] },
+  { w: 1.8, p: [[262, 8], [300, -70], [282, -160], [330, -250], [392, -330], [452, -402]] },
+  { w: 1.8, p: [[262, 8], [330, 80], [420, 130], [470, 220], [530, 290], [560, 352], [540, 440], [420, 500], [330, 512], [236, 500], [150, 476], [24, 448], [-50, 424]] },
+  { w: 1.8, p: [[452, -402], [360, -470], [250, -486], [140, -500], [40, -470], [-60, -500]] },
+];
+const catmull = p => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], n = Math.max(1, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 6)); for (let k = 0; k < n; k++) { const t = k / n, q = j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); o.push([q(0), q(1)]); } } o.push(p[p.length - 1]); return o; };
+export const ROADS = RAW.map(r => ({ w: r.w, p: r.p.length > 40 ? r.p.flatMap((a, i) => { const b = r.p[i + 1]; return b ? [a, ...catmull([r.p[Math.max(0, i - 1)], a, b, r.p[Math.min(r.p.length - 1, i + 2)]]).filter(q => (q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1]) > 1 && (q[0] - b[0]) * (a[0] - b[0]) + (q[1] - b[1]) * (a[1] - b[1]) > 1)] : [a]; }) : catmull(r.p) }));
+const RC = 24, roadCells = new Map(), rk = (i, j) => (i + 512) * 1024 + j + 512;
+for (const r of ROADS) for (let i = 0; i < r.p.length - 1; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], m = 9; for (let a = Math.floor((Math.min(ax, bx) - m) / RC); a <= Math.floor((Math.max(ax, bx) + m) / RC); a++) for (let b = Math.floor((Math.min(az, bz) - m) / RC); b <= Math.floor((Math.max(az, bz) + m) / RC); b++) { const k = rk(a, b); (roadCells.get(k) || roadCells.set(k, []).get(k)).push([ax, az, bx - ax, bz - az, 1 / ((bx - ax) ** 2 + (bz - az) ** 2 || 1), 2 / r.w]); } }
+/** Distance to the nearest road centre (scaled so that 2 = edge); 9 or more means "no road here". */
+export function pathDist(x, z) {
+  const l = roadCells.get(rk(Math.floor(x / RC), Math.floor(z / RC))); if (!l) return 9; let d = 81;
+  for (const [ax, az, dx, dz, q, w] of l) { const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) * q)), e = ((x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2) * w * w; if (e < d) d = e; }
+  return Math.sqrt(d);
+}
+
+/** Bridges sit wherever a road meets the river. Deck height is a gentle arch between the banks. */
+export const BRIDGES = [];
+for (const [ri, kind] of [[0, 'stone'], [5, 'wood'], [6, 'rope']]) {
+  const p = ROADS[ri].p; for (let i = 0; i < p.length - 1; i++) { const a = p[i][0] - riverX(p[i][1]), b = p[i + 1][0] - riverX(p[i + 1][1]); if (a * b > 0) continue;
+    const t = a / (a - b), x = lerp(p[i][0], p[i + 1][0], t), z = lerp(p[i][1], p[i + 1][1], t), s = (riverX(z + 1) - riverX(z - 1)) / 2, len = 2 * (riverW(z) + 13);
+    BRIDGES.push({ kind, x, z, yaw: Math.atan2(s, 1), len, w: kind === 'stone' ? 5 : kind === 'wood' ? 3.6 : 2.4, arch: kind === 'stone' ? 1.5 : kind === 'wood' ? .5 : -1.1 }); break; } }
+// a second road crossing in front of the bridge would look broken, so roads bend onto the bridge axis
+for (const b of BRIDGES) { b.ux = Math.cos(b.yaw); b.uz = -Math.sin(b.yaw); for (const r of ROADS) for (const p of r.p) { const u = (p[0] - b.x) * b.ux + (p[1] - b.z) * b.uz, v = -(p[0] - b.x) * b.uz + (p[1] - b.z) * b.ux; if (Math.abs(v) > 40) continue; const k = 1 - smooth(b.len * .55, b.len * 1.3, Math.abs(u)); p[0] += b.uz * v * k; p[1] -= b.ux * v * k; } }
+roadCells.clear(); for (const r of ROADS) for (let i = 0; i < r.p.length - 1; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], m = 9; for (let a = Math.floor((Math.min(ax, bx) - m) / RC); a <= Math.floor((Math.max(ax, bx) + m) / RC); a++) for (let b = Math.floor((Math.min(az, bz) - m) / RC); b <= Math.floor((Math.max(az, bz) + m) / RC); b++) { const k = rk(a, b); (roadCells.get(k) || roadCells.set(k, []).get(k)).push([ax, az, bx - ax, bz - az, 1 / ((bx - ax) ** 2 + (bz - az) ** 2 || 1), 2 / r.w]); } }
+export function deck(x, z) {
+  for (const b of BRIDGES) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > b.len * b.len * .3) continue; const u = dx * b.ux + dz * b.uz, v = -dx * b.uz + dz * b.ux; if (Math.abs(u) <= b.len / 2 && Math.abs(v) <= b.w / 2) return deckY(b, u); }
+  return null;
+}
+export function deckY(b, u) { if (b.ya === undefined) { b.ya = height(b.x - b.ux * b.len / 2, b.z - b.uz * b.len / 2) + .06; b.yb = height(b.x + b.ux * b.len / 2, b.z + b.uz * b.len / 2) + .06; } const t = u / b.len + .5; return lerp(b.ya, b.yb, t) + b.arch * 4 * t * (1 - t); }
+
+const region = (x, z) => noise(x / 540 + 4.2, z / 540 - 8.8, 88);          // plains <-> highlands
+function rolling(x, z, d) {
+  const g = smooth(230, 640, d), hi = smooth(-.12, .55, region(x, z)) * g;
   let h = 5.4 + 4.6 * fbm(x / 150, z / 150, 3, 1) + 1.0 * fbm(x / 34, z / 34, 2, 9);
-  h += 9 * smooth(.18, .62, noise(x / 95 + 3.1, z / 95 - 1.7, 21)) * (1 - smooth(230, 420, d)); // knolls
-  // valley sides, foothills, then real mountains; the river valley stays open through them
-  const valley = smooth(30, 420, rx + Math.max(0, 300 - d) * .3);
-  h += smooth(225, 640, d) * (24 + 46 * (fbm(x / 420, z / 420, 4, 31) + .45)) * lerp(.12, 1, valley);
-  const m = smooth(750, 3400, d);
-  if (m > 0) h += m * lerp(.05, 1, smooth(120, 1500, rx)) * (60 + 760 * ridged(x / 1750, z / 1750, 7, 41) ** 1.35);
-  const w = riverW(z), bank = smooth(w * .55, w + 26, rx);            // carve the river bed
-  h = lerp(-2.4 + .5 * noise(x / 9, z / 9, 77), h, bank);
-  if (d < 420) {
-    h -= .16 * (1 - smooth(.9, 2.2, pathDist(x, z)));                 // worn track
-    for (const p of [HUT, YARD]) { const k = 1 - smooth(p.r * .7, p.r * 1.7, Math.hypot(x - p.x, z - p.z)); if (k > 0) h = lerp(h, padHeight(p), k); }
+  h += 9 * smooth(.18, .62, noise(x / 95 + 3.1, z / 95 - 1.7, 21)) * (1 - .55 * g);   // knolls
+  if (g > 0) h += 3 * g + hi * (20 + 30 * fbm(x / 260, z / 260, 4, 31));
+  return h;
+}
+export function height(x, z) {
+  const d = Math.hypot(x, z), rx = Math.abs(x - riverX(z)); let h = rolling(x, z, d);
+  const valley = smooth(24, 230, rx); if (d > 230) h = lerp(Math.min(h, 7 + 2 * noise(x / 60, z / 60, 5)), h, valley);
+  const m = smooth(960, 3300, d);
+  if (m > 0) h += lerp(.12, 1, smooth(120, 1500, rx)) * (smooth(960, 1300, d) * 46 + m * (60 + 780 * ridged(x / 1750, z / 1750, 7, 41) ** 1.35));
+  const lx = Math.hypot(x - LAKE.x, z - LAKE.z);
+  if (lx < 520) {
+    const px = -(x - FALLS.x), pz = Math.abs(z - FALLS.z), cl = smooth(8, 60, pz) * (26 * noise(z / 52, 1.5, 19) - .0016 * pz * pz), k = smooth(cl - 3 + 4 * noise(z / 14, 3, 17), cl + 10 + 3 * noise(z / 9, 7, 18), px) * (1 - smooth(95, 185, pz + .25 * px)) * (1 - smooth(190, 330, px));
+    if (k > 0) h = lerp(h, FALLS.y + 1.1 + 2.2 * smooth(6, 40, pz) + 1.6 * fbm(x / 28, z / 28, 2, 12), k);
+    const sh = LAKE.r + 13 * noise(x / 46, z / 46, 66), t = 1 - smooth(sh, sh * 1.75, lx); if (t > 0) h = lerp(h, Math.min(h, 1.6 + 1.2 * noise(x / 40, z / 40, 67)), t * (1 - k));
+    const b = 1 - smooth(sh * .72, sh * 1.08, lx); if (b > 0) h = lerp(h, -3.4 + .6 * noise(x / 12, z / 12, 68), b * (1 - k));
+    if (k > .5) { const [sx, sz] = FALLS.spring, dx = FALLS.x - sx, dz = FALLS.z - sz, q = Math.min(1.1, Math.max(0, ((x - sx) * dx + (z - sz) * dz) / (dx * dx + dz * dz))), e = Math.hypot(x - sx - dx * q - 6 * Math.sin(q * 9) * (1 - q) * q * 4, z - sz - dz * q - 9 * Math.sin(q * 7) * (1 - q) * q * 4), w = FALLS.w / 2 + 9 * (1 - smooth(0, .1, q)); h = lerp(FALLS.y - .75, h, smooth(w * .6, w + 3.2, e)); }
   }
+  const w = riverW(z), bank = smooth(w * .55, w + 26, rx);                  // carve the river bed
+  h = lerp(-2.4 + .5 * noise(x / 9, z / 9, 77), h, bank);
+  const pd = pathDist(x, z); if (pd < 2.2) h -= .16 * (1 - smooth(.9, 2.2, pd));   // worn track
+  for (const p of PLACES) { const q = p.r * 1.75, dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < q * q) h = lerp(h, padHeight(p), 1 - smooth(p.r * .8, q, Math.sqrt(dx * dx + dz * dz))); }
   return h;
 }
 const pads = new Map();
-export function padHeight(p) { if (!pads.has(p)) { pads.set(p, 0); let s = 0; const q = { ...p }; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) s += rawBase(q.x + a * p.r, q.z + b * p.r); pads.set(p, s / 5); } return pads.get(p); }
-function rawBase(x, z) { return 5.4 + 4.6 * fbm(x / 150, z / 150, 3, 1) + 1.0 * fbm(x / 34, z / 34, 2, 9) + 9 * smooth(.18, .62, noise(x / 95 + 3.1, z / 95 - 1.7, 21)); }
+export function padHeight(p) { let v = pads.get(p); if (v === undefined) { v = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = p.x + a * p.r, z = p.z + b * p.r, d = Math.hypot(x, z); v += d > 230 ? lerp(Math.min(rolling(x, z, d), 7), rolling(x, z, d), smooth(24, 230, Math.abs(x - riverX(z)))) : rolling(x, z, d); } v = Math.max(3.2, v / 5) + (p.id === 'fort' ? 5 : 0); pads.set(p, v); } return v; }
 
-export const forestDensity = (x, z) => smooth(-.05, .42, fbm(x / 130 + 9, z / 130 - 4, 3, 51) + .30 * smooth(190, 420, Math.hypot(x, z)));
+export const forestDensity = (x, z) => { const d = Math.hypot(x, z); return smooth(-.05, .42, fbm(x / 130 + 9, z / 130 - 4, 3, 51) + .10 * smooth(190, 420, d) + .34 * smooth(200, 500, d) * noise(x / 430, z / 430, 91) + .3 * smooth(930, 1100, d)); };
 
 /** Ground cover weights: [dirt, forest litter, rock, grass length] each 0..1 */
 export function cover(x, z, h, slope) {
-  const pd = Math.hypot(x, z) < 420 ? pathDist(x, z) : 99, n = noise(x / 5.3, z / 5.3, 61) * .5 + noise(x / 1.9, z / 1.9, 62) * .25;
+  const pd = pathDist(x, z), n = noise(x / 5.3, z / 5.3, 61) * .5 + noise(x / 1.9, z / 1.9, 62) * .25;
   let dirt = 1 - smooth(.7, 2.1, pd + n * 1.3);
   dirt = Math.max(dirt, .85 * smooth(.42, .62, fbm(x / 21, z / 21, 2, 63) + .1 * n));
-  for (const p of [HUT, YARD]) dirt = Math.max(dirt, 1 - smooth(p.r * .55, p.r * 1.15, Math.hypot(x - p.x, z - p.z) + n * 4));
+  for (const p of PLACES) { const e = Math.hypot(x - p.x, z - p.z); if (e < p.r * 1.3) dirt = Math.max(dirt, (p.r > 20 ? .62 * smooth(-.25, .25, noise(x / 11, z / 11, 71) + .3 * smooth(p.r * .8, p.r * .2, e)) : 1) * (1 - smooth(p.r * .55, p.r * 1.15, e + n * 4))); }
   dirt = Math.max(dirt, 1 - smooth(.25, 1.1, h + n * .5));             // damp shore
   const forest = smooth(.35, .8, forestDensity(x, z) + n * .25) * (1 - dirt);
   const alt = smooth(190, 420, h + n * 60);
@@ -74,61 +130,39 @@ export function cover(x, z, h, slope) {
   return [dirt, forest, rock, grass];
 }
 
-/** Runners stay inside a natural basin: river on one side, rising forest on the others. */
-export const edgeRadius = a => 212 + 14 * Math.sin(a * 3 + 1) + 9 * Math.sin(a * 5);
-export function walkable(x, z, h) {
-  if (h < .12) return false;
-  if (x > riverX(z)) return false;                                      // far bank opens with the bridge in stage 2
-  return Math.hypot(x, z) < edgeRadius(Math.atan2(z, x));
+/** The world is bounded by real mountains, not by a wall. */
+export const EDGE = 1000;
+export const inWorld = (x, z) => Math.hypot(x, z) < EDGE + 14 * Math.sin(Math.atan2(z, x) * 5);
+/** Shared land: villages, the fort and bridge heads can be used by everyone and owned by no one. */
+export function common(x, z) {
+  for (const p of PLACES) if (p.common && (x - p.x) ** 2 + (z - p.z) ** 2 < p.common ** 2) return p;
+  for (const b of BRIDGES) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.ux + dz * b.uz) < b.len / 2 + 9 && Math.abs(-dx * b.uz + dz * b.ux) < b.w / 2 + 6) return b; }
+  return null;
 }
 
-/** Samples the playable field once; everything near the runner reads these arrays. */
-export function buildField() {
-  const n = FIELD, H = new Float32Array((n + 1) * (n + 1)), C = new Uint8Array((n + 1) * (n + 1) * 4), playable = new Uint8Array(n * n);
-  for (let j = 0, i = 0; j <= n; j++) for (let k = 0; k <= n; k++, i++) H[i] = height(k - HALF, j - HALF);
-  for (let j = 0, i = 0; j <= n; j++) for (let k = 0; k <= n; k++, i++) {
-    const a = H[j * (n + 1) + Math.max(0, k - 1)], b = H[j * (n + 1) + Math.min(n, k + 1)], c = H[Math.max(0, j - 1) * (n + 1) + k], d = H[Math.min(n, j + 1) * (n + 1) + k];
-    const w = cover(k - HALF, j - HALF, H[i], Math.hypot(b - a, d - c) / 2);
-    for (let q = 0; q < 4; q++) C[i * 4 + q] = Math.round(w[q] * 255);
-    if (k < n && j < n) playable[j * n + k] = walkable(k - HALF + .5, j - HALF + .5, H[i]) ? 1 : 0;
-  }
-  const at = (x, z) => {
-    const u = Math.min(n - 1e-3, Math.max(0, x + HALF)), v = Math.min(n - 1e-3, Math.max(0, z + HALF)), i = u | 0, j = v | 0, f = u - i, g = v - j, q = j * (n + 1) + i;
-    return lerp(lerp(H[q], H[q + 1], f), lerp(H[q + n + 1], H[q + n + 2], f), g);
-  };
-  return { H, C, playable, at };
+/** One 64 m tile of ground: 65x65 heights and 64x64 cover weights. */
+export const TILE = 64;
+export function groundTile(tx, tz) {
+  const n = TILE, w = n + 1, x0 = tx * n, z0 = tz * n, W = w + 2, R = new Float32Array(W * W), H = new Float32Array(w * w), C = new Uint8Array(n * n * 4);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) R[j * W + i] = height(x0 + i - 1, z0 + j - 1);
+  for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) H[j * w + i] = R[(j + 1) * W + i + 1];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = (j + 1) * W + i + 1, c = cover(x0 + i, z0 + j, R[p], Math.hypot(R[p + 1] - R[p - 1], R[p + W] - R[p - W]) / 2); for (let q = 0; q < 4; q++) C[(j * n + i) * 4 + q] = Math.round(c[q] * 255); }
+  return { tx, tz, H, C };
 }
 
-/** Hand-placed structures. `c` = collision circles in local space [x, z, r]. */
-const line = (x0, z0, x1, z1, r = .32, s = .55) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / s); return Array.from({ length: n + 1 }, (_, i) => [x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, r]); };
-export function structures() {
-  const o = [], add = (kind, x, z, yaw, c) => o.push({ kind, x, z, yaw, c });
-  add('hut', HUT.x, HUT.z, .5, [...line(-2.6, -2.1, 2.6, -2.1), ...line(-2.6, -2.1, -2.6, 2.1), ...line(2.6, -2.1, 2.6, 2.1), ...line(-2.6, 2.1, -.7, 2.1), ...line(.7, 2.1, 2.6, 2.1)]);
-  add('container', YARD.x, YARD.z, -.35, line(-2.5, 0, 2.5, 0, 1.3, 1));
-  for (const [x, z, y] of [[YARD.x + 4.6, YARD.z + 1.6, .3], [YARD.x + 5.0, YARD.z + 3.1, 1.1], [YARD.x - 4.4, YARD.z + 2.6, .7], [HUT.x + 4.6, HUT.z - .6, .2], [HUT.x + 4.9, HUT.z + .9, .9]]) add('crate', x, z, y, [[0, 0, .72]]);
-  // fences: along the track, and around the hut clearing, with gaps
-  const run = (x, z, dx, dz, n, skip = []) => { const L = Math.hypot(dx, dz), a = Math.atan2(-dz, dx); for (let i = 0; i < n; i++) if (!skip.includes(i)) add('fence', x + dx / L * 2.3 * (i + .5), z + dz / L * 2.3 * (i + .5), a, line(-1.1, 0, 1.1, 0, .22, .45)); };
-  run(HUT.x - 9, HUT.z - 9, 1, .1, 8, [3]); run(HUT.x + 9.4, HUT.z - 8, .1, 1, 6, [2]); run(18, 27, 1, .35, 9, [4, 5]); run(-34, -16, .5, -1, 7, [3]); run(YARD.x - 9, YARD.z - 8, 1, 0, 7, [2]);
-  return o;
-}
-
-/** Deterministic scatter inside one cell: yields {x,z,kind,scale,yaw,r} (r = collision radius, 0 = none) */
-export function scatter(ci, cj, size, out = []) {
-  const N = 5;
-  for (let k = 0; k < N; k++) {
-    const x = (ci + hash(ci, cj, 100 + k)) * size, z = (cj + hash(ci, cj, 200 + k)) * size, u = hash(ci, cj, 300 + k), d = Math.hypot(x, z);
-    if (d < 13 || (d < 420 && pathDist(x, z) < 2.6)) continue;
-    if ([HUT, YARD].some(p => Math.hypot(x - p.x, z - p.z) < p.r + 1)) continue;
-    const f = forestDensity(x, z), h = height(x, z); if (h < .9 || h > 430) continue;
-    const inside = d < 215, yaw = hash(ci, cj, 400 + k) * 6.283, s = hash(ci, cj, 500 + k);
-    const p = inside ? .030 + .30 * f * f : .10 + .80 * f;             // chance of a tree
-    if (u < p) {
-      const slope = Math.hypot(height(x + 1.5, z) - h, height(x, z + 1.5) - h) / 1.5; if (slope > .75) continue;
-      const pine = hash(ci, cj, 600 + k) < smooth(40, 220, h + d * .10) * .85 + (inside ? 0 : .12);
-      out.push({ x, y: h, z, kind: pine ? 'pine' : s > .45 ? 'oakA' : 'oakB', scale: pine ? .75 + s * .7 : .82 + s * .42, yaw, r: pine ? .3 : .42 });
-    } else if (d < 330 && u > .972 - .02 * f) {
-      const sc = .45 + 1.5 * s ** 2.2; out.push({ x, y: h, z, kind: 'rock' + ((hash(ci, cj, 700 + k) * 3) | 0), scale: sc, yaw, r: sc * .95 });
-    }
+/** Deterministic trees and boulders of one 64 m tile. `id` is stable, so felled trees can be remembered. */
+export function scatterTile(tx, tz) {
+  const out = [], S = 8, K = 3; let n = 0;
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) for (let k = 0; k < K; k++) {
+    n++; const ci = tx * 8 + i, cj = tz * 8 + j, x = (ci + hash(ci, cj, 100 + k)) * S, z = (cj + hash(ci, cj, 200 + k)) * S, u = hash(ci, cj, 300 + k), d = Math.hypot(x, z);
+    if (u > .46 && u < .955) continue; if (d < 13 || pathDist(x, z) < 2.7) continue; let bad = false;
+    for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < p.r + 1) { bad = true; break; } if (bad || (common(x, z) && deckNear(x, z))) continue;
+    const f = forestDensity(x, z), tree = u < .024 + .33 * f * f + .1 * smooth(960, 1080, d) * f, rock = !tree && u > .980 - .016 * f; if (!tree && !rock) continue;
+    const h = height(x, z); if (h < .9 || h > 430) continue; const yaw = hash(ci, cj, 400 + k) * 6.283, s = hash(ci, cj, 500 + k), id = `${tx},${tz},${n}`;
+    const slope = Math.hypot(height(x + 1.5, z) - h, height(x, z + 1.5) - h) / 1.5;
+    if (tree) { if (slope > .75) continue; const pine = hash(ci, cj, 600 + k) < smooth(16, 70, h) * .85 + smooth(.1, .5, noise(x / 210, z / 210, 93)) * .55; out.push({ id, x, y: h, z, kind: pine ? 'pine' : s > .45 ? 'oakA' : 'oakB', scale: pine ? .75 + s * .7 : .82 + s * .42, yaw, r: pine ? .3 : .42 }); }
+    else { const sc = .45 + 1.5 * s ** 2.2; out.push({ id, x, y: h, z, kind: 'rock' + ((hash(ci, cj, 700 + k) * 3) | 0), scale: sc, yaw, r: sc * .95 }); }
   }
   return out;
 }
+const deckNear = (x, z) => BRIDGES.some(b => Math.hypot(x - b.x, z - b.z) < b.len / 2 + 6);

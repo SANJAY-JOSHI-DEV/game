@@ -1,27 +1,44 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Sim, STEP, SPEED, practiceBot } from '../src/core/sim.js';
-import { buildField, HALF, FIELD, walkable, height } from '../src/core/world.js';
-import { props, chunk } from '../src/core/chunks.js';
-const field = buildField(), items = props();
-test('the world is identical every time it is generated', () => { assert.deepEqual(chunk(64, -32, 32).pos, chunk(64, -32, 32).pos); assert.equal(height(12.5, -40.25), height(12.5, -40.25)); });
-test('neighbouring terrain chunks meet without a crack', () => {
-  const a = chunk(0, 0, 32), b = chunk(32, 0, 32), w = 33; for (let j = 0; j < w; j++) assert.ok(Math.abs(a.pos[(j * w + 32) * 3 + 1] - b.pos[(j * w) * 3 + 1]) < 1e-4);
+import { Sim, STEP, SPEED, HOME_R, CONTEST } from '../src/core/sim.js';
+import { height, groundTile, scatterTile, BRIDGES, PLACES, deckY, inWorld } from '../src/core/world.js';
+import { chunk } from '../src/core/chunks.js';
+import { outline, lines, PIECES } from '../src/core/build.js';
+const run = (s, sec, f) => { const ev = []; for (let i = 0; i < sec / STEP; i++) { f?.(i); s.step(); ev.push(...s.drain()); } return ev; };
+const go = (s, r, a, sec, o = {}) => { const e = run(s, sec, () => s.input(r.id, { a, m: 1, ...o })); s.input(r.id, { a, m: 0 }); return e; };
+const rich = r => { r.inv.wood = r.inv.stone = 400; return r; };
+
+test('the world is identical every time it is generated', () => { assert.deepEqual(chunk(64, -32, 32).pos, chunk(64, -32, 32).pos); assert.deepEqual(scatterTile(3, -2), scatterTile(3, -2)); assert.deepEqual(groundTile(1, 1).H, groundTile(1, 1).H); });
+test('neighbouring terrain chunks meet without a crack', () => { const a = chunk(0, 0, 32), b = chunk(32, 0, 32), w = 33; for (let j = 0; j < w; j++) assert.ok(Math.abs(a.pos[(j * w + 32) * 3 + 1] - b.pos[(j * w) * 3 + 1]) < 1e-4); });
+test('no input means no movement: the character never runs on its own', () => { const s = new Sim(), r = s.add({ x: 0, z: 0 }); run(s, 20); assert.equal(r.x, 0); assert.equal(r.z, 0); assert.equal(r.speed, 0); });
+test('walk, jog and sprint have different speeds; letting go stops within half a second', () => {
+  for (const [m, sp, v] of [[.4, false, SPEED.walk], [1, false, SPEED.jog], [1, true, SPEED.sprint]]) { const s = new Sim(), r = s.add({ x: 10, z: 24 }); run(s, 2.2, () => s.input(r.id, { a: 2.4, m, s: sp })); assert.ok(r.speed > v * .55 && r.speed < v * 1.1, `${r.speed} vs ${v}`); s.input(r.id, { a: 0, m: 0 }); run(s, .7); assert.equal(r.speed, 0); }
 });
-test('a runner reaches full speed, loops out and captures land', () => {
-  const s = new Sim(field, items), r = s.add(1, 0, 0, 0); const a0 = s.t.players.get(1).area; const ev = [];
-  for (const [ang, sec] of [[0, 4], [1.57, 3], [3.14, 5.5], [-1.57, 5]]) for (let i = 0; i < sec / STEP; i++) { s.steer(1, ang); s.step(); ev.push(...s.drain()); }
-  for (let i = 0; i < 300; i++) { s.steer(1, Math.atan2(-r.x, -r.z)); s.step(); ev.push(...s.drain()); }
-  assert.ok(ev.some(e => e.type === 'capture' && e.cells.length > 60)); assert.ok(s.t.players.get(1).area > a0 + 60); assert.ok(r.speed > SPEED * .6);
+test('hostile input cannot speed a player up or corrupt state', () => { const s = new Sim(), r = s.add({ x: 0, z: 0 }); let far = 0; run(s, 3, () => { s.input(r.id, { a: Infinity, m: 1e9, s: 1, x: 999, z: 999 }); far = Math.max(far, Math.hypot(r.x - r.px, r.z - r.pz)); }); assert.ok(far <= SPEED.sprint * 1.09 * STEP); assert.ok(Number.isFinite(r.x)); s.input(r.id, { a: NaN, m: NaN }); run(s, 1); assert.equal(r.speed, 0); });
+test('walking over unclaimed land claims a strip; no closed loop needed', () => { const s = new Sim(), r = s.add({ x: 0, z: 0 }), a = s.land.areaOf(r.id); const ev = go(s, r, 1.57, 6); assert.ok(ev.some(e => e.type === 'claim' && e.cells.length)); assert.ok(s.land.areaOf(r.id) > a + 40); assert.equal(s.land.get(r.x, r.z), r.id); });
+test('walking over someone else\'s land does not take it', () => { const s = new Sim(), a = s.add({ x: 0, z: 0 }), b = s.add({ x: 26, z: 4 }), n = s.land.areaOf(a.id); go(s, b, -1.65, 7); assert.equal(s.land.areaOf(a.id), n); });
+test('shared land, water and the outside can never be claimed', () => { const s = new Sim(), v = PLACES.find(p => p.id === 'riverbend'); assert.equal(s.claimable(v.x, v.z), false); assert.equal(s.claimable(-430, 306), false); assert.equal(s.claimable(1500, 0), false); assert.equal(inWorld(1100, 0), false); });
+test('there is no match timer and nothing resets', () => { const s = new Sim(), r = s.add({ x: 0, z: 0 }); go(s, r, 1.57, 5); run(s, 1); const a = s.land.areaOf(r.id), ev = run(s, 400); assert.equal(s.land.areaOf(r.id), a); assert.equal(ev.some(e => /end|over/i.test(e.type)), false); assert.equal('left' in s, false); });
+test('every bridge can be crossed on foot and its rails hold', () => { for (const b of BRIDGES) for (const d of [1, -1]) { const s = new Sim(), e = b.len / 2 + 3, r = s.add({ x: b.x - b.ux * e * d, z: b.z - b.uz * e * d }), a = Math.atan2(b.ux * d, b.uz * d); let y = 0; run(s, (b.len + 6) / SPEED.jog + 3, () => { s.input(r.id, { a, m: 1 }); if (Math.hypot(r.x - b.x, r.z - b.z) < 1) y = s.g.at(r.x, r.z); }); assert.ok((r.x - b.x) * b.ux * d + (r.z - b.z) * b.uz * d > b.len / 2, `${b.kind} ${d}`); assert.ok(Math.abs(y - deckY(b, 0)) < .3);
+  const q = s.add({ x: b.x, z: b.z }); run(s, 4, () => s.input(q.id, { a: a + 1.57, m: 1 })); assert.ok(Math.abs(-(q.x - b.x) * b.uz + (q.z - b.z) * b.ux) < b.w / 2, 'fell off ' + b.kind); } });
+test('random walkers never enter deep water, pass through walls or freeze', () => {
+  const s = new Sim(); let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647, P = [[0, 0], [-300, -340], [300, 40], [-300, 240], [440, -300], [60, 400]].map(([x, z]) => s.add({ x, z })), A = P.map(() => rnd() * 6); let still = 0, n = 0;
+  run(s, 150, i => P.forEach((p, k) => { if (rnd() < .02) A[k] = rnd() * 6.283; s.input(p.id, { a: A[k], m: 1, s: k % 2 }); if (i > 30) { n++; if (Math.hypot(p.x - p.px, p.z - p.pz) < .02) still++; assert.ok(s.dry(p.x, p.z), `in water at ${p.x},${p.z}`); assert.ok(s.clearance(p.x, p.z, p) > -.02, `inside something at ${p.x},${p.z}`); } })); assert.ok(still / n < .12, `blocked ${(100 * still / n).toFixed(1)}%`);
 });
-test('random runners never enter water, leave the basin or get stuck', () => {
-  const s = new Sim(field, items); const P = [[0, 0], [-80, 60], [60, -90], [-60, -110]].map(([x, z], i) => s.add(i + 1, x, z, i, () => {})); let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; let still = 0, n = 0; s.left = 1e9;
-  for (let k = 0; k < 9000; k++) { for (const p of P) if (rnd() < .02) p.want = rnd() * 6.283; s.step(); s.drain(); for (const p of P) { assert.ok(walkable(p.x, p.z, field.at(p.x, p.z)), `left the map at ${p.x},${p.z}`); if (p.state === 'run') { n++; if (Math.hypot(p.x - p.px, p.z - p.pz) < .02) still++; } } }
-  assert.ok(still / n < .02, `stuck ${(100 * still / n).toFixed(1)}% of the time`);
+const wall = (x, z, yaw = 0, size = 8, kind = 'wall', shape = 'line') => ({ t: 'build', kind, ...outline(kind, shape, { x, z, yaw, size }) });
+test('building needs own land, resources and room', () => {
+  const s = new Sim(), r = rich(s.add({ x: 0, z: 0 })); assert.equal(s.command(r.id, wall(0, 24)).why, 'Claim this land first'); assert.equal(s.command(r.id, wall(0, 0)).why, 'Someone is standing there'); r.inv.stone = 0; assert.match(s.command(r.id, wall(0, 5)).why, /stone/); rich(r); const w = r.inv.stone, o = s.command(r.id, wall(0, 5)); assert.ok(o.ok); assert.ok(r.inv.stone < w); assert.equal(s.command(r.id, wall(300, 300)).ok, false); assert.equal(s.command(r.id, { t: 'build', kind: '__proto__', pts: [[0, 0], [1, 1]] }).ok, false); assert.equal(s.command(r.id, { t: 'build', kind: 'wall', pts: [[NaN, 0], [1, 1]] }).ok, false);
 });
-test('cutting a trail makes the victim fall but keeps their land', () => {
-  const s = new Sim(field, []), a = s.add(1, 0, 0, 0), b = s.add(2, 30, 14, -1.57); a.moving = b.moving = true; a.want = 0; b.want = -1.57; const ev = []; let area = s.t.players.get(1).area;
-  for (let i = 0; i < 260; i++) { s.step(); ev.push(...s.drain()); if (i === 10) area = s.t.players.get(1).area; }
-  const c = ev.find(e => e.type === 'cut'); assert.ok(c && c.id === 1); assert.equal(s.t.players.get(1).area, area); assert.equal(b.cuts, 1);
+test('freeform shapes: circle, triangle, polygon, curve and drawn outlines all build', () => { const s = new Sim(), r = rich(s.add({ x: 0, z: 0 })); s.land.disc(r.id, 0, 0, 40, () => true); for (const o of [...s.near(0, 0, 45)]) s.gone.set(o.id, 0); let i = 0; for (const [k, sh] of [['tower', 'circle'], ['tower', 'triangle'], ['house', 'polygon'], ['wall', 'arc'], ['floor', 'circle'], ['fence', 'polygon']]) { rich(r); const a = i++ * 1.05, c = s.command(r.id, wall(Math.cos(a) * 14, Math.sin(a) * 14, a, 6, k, sh)); assert.ok(c.ok, `${k} ${sh}: ${c.why}`); } rich(r); const d = s.command(r.id, { t: 'build', kind: 'fence', free: true, pts: Array.from({ length: 60 }, (_, i) => [-26 + i * .25, -20 + Math.sin(i / 8) * 2]) }); assert.ok(d.ok, d.why); assert.ok(s.builds.get(d.id).pts.length > 3); });
+test('walls stop people; a gate opens for the owner and friends only', () => {
+  const mk = kind => { const s = new Sim(), a = rich(s.add({ x: 0, z: 0 })), b = s.add({ x: 0, z: 25 }); a.z = a.pz = -3; const c = s.command(a.id, wall(0, 5, 0, 8, kind)); assert.ok(c.ok, c.why); return { s, a, b }; };
+  { const { s, a } = mk('wall'); go(s, a, 0, 3); assert.ok(a.z < 5 || Math.abs(a.x) > 3.9); } { const { s, a } = mk('gate'); go(s, a, 0, 3); assert.ok(a.z > 6); } { const { s, a, b } = mk('gate'); b.x = b.px = 0; b.z = b.pz = 8; const q = () => { b.x = b.px = 0; b.z = b.pz = 8; run(s, 1.2, () => s.input(b.id, { a: Math.PI, m: 1 })); return b.z; }; assert.ok(q() > 5); s.command(a.id, { t: 'allow', id: b.id, on: true }); assert.ok(q() < 5); }
 });
-test('the practice runner keeps capturing on its own', () => { const s = new Sim(field, items); s.add(3, 40, 24, 0, practiceBot([40, 24])); let c = 0; s.left = 1e9; for (let i = 0; i < 3600; i++) { s.step(); c += s.drain().filter(e => e.type === 'capture').length; } assert.ok(c >= 3, `captures ${c}`); });
+test('breaking a wall leaves the land with its owner', () => { const s = new Sim(), a = rich(s.add({ x: 0, z: 0 })), b = s.add({ x: 0, z: 25 }); assert.ok(s.command(a.id, wall(0, 6.5)).ok); const n = s.land.areaOf(a.id); Object.assign(b, { x: 0, z: 8, px: 0, pz: 8, dir: Math.PI }); s.command(b.id, { t: 'tool', tool: 'hammer' }); let broken = false; run(s, 40, () => { s.command(b.id, { t: 'act' }); }).forEach(e => broken ||= e.broken); assert.ok(broken); assert.equal(s.builds.size, 0); assert.equal(s.land.areaOf(a.id), n); });
+test('takeover: only unguarded, connected rivals, never home land, and the owner can stop it', () => {
+  const s = new Sim(), a = rich(s.add({ x: 0, z: 0 })), b = s.add({ x: -61, z: 118 }); s.land.disc(a.id, 34, 0, 9, () => true); const put = (r, x, z) => Object.assign(r, { x, z, px: x, pz: z }); put(b, 2, 2); assert.match(s.command(b.id, { t: 'contest' }).why, /Home land/); put(b, 34, 0); s.setOnline(a.id, false); assert.match(s.command(b.id, { t: 'contest' }).why, /away/); s.setOnline(a.id, true); put(a, 30, 3); assert.ok(s.command(b.id, { t: 'contest' }).ok); run(s, CONTEST.time + 2); assert.equal(s.land.get(34, 0), a.id); put(a, 0, 0); const ev = run(s, CONTEST.time + 1); assert.ok(ev.some(e => e.type === 'contestEnd' && e.won)); assert.equal(s.land.get(34, 0), b.id); assert.ok(HOME_R > 9);
+});
+test('terrain can be shaped on own land only, within limits, and survives a save', () => {
+  const s = new Sim(), r = s.add({ x: 0, z: 0 }); s.command(r.id, { t: 'tool', tool: 'spade' }); const h = s.g.raw(0, 1.5), h0 = height(0, 1.5); run(s, 8, () => s.command(r.id, { t: 'act', mode: 'raise' })); assert.ok(s.g.raw(0, 1.5) > h + 1); assert.ok(s.g.raw(0, 1.5) < h0 + 6.2); run(s, 2); Object.assign(r, { x: 60, z: -20, px: 60, pz: -20 }); assert.match(s.command(r.id, { t: 'act', mode: 'dig' }).why, /own/); const t = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.ok(Math.abs(t.g.raw(0, 1.5) - s.g.raw(0, 1.5)) < .02);
+});
+test('axe and pickaxe give resources and the tree stays felled until it regrows', () => { const s = new Sim(), r = s.add({ x: 0, z: 0 }), o = [...s.near(0, 0, 70)].find(o => !o.kind.startsWith('rock')); const w = r.inv.wood; Object.assign(r, { x: o.x, z: o.z - 1.3, px: o.x, pz: o.z - 1.3, dir: 0 }); s.command(r.id, { t: 'tool', tool: 'axe' }); run(s, 6, () => s.command(r.id, { t: 'act' })); assert.ok(r.inv.wood > w); assert.ok(s.gone.has(o.id)); const t = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.ok(t.gone.has(o.id)); });
