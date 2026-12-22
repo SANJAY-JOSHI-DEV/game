@@ -1,4 +1,4 @@
-import sys,os;sys.path.insert(0,os.path.join(os.path.dirname(__file__),'../character'))
+import sys,os;sys.path.insert(0,os.path.dirname(__file__))
 from charlib import GLB
 import numpy as np
 def write(path,meshes):

@@ -11,7 +11,7 @@ import { GOALS } from './goals.js';
 import { newBall, roll } from './ball.js';
 import { newCar, drive, stance, room, CAR } from './car.js';
 import { PIECES, badShape, cost, lines, maxHp, segDist, centre, perimeter, surface, freehand } from './build.js';
-export const STEP = 1 / 30, SPEED = { walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, STEPUP = .55, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, MAX_PIECES = 160;
+export const STEP = 1 / 30, SPEED = { walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, STEPUP = .55, LEDGE = .62, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, MAX_PIECES = 160;
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
 export const COLORS = 8;
 const TURN = 8, PAD = .3, BUSY = { spade: 1.0, axe: .95, pick: 1.05, hammer: .85 }, HIT = .45, BAG = 400;
@@ -48,7 +48,7 @@ export class Sim {
   open(r, x, z) {
     if (!inWorld(x, z) && Math.hypot(x, z) > Math.hypot(r.x, r.z)) return false; const y0 = r.y;
     if (!this.dry(x, z) && (this.dry(r.x, r.z) || this.g.raw(x, z) < this.g.raw(r.x, r.z))) return false; const L = Math.hypot(x - r.x, z - r.z) || 1, k = .7 / L, y = this.g.at(r.x + (x - r.x) * k, r.z + (z - r.z) * k); if (y - y0 > .85) return false;
-    const a = r.y + (r.air ? .12 : STEPUP), b = r.y + BODY, c = Math.min(this.clearance(x, z, r, a, b), this.carGap(x, z, r)); return c >= 0 || c > Math.min(this.clearance(r.x, r.z, r, a, b), this.carGap(r.x, r.z, r)) + 1e-6;
+    const a = r.y + (r.air ? LEDGE : STEPUP), b = r.y + BODY, c = Math.min(this.clearance(x, z, r, a, b), this.carGap(x, z, r)); return c >= 0 || c > Math.min(this.clearance(r.x, r.z, r, a, b), this.carGap(r.x, r.z, r)) + 1e-6;
   }
   /** Distance to the nearest parked or moving car; people walk around cars. */
   carGap(x, z, r) { let d = 9; for (const c of this.cars.values()) { if (Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4 || r.y > c.y + CAR.h) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z, u = Math.abs(dx * k - dz * s) - CAR.wid / 2, v = Math.abs(dx * s + dz * k - .2) - CAR.len / 2; d = Math.min(d, (u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v)) - PAD * .7); } return d; }
@@ -201,7 +201,8 @@ export class Sim {
   shove() { const l = this.list.filter(r => r.online && !r.car); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > .62 || Math.abs(a.y - b.y) > 1.5) continue; const nx = d ? dx / d : 1, nz = d ? dz / d : 0, q = Math.min(.05, (.62 - d) / 2); for (const [r, s] of [[a, -1], [b, 1]]) { const x = r.x + nx * q * s, z = r.z + nz * q * s; if (this.open(r, x, z)) { r.x = x; r.z = z; } } } }
   /** Gravity, landing, stepping up kerbs and blocks, and being pushed out of anything that grew into the body. */
   fall(r) {
-    const f = this.floorAt(r.x, r.z, r.y + (r.air ? .1 : STEPUP)); if (r.air) { r.vy -= GRAV * STEP; let y = r.y + r.vy * STEP; if (r.vy > 0 && this.blocks.size) { const c = this.blocks.roof(r.x, r.z, r.y + BODY - .1); if (y + BODY > c) { y = Math.max(r.y, c - BODY); r.vy = 0; } } if (y <= f && r.vy <= 0) { const v = -r.vy; r.y = f; r.vy = 0; r.air = false; if (v > 9) r.speed *= .25; this.emit({ type: 'land', id: r.id, v }); } else r.y = Math.max(y, f); }
+    // in the air, an edge just above the feet pulls the jumper up onto it
+    const f = this.floorAt(r.x, r.z, r.y + (r.air ? LEDGE : STEPUP)); if (r.air && f > r.y + .17) { r.y += .17; r.vy = Math.max(0, r.vy - GRAV * STEP); } else if (r.air) { r.vy -= GRAV * STEP; let y = r.y + r.vy * STEP; if (r.vy > 0 && this.blocks.size) { const c = this.blocks.roof(r.x, r.z, r.y + BODY - .1); if (y + BODY > c) { y = Math.max(r.y, c - BODY); r.vy = 0; } } if (y <= f && r.vy <= 0) { const v = -r.vy; r.y = f; r.vy = 0; r.air = false; if (v > 9) r.speed *= .25; this.emit({ type: 'land', id: r.id, v }); } else r.y = Math.max(y, f); }
     else if (f < r.y - .42) { r.air = true; r.vy = Math.min(0, -r.speed * .1); } else r.y = f;
     if (this.tick % 5 === 0 && this.blocks.size && this.blocks.gap(r.x, r.z, r.y + STEPUP, r.y + BODY, PAD) < -.05) for (let a = 0, b = -9; a < 6.28; a += .785) { const x = r.x + Math.sin(a) * .2, z = r.z + Math.cos(a) * .2, c = this.blocks.gap(x, z, r.y + STEPUP, r.y + BODY, PAD); if (c > b) { b = c; r.ux = x; r.uz = z; } if (a > 5.4) { r.x = r.ux; r.z = r.uz; } }
   }
@@ -225,5 +226,5 @@ export class Sim {
 }
 const clean = n => String(n).replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Player';
 /** A look is one person from the cast. Characters saved by older versions (body, outfit, hair) become the closest person. */
-export const cleanLook = l => ({ person: Number.isFinite(l?.person) ? num(Math.round(l.person), 0, PEOPLE.length - 1) : l?.who ? (l.who === 'female' ? 11 : 0) + num(Math.round(l.outfit), 0, 8) : 3 });
+export const cleanLook = l => ({ person: Number.isFinite(l?.person) ? num(Math.round(l.person), 0, PEOPLE.length - 1) : l?.who ? (l.who === 'female' ? 10 : 0) + num(Math.round(l.outfit), 0, 8) : 3 });
 export { tkey, BRIDGES, pathDist, perimeter };

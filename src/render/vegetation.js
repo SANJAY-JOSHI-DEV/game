@@ -33,7 +33,7 @@ export class Grass {
       key: 'grass', vertHead: `attribute vec4 off,blade; uniform vec4 uC; varying vec3 vG; varying vec3 vB; varying float vNy; ${VHEAD}`,
       vert: /* glsl */`
         float L=uC.z*2.; vec2 w=off.xy*L; w+=floor((uC.xy-w)/L+.5)*L; float ca=cos(off.z*6.283),sa=sin(off.z*6.283); vec2 rt=mat2(ca,sa,-sa,ca)*blade.xy; vec2 root=w+rt;
-        vec4 cv=fieldC(root); float dd=length((root-uC.xy)/uC.z); float keep=smoothstep(1.,.86,dd)*smoothstep(off.w*.42,off.w*.42+.22,cv.a);
+        vec4 cv=fieldC(root); cv.a*=1.-.92*smoothstep(.25,.75,worn(cv.r,root)); float dd=length((root-uC.xy)/uC.z); float keep=smoothstep(1.,.86,dd)*smoothstep(off.w*.42,off.w*.42+.22,cv.a);
         float H=(.20+.26*cv.a)*(.75+.5*off.w)*keep*(.75+.5*texture2D(uNoise,root*.043).a); float t=position.y; float yw=blade.z+off.z*6.283; vec2 dr=vec2(cos(yw),sin(yw));
         float wide=1.+smoothstep(2.5,26.,distance(root,cameraPosition.xz))*4.2;
         vec2 bend=dr*blade.w*t*t*H+gust(root)*t*t*H*.75; vec2 away=root-uRun.xz; float rd=length(away); bend+=away/max(rd,.05)*smoothstep(.75,.1,rd)*t*H*1.1; float press=1.-.55*smoothstep(.6,.1,rd);
@@ -61,7 +61,7 @@ export class Flora {
     const r = rng(501), o = new Float32Array(count * 4); for (let i = 0; i < count * 4; i++) o[i] = r(); g.setAttribute('off', new THREE.InstancedBufferAttribute(o, 4)); g.instanceCount = count; this.uni.uC.value.z = R;
     const m = new THREE.MeshLambertMaterial({ map: this.map, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: a2c }); m.userData.uniforms = this.uni;
     patch(m, {
-      key: 'flora', vertHead: `const vec2 SZ[8]=vec2[8](vec2(1.25,.66),vec2(.80,.64),vec2(1.35,1.65),vec2(1.05,.72),vec2(.66,.52),vec2(1.0,.70),vec2(.62,.30),vec2(.8,.9)); attribute vec4 off; uniform vec4 uC; varying vec3 vF; varying float vNy; ${VHEAD}`,
+      key: 'flora', vertHead: `const vec2 SZ[8]=vec2[8](vec2(1.25,.66),vec2(.80,.64),vec2(1.35,1.65),vec2(1.05,.72),vec2(.66,.52),vec2(1.0,.70),vec2(.62,.30),vec2(.8,.9)); attribute vec4 off; uniform vec4 uC; varying vec3 vF; varying vec3 vP2; varying float vNy; ${VHEAD}`,
       vert: /* glsl */`
         float L=uC.z*2.; vec2 w=off.xy*L; w+=floor((uC.xy-w)/L+.5)*L; vec2 cell=floor(w*.23); float clump=texture2D(uNoise,w*.017+.21).b,sel=texture2D(uNoise,w*.0061+.63).r; vec4 cv=fieldC(w); float dd=length((w-uC.xy)/uC.z);
         float k; float dens;                                          // choose species from habitat
@@ -69,9 +69,9 @@ export class Flora {
         else { k=off.z<.30?3.:off.z<.52?5.:off.z<.80?4.:off.z<.93?2.:1.; dens=k==4.?smoothstep(.45,.62,sel):.62; if(k==2.)dens*=.45; }
         float keep=smoothstep(1.,.80,dd)*step(off.w,smoothstep(.40,.68,clump)*dens)*step(cv.r,.35)*step(cv.b,.4); float y0=fieldH(w); keep*=step(.55,y0);
         float S=.7+.6*fract(off.w*7.3+off.z*3.1); vec2 sz=SZ[int(k)]*S; float a=off.w*50.; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec2 q=R*position.xz*sz.x; vec2 bn=gust(w)*position.y*position.y*sz.y*.4; vec2 aw=w-uRun.xz; float rd=length(aw); bn+=aw/max(rd,.05)*smoothstep(.9,.2,rd)*position.y*sz.y*.6;
-        transformed=keep<.5?vec3(0.,-99.,0.):vec3(w.x+q.x+bn.x,y0-.04+position.y*sz.y,w.y+q.y+bn.y); vMapUv=(vec2(mod(k,4.),k<4.?1.:0.)+vec2(uv.x*.98+.01,uv.y*.97+.015))*vec2(.25,.5); vF=vec3(position.y,off.z,1.-step(3.5,k)*step(k,4.5)); vNy=.7;`,
-      head: 'varying vec3 vF; varying float vNy; uniform vec4 uC;',
-      map: `#include <map_fragment>\n{ vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))); diffuseColor.a*=1.+mip*.28; vec3 tn;float tc,tl; territory(vW.xz,tn,tc,tl); diffuseColor.rgb*=1.15; float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,min(l,.16)*tn*1.8+diffuseColor.rgb*.16,tc*.08*uSubtle*vF.z); }`,
+        transformed=keep<.5?vec3(0.,-99.,0.):vec3(w.x+q.x+bn.x,y0-.04+position.y*sz.y,w.y+q.y+bn.y); vMapUv=(vec2(mod(k,4.),k<4.?1.:0.)+vec2(uv.x*.98+.01,uv.y*.97+.015))*vec2(.25,.5); vP2=k==2.?vec3(.40,.62,.34):k==5.?vec3(.85,.78,.62):vec3(1.05); vF=vec3(position.y,off.z,1.-step(3.5,k)*step(k,4.5)); vNy=.7;`,
+      head: 'varying vec3 vF; varying vec3 vP2; varying float vNy; uniform vec4 uC;',
+      map: `#include <map_fragment>\n{ vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))); diffuseColor.a*=1.+mip*.28; vec3 tn;float tc,tl; territory(vW.xz,tn,tc,tl); diffuseColor.rgb*=vP2; float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,min(l,.16)*tn*1.8+diffuseColor.rgb*.16,tc*.08*uSubtle*vF.z); }`,
       normal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);', ao: LEAF_LIGHT('(.40+.60*vF.x)', '1.5'),
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.scene.add(this.mesh);

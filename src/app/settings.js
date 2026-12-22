@@ -43,6 +43,7 @@ export const SCHEMA = [
   act('reset', 'resetAll', 'Reset all settings', 'Your world, land and buildings stay as they are.'), act('reset', 'wipe', 'Delete my world', 'Erases your land, buildings and character on this device. This cannot be undone.'),
 ];
 export const BY = Object.fromEntries(SCHEMA.map(s => [s.id, s])), GFX = SCHEMA.filter(s => s.sec === G && s.id !== 'preset').map(s => s.id);
+const LEVELS = ['low', 'medium', 'high'];
 const valid = (s, v) => s.type === 'range' ? Number.isFinite(v) && v >= s.min - 1e-6 && v <= s.max + 1e-6 : s.type === 'pick' ? s.options.some(o => o[0] === v) : s.type === 'preset' ? v === 'auto' || v === 'custom' || !!PRESETS[v] : false;
 
 export class Settings {
@@ -57,6 +58,8 @@ export class Settings {
   set(id, val, quiet) {
     const s = BY[id]; if (!s || !valid(s, val)) return false; if (this.v[id] === val) return true; const ch = [id]; this.v[id] = val; if (id === 'preset' && val !== 'custom') { this.fill(val); ch.push(...GFX); } else if (GFX.includes(id) && this.v.preset !== 'custom') { this.v.preset = 'custom'; ch.push('preset'); } if (!quiet) this.save(); for (const f of this.subs) f(ch, this.v); return true;
   }
+  /** Automatic graphics only: one level lighter, remembered for the next visit. */
+  lighter() { const i = LEVELS.indexOf(this.device.level); if (this.v.preset !== 'auto' || i < 1) return false; this.device.level = LEVELS[i - 1]; this.store.set('level', this.device.level); this.fill('auto'); for (const f of this.subs) f(['preset', ...GFX], this.v); return true; }
   reset(sec) { const ch = []; for (const s of SCHEMA) if (s.type !== 'action' && (!sec || s.sec === sec)) { this.v[s.id] = s.def; ch.push(s.id); } if (!sec || sec === 'graphics') this.fill('auto'); if (!sec || sec === 'controls') { this.layout = {}; ch.push('layout'); } this.save(); for (const f of this.subs) f(ch, this.v); }
   save() { this.store.set('settings', JSON.stringify({ ...this.v, layout: this.layout })); }
 }

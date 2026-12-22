@@ -16,7 +16,7 @@ export class Terrain {
       head: `varying vec4 vC; varying vec3 vN; ${GROUND}`,
       map: /* glsl */`
         vec3 N0=normalize(vN),a=vec3(0.),n=vec3(0.),alb; float s=0.; float dist=distance(cameraPosition,vW); vec4 mac=texture2D(uNoise,vW.xz*.0127);
-        float rk=clamp(vC.b+(mac.g-.5)*.5*step(.04,vC.b),0.,1.),dirt=vC.r,fo=vC.g*(1.-rk),gr=max(0.,1.-dirt-fo-rk); dirt*=1.-rk;
+        float rk=clamp(vC.b+(mac.g-.5)*.5*step(.04,vC.b),0.,1.),dirt=worn(vC.r,vW.xz),fo=vC.g*(1.-rk),gr=max(0.,1.-dirt-fo-rk); dirt*=1.-rk;
         float far=smoothstep(14.,55.,dist); vec2 p=vW.xz*.5,dx=dFdx(p),dy=dFdy(p),q=mat2(.80,.60,-.60,.80)*vW.xz*.083,ex=dFdx(q),ey=dFdy(q);
         if(far<1.){float w=1.-far; addLayer(0.,gr*w,p,dx,dy,a,n,s);addLayer(1.,dirt*w,p,dx,dy,a,n,s);addLayer(2.,fo*w,p,dx,dy,a,n,s);}
         if(far>0.){addLayer(0.,gr*far,q,ex,ey,a,n,s);addLayer(1.,dirt*far,q,ex,ey,a,n,s);addLayer(2.,fo*far,q,ex,ey,a,n,s);}
@@ -24,7 +24,7 @@ export class Terrain {
         if(rk>.02){ vec3 b=pow(abs(N0),vec3(6.)); b/=b.x+b.y+b.z; vec3 r=vW*mix(.21,.021,smoothstep(120.,900.,dist)); vec3 rx=dFdx(r),ry=dFdy(r); float w=rk;
           if(b.x>.05)addLayer(3.,w*b.x,r.zy,rx.zy,ry.zy,a,n,s); if(b.y>.05)addLayer(3.,w*b.y,r.xz,rx.xz,ry.xz,a,n,s); if(b.z>.05)addLayer(3.,w*b.z,r.xy,rx.xy,ry.xy,a,n,s); }
         a/=max(s,1e-4); n/=max(s,1e-4); alb=a*a*(a*.305+.695);                                   // sRGB -> linear
-        vec3 gt=grassTint(vW.xz); alb=mix(alb,alb*gt*vec3(1.72,1.74,1.30),gr); alb*=mix(1.,.72+.56*mac.b,1.-gr);
+        vec3 gt=grassTint(vW.xz); alb=mix(alb,alb*gt*vec3(1.72,1.74,1.30),gr); alb*=mix(vec3(1.),vec3(.80,.73,.64)*(.62+.66*mac.b),dirt); { vec4 md=texture2D(uNoise,vW.xz*.11); alb*=(.74+.52*md.r)*mix(1.,.80+.40*md.b,1.-far); }
         vec4 cn=texture2D(uNoise,vW.xz*.045); vec3 canopy=mix(vec3(.020,.034,.012),vec3(.060,.085,.024),cn.r*cn.g*2.2); alb=mix(alb,canopy,fo*smoothstep(uTreeFar*.72,uTreeFar*1.1,dist)*.92);
         float wet=max(smoothstep(1.1,.05,vW.y)*step(-6.,vW.y),uRain*(.35+.5*dirt)); alb*=1.-.55*wet;
         float snow=smoothstep(360.,520.,vW.y+(mac.r-.5)*170.)*smoothstep(.55,.80,N0.y); alb=mix(alb,vec3(.72,.76,.82),snow);

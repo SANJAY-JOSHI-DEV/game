@@ -2,7 +2,7 @@
 // the online server (stage 3) puts a socket in front of the same join/message/leave calls.
 import { Sim } from './sim.js';
 import { Bot, BOT_NAMES } from './bots.js';
-const BOT_LOOKS = [12, 2, 14, 9, 17, 1, 13, 7, 11, 4, 18, 10];
+const BOT_LOOKS = [11, 2, 13, 8, 16, 1, 12, 7, 10, 4, 17, 9];
 export class Host {
   constructor({ save, bots = 7, capacity = 32, cars = false, token = () => globalThis.crypto.randomUUID() } = {}) {
     this.sim = new Sim(save?.world, { cars }); this.capacity = capacity; this.makeToken = token; this.tokens = new Map(save?.tokens || []); this.sessions = new Map(); for (const r of this.sim.list) if (r.botState) this.wake(r); this.setBots(bots);

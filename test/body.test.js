@@ -31,3 +31,13 @@ test('hostile driving input is clamped', () => { const [s, r] = fresh(true), c =
 test('blocks, cars and heights survive a save; leaving frees the car', () => {
   const h = new Host({ bots: 0, cars: true }), j = h.join('a', { name: 'A' }), s = h.sim, r = rich(s.get(j.id)), [x, y, z] = cell(s, r, 2, 0); put(s, r, x, y, z, 'planks'); const c = [...s.cars.values()].find(q => q.owner === r.id); r.x = c.x + 2; r.z = c.z; r.y = c.y; assert.ok(s.command(r.id, { t: 'enter' }).ok); h.leave('a'); assert.equal(c.driver, 0); const k = new Host({ save: JSON.parse(JSON.stringify(h.save())), bots: 0, cars: true }); assert.equal(k.sim.blocks.get(x, y, z).t, 'planks'); assert.equal(k.sim.cars.size, s.cars.size); assert.ok(k.join('b', { token: j.token }).ok);
 });
+
+test('a jump next to a block climbs it from any distance to its face, two stacked blocks stay a wall', () => {
+  const s = new Sim(), st = s.starters(1)[0], m = s.add({ name: 'A', x: st.x, z: st.z }); let up = 0, n = 0, over = 0;
+  for (let k = 0; k < 60; k++) for (const high of [1, 2]) {
+    const x = st.x + (k % 8) * .7 - 2.8, z = st.z + (k >> 3) * .7 - 2.6; s.blocks.map.clear(); s.blocks.count.clear(); s.blocks.size = 0; if (s.clearance(x, z, m) < 1) continue;
+    const y = s.g.at(x, z), X = Math.floor(x), Z = Math.floor(z - 2), Y = Math.floor(y + .3); Object.assign(m, { x, z, px: x, pz: z, y, py: y, vy: 0, air: false, speed: 0, cool: 0 });
+    for (let i = -1; i < 2; i++) for (let j = 0; j < 3; j++) for (let h = 0; h < high; h++) s.blocks.set(X + i, Y + h, Z - j, { t: 'planks', o: m.id, h: 0 }); const top = Y + high; let on = false;
+    for (let i = 0; i < 50; i++) { s.input(m.id, { a: Math.PI, m: 1 }); if (i === 12) s.command(m.id, { t: 'jump' }); s.step(); if (!m.air && m.y > top - .1) on = true; } if (high === 1) { n++; up += on; } else if (top - y > 1.75) over += on;
+  } assert.ok(n > 30); assert.equal(up, n); assert.equal(over, 0);
+});

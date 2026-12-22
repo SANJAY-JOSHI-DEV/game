@@ -1,4 +1,4 @@
-# Kabza Run 2.0, stage 2
+# Kabza Kar (then Kabza Run 2.0), stage 2
 
 ![Home](shots/home.jpg) ![Village](shots/village.jpg) ![Waterfall](shots/waterfall.jpg) ![Bot fort](shots/bot_fort.jpg) ![Build](shots/build.jpg) ![Map](shots/map.jpg)
 
