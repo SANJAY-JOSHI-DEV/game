@@ -1,5 +1,6 @@
 // Loose things that move by physics: footballs from the simulation, and short-lived rubble that only exists in the picture.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patch } from './shared.js';
 import { BALL_R } from '../core/ball.js';
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -13,7 +14,20 @@ export class Balls {
     for (const b of this.sim.balls.values()) { const x = lerp(b.px, b.x, k), y = lerp(b.py, b.y, k), z = lerp(b.pz, b.z, k); let m = this.map.get(b.id); const far = Math.hypot(x - cam.x, z - cam.z) > 110; if (far) { if (m) m.visible = false; continue; } if (!m) { m = new THREE.Mesh(this.geo, this.mat); m.castShadow = m.receiveShadow = true; m.last = [x, z]; this.scene.add(m); this.map.set(b.id, m); } m.visible = true; const dx = x - m.last[0], dz = z - m.last[1], d = Math.hypot(dx, dz); if (d > 1e-4 && d < 3) m.quaternion.premultiply(Q.setFromAxisAngle(A.set(dz / d, 0, -dx / d), d / BALL_R)); m.last = [x, z]; m.position.set(x, y, z); }
   }
 }
-const Q = new THREE.Quaternion(), A = new THREE.Vector3(), P = new THREE.Vector3(), SC = new THREE.Vector3(), M4 = new THREE.Matrix4(), E = new THREE.Euler();
+/** Sticks and stones lying about: drawn near the camera only, gone once somebody has picked them up. */
+export class Loose {
+  constructor(scene, sim, rock, n = 90) {
+    this.sim = sim; this.n = n; this.at = [1e9, 0]; this.seen = -1; const cyl = (r0, r1, l, x, y, z, rz, ry) => { const g = new THREE.CylinderGeometry(r1, r0, l, 7, 3); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / l + .5; p.setX(i, p.getX(i) + Math.sin(y * 5.1 + l * 9) * .018 * l); } g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z); return g; };
+    const stick = mergeGeometries([cyl(.026, .017, .95, 0, .03, 0, 1.52, 0), cyl(.015, .007, .38, .24, .065, .10, 1.36, -.62), cyl(.012, .006, .26, -.12, .055, -.08, 1.40, .75)]); stick.computeVertexNormals(); const stone = new THREE.IcosahedronGeometry(.13, 3), p = stone.attributes.position; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i); const k = 1 + .16 * Math.sin(P.x * 31 + 1) * Math.cos(P.z * 27) + .10 * Math.sin(P.y * 45 + P.x * 20); p.setXYZ(i, P.x * k * 1.2, P.y * k * .72 + .05, P.z * k); } stone.computeVertexNormals();
+    const tint = "{ float n=texture2D(uNoise,vO.xz*3.1+vO.y*2.).r,m=texture2D(uNoise,vO.zy*9.+.3).r; diffuseColor.rgb*=.62+.75*n*m*1.7; }", mk = (c, key) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: .92 }), { key, lamps: true, vertHead: 'varying vec3 vO;', vert: 'vO=position;', head: 'varying vec3 vO;', map: tint }); this.m = { stick: new THREE.InstancedMesh(stick, mk(0x7a5a3c, 'loose'), n), stone: new THREE.InstancedMesh(stone, mk(0x96918a, 'loose'), n) }; for (const m of Object.values(this.m)) { m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; scene.add(m); }
+  }
+  update(cam) {
+    const S = this.sim; if (Math.hypot(cam.x - this.at[0], cam.z - this.at[1]) < 5 && this.seen === S.gone.size + S.g.version * 1e5 && !this.dirty) return; this.at = [cam.x, cam.z]; this.seen = S.gone.size + S.g.version * 1e5; this.dirty = false; const R = 34, c = { stick: 0, stone: 0 };
+    for (let i = Math.floor((cam.x - R) / 64); i <= Math.floor((cam.x + R) / 64); i++) for (let j = Math.floor((cam.z - R) / 64); j <= Math.floor((cam.z + R) / 64); j++) for (const o of S.g.loose(i, j)) { if (Math.hypot(o.x - cam.x, o.z - cam.z) > R || S.gone.has(o.id) || c[o.kind] >= this.n) continue; const y = S.g.raw(o.x, o.z), sx = S.g.raw(o.x + .3, o.z) - S.g.raw(o.x - .3, o.z), sz = S.g.raw(o.x, o.z + .3) - S.g.raw(o.x, o.z - .3); Q.setFromUnitVectors(A.set(0, 1, 0), P.set(-sx / .6, 1, -sz / .6).normalize()).multiply(Q2.setFromAxisAngle(A, o.yaw)); this.m[o.kind].setMatrixAt(c[o.kind]++, M4.compose(P.set(o.x, y + .03, o.z), Q, SC.setScalar(o.s))); }
+    for (const k in c) { this.m[k].count = c[k]; this.m[k].instanceMatrix.needsUpdate = true; }
+  }
+}
+const Q2 = new THREE.Quaternion(), Q = new THREE.Quaternion(), A = new THREE.Vector3(), P = new THREE.Vector3(), SC = new THREE.Vector3(), M4 = new THREE.Matrix4(), E = new THREE.Euler();
 /** Tumbling chips and stones: gravity, bounce, friction, then they sink away. */
 export class Rubble {
   constructor(scene, sim, n = 140) { this.sim = sim; this.n = n; this.i = 0; this.p = []; const g = new THREE.IcosahedronGeometry(1, 0); g.scale(1, .72, .85); this.m = new THREE.InstancedMesh(g, patch(new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), { key: 'rubble' }), n); this.m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); this.m.frustumCulled = false; this.m.castShadow = true; this.m.count = 0; scene.add(this.m); }

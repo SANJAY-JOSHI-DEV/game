@@ -171,6 +171,10 @@ export function groundTile(tx, tz) {
 }
 
 /** Deterministic trees and boulders of one 64 m tile. `id` is stable, so felled trees can be remembered. */
+/** Loose sticks and stones that lie beside trees and boulders and can be picked up by hand. */
+export function looseTile(tx, tz, near = scatterTile(tx, tz)) {
+  const out = []; for (const [i, o] of near.entries()) { const rock = o.kind[0] === 'r', u = hash(tx * 64 + i, tz * 64 + 7, 811); if (u > (rock ? .55 : .42)) continue; const a = hash(tx * 64 + i, tz * 64 + 7, 812) * 6.283, d = o.r + .55 + hash(tx * 64 + i, tz * 64 + 7, 813) * 1.3, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d; if (Math.floor(x / TILE) !== tx || Math.floor(z / TILE) !== tz || height(x, z) < .5) continue; out.push({ id: `~${tx},${tz},${i}`, x, z, kind: rock ? 'stone' : 'stick', yaw: u * 91, s: .8 + hash(tx * 64 + i, tz * 64 + 7, 814) * .5 }); } return out;
+}
 export function scatterTile(tx, tz) {
   const out = [], S = 8, K = 3; let n = 0;
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) for (let k = 0; k < K; k++) {

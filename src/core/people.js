@@ -3,7 +3,7 @@
 const BEFORE = [19, 24, 21, 27, 21, 24, 27, 26, 23, 26, 25, 20, 25, 22, 20, 22, 28, 28, 22];
 /** file, body type, name, what they wear, pack: height of its top and depth behind the spine (m), so long hair rests on it. */
 const NEW = [
-  ['ranger', 'm', 'Ranger', 'Leather jacket, trek pack'], ['trailblazer', 'f', 'Trailblazer', 'Leather jacket, trek pack', [1.46, .43]], ['skyline', 'm', 'Skyline', 'Blue and white runner'], ['blossom', 'f', 'Blossom', 'Pink hoodie, headphones', [1.41, .37]], ['sentinel', 'm', 'Sentinel', 'Load vest, beanie'],
+  ['ranger', 'm', 'Ranger', 'Leather jacket, trek pack'], ['trailblazer', 'f', 'Trailblazer', 'Cropped leather jacket, trek pack', [1.44, .255]], ['skyline', 'm', 'Skyline', 'Blue and white runner'], ['blossom', 'f', 'Blossom', 'Pink hoodie, headphones', [1.41, .37]], ['sentinel', 'm', 'Sentinel', 'Load vest, beanie'],
   ['viper', 'm', 'Viper', 'Green hoodie, glow pack'], ['rescue', 'f', 'Rescue', 'Medic vest, first-aid pack'], ['forge', 'm', 'Forge', 'Check shirt, tool belt'], ['nomad', 'm', 'Nomad', 'Black leather, satchel'], ['horizon', 'f', 'Horizon', 'Plum leather, satchel'],
 ];
 export const PEOPLE = [...BEFORE.map(to => ({ to })), ...NEW.map(([file, sex, label, wears, pack = null]) => ({ file, sex, label, wears, pack }))];

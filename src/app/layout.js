@@ -2,13 +2,13 @@
 // Upright and sideways are saved separately. Offsets are kept for the right-handed layout and mirrored for the left-handed one.
 import { h, icon } from './dom.js';
 /** id, name, may be hidden, mirrored by the left-handed layout, reacts to touch */
-const PARTS = [['stick', 'Walk stick', 0, 1, 1], ['run', 'Sprint', 1, 1, 1], ['cam', 'Camera stick', 1, 1, 1], ['act', 'Action', 0, 1, 1], ['jump', 'Jump', 1, 1, 1], ['build', 'Build and Break', 1, 1, 1], ['take', 'Take over', 0, 1, 1], ['talk', 'Talk', 1, 0, 1], ['bar', 'Tool bar', 0, 0, 1], ['map', 'Map and name', 0, 0, 1], ['menu', 'Menu buttons', 0, 0, 1], ['zoom', 'Zoom and full screen', 1, 0, 1], ['mats', 'Wood and stone', 1, 0, 0], ['goal', 'Goal', 1, 0, 0], ['feed', 'Messages', 1, 0, 0]].map(([id, name, hide, flip, tap]) => ({ id, name, hide, flip, tap }));
+const PARTS = [['stick', 'Walk stick', 0, 1, 1], ['run', 'Sprint', 1, 1, 1], ['low', 'Crouch', 1, 1, 1], ['cam', 'Camera stick', 1, 1, 1], ['act', 'Action', 0, 1, 1], ['jump', 'Jump', 1, 1, 1], ['build', 'Build and Break', 1, 1, 1], ['take', 'Take over', 0, 1, 1], ['talk', 'Talk', 1, 0, 1], ['bar', 'Tool bar', 0, 0, 1], ['map', 'Map and name', 0, 0, 1], ['menu', 'Menu buttons', 0, 0, 1], ['zoom', 'Zoom and full screen', 1, 0, 1], ['mats', 'Wood and stone', 1, 0, 0], ['goal', 'Goal', 1, 0, 0], ['feed', 'Messages', 1, 0, 0]].map(([id, name, hide, flip, tap]) => ({ id, name, hide, flip, tap }));
 const each = (ids, v) => Object.fromEntries(ids.map(i => [i, v]));
 export const LOOKS = {
   standard: ['Standard', () => ({})],
-  large: ['Large', way => ({ stick: { s: 1.12 }, run: { s: 1.2, x: 4, y: -34 }, cam: { s: 1.12 }, jump: { s: 1.18, x: -12, y: -2 }, build: { s: 1.2, x: -14, y: -14 }, act: { s: 1.2, x: 4, y: -22 }, take: way === 'wide' ? { x: -114 } : { y: -36 } })],
-  small: ['Small', () => ({ ...each(['run', 'jump', 'build', 'act', 'cam'], { s: .84 }), stick: { s: .86 }, bar: { s: .88 }, map: { s: .84 }, menu: { s: .92 } })],
-  clear: ['Clear', () => ({ ...each(['stick', 'run', 'cam', 'jump', 'build', 'act'], { a: .5 }), ...each(['bar', 'map', 'menu', 'mats'], { a: .7 }), ...each(['zoom', 'goal'], { h: 1 }) })],
+  large: ['Large', way => ({ stick: { s: 1.12 }, run: { s: 1.2, x: 4, y: -34 }, cam: { s: 1.12 }, jump: { s: 1.18, x: -12, y: -2 }, low: { s: 1, x: -72, y: -82 }, build: { s: 1.2, x: -14, y: -14 }, act: { s: 1.2, x: 4, y: -22 }, take: way === 'wide' ? { x: -114 } : { y: -36 } })],
+  small: ['Small', () => ({ ...each(['run', 'low', 'jump', 'build', 'act', 'cam'], { s: .84 }), stick: { s: .86 }, bar: { s: .88 }, map: { s: .84 }, menu: { s: .92 } })],
+  clear: ['Clear', () => ({ ...each(['stick', 'run', 'low', 'cam', 'jump', 'build', 'act'], { a: .5 }), ...each(['bar', 'map', 'menu', 'mats'], { a: .7 }), ...each(['zoom', 'goal'], { h: 1 }) })],
 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), round = v => Math.round(v * 100) / 100;
 

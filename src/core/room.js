@@ -42,7 +42,7 @@ export class Room {
   step() {
     this.tick++; for (const [s, c] of this.on) { if (c.budget < 60) c.budget += 2; if (c.queue.length) { const q = c.queue; c.queue = []; for (const [m, t] of q) this.run(s, c, m, t); } }
     this.host.step(); if (this.tick % EVERY) return; this.flush(); const ev = this.out, all = this.tick % 30 === 0, cards = this.cards ? this.sim.list.map(card) : undefined, balls = this.balls(all); this.out = []; this.cards = false;
-    const row = r => [r.id, r2(r.x), r2(r.y), r2(r.z), r2(r.dir), r2(r.speed), r2(r.yaw), (r.air ? 1 : 0) | (r.busy > 0 ? 2 : 0), TOOLKEYS.indexOf(r.tool), EMOTES.indexOf(r.emote), r2(r.vy)], rows = this.sim.list.filter(r => r.online).map(r => [r, row(r)]);
+    const row = r => [r.id, r2(r.x), r2(r.y), r2(r.z), r2(r.dir), r2(r.speed), r2(r.yaw), (r.air ? 1 : 0) | (r.busy > 0 ? 2 : 0) | (r.low ? 4 : 0), TOOLKEYS.indexOf(r.tool), EMOTES.indexOf(r.emote), r2(r.vy)], rows = this.sim.list.filter(r => r.online).map(r => [r, row(r)]);
     for (const [s, c] of this.on) {
       const id = this.host.sessions.get(s), me = id && this.sim.get(id); if (this.sim.time - c.last > IDLE) { this.drop(s, 'idle'); continue; }
       const mine = ev.filter(e => PRIVATE.has(e.type) ? e.id === id : e.type === 'chat' ? me && Math.hypot(e.x - me.x, e.z - me.z) < 30 : !(PREDICTED.has(e.type) && e.id === id)), o = { t: 's', q: this.seq, time: r2(this.sim.time), p: (all || !me ? rows : rows.filter(([r]) => Math.hypot(r.x - me.x, r.z - me.z) < 190)).map(l => l[1]) };

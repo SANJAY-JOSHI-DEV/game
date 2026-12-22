@@ -1,9 +1,9 @@
 // Ground everyone stands on: streamed tiles + player terrain edits + bridge and floor decks.
-import { TILE, height, groundTile, scatterTile, deck, lerp } from './world.js';
+import { TILE, height, groundTile, scatterTile, looseTile, deck, lerp } from './world.js';
 export const tkey = (tx, tz) => (tx + 4096) * 8192 + tz + 4096;
 export const LIMIT = 6;                                               // metres a player may dig or raise
 export class Ground {
-  constructor() { this.tiles = new Map(); this.items = new Map(); this.edits = new Map(); this.floors = []; this.version = 0; }
+  constructor() { this.tiles = new Map(); this.items = new Map(); this.lying = new Map(); this.edits = new Map(); this.floors = []; this.version = 0; }
   put(t) {
     const e = this.edits, w = TILE + 1; if (e.size) for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const d = this.delta(t.tx * TILE + i, t.tz * TILE + j); if (d) { t.H[j * w + i] += d; if (i < TILE && j < TILE) this.bare(t, i, j, d); } }
     this.tiles.set(tkey(t.tx, t.tz), t); return t;
@@ -11,6 +11,7 @@ export class Ground {
   bare(t, i, j, d) { const k = Math.min(1, Math.abs(d) * 3), q = (j * TILE + i) * 4; t.C[q] = Math.max(t.C[q], 235 * k); t.C[q + 1] *= 1 - k; t.C[q + 3] *= 1 - k; }
   load(tx, tz) { return this.tiles.get(tkey(tx, tz)) || this.put(groundTile(tx, tz)); }
   trees(tx, tz) { const k = tkey(tx, tz); let l = this.items.get(k); if (!l) this.items.set(k, l = scatterTile(tx, tz)); return l; }
+  loose(tx, tz) { const k = tkey(tx, tz); let l = this.lying.get(k); if (!l) this.lying.set(k, l = looseTile(tx, tz, this.trees(tx, tz))); return l; }
   delta(ix, iz) { const e = this.edits.get(tkey(Math.floor(ix / TILE), Math.floor(iz / TILE))); return e ? e[(iz & 63) * 64 + (ix & 63)] : 0; }
   /** Terrain only. Uses loaded tiles, or the world function where nothing is loaded. */
   raw(x, z) {

@@ -21,9 +21,7 @@ def take(n,src,gait=False,span=None):
     else: P=P-P[:1,:1]*[1,0,1]
     add(n,R,P,T,**k)
 for n,s in dict(walk='walk_neutral',jog='run_neutral',run='run_fast_01').items(): take(n,s,True)
-take('idle','idle_neutral_01');take('look','idle_look_around_01');take('crouch','crouch_idle');take('sit','sit_chair_idle_neutral_01',span=(0,3));take('wave','wave_01');take('cheer','cheer_01',span=(0,6));take('dance','dancing_cool' if S=='m' else 'dancing_neutral',span=(0,14));take('clap','claphands_01',span=(0,4))
-# in the air: legs of the sprint in flight, arms a little out
-R,P,T=clips['run'];f=int(np.argmax(P[:,1]));add('air',np.stack([R[f],R[f]]),np.stack([BP]*2),.1)
+take('idle','idle_neutral_01');take('look','idle_look_around_01');take('sit','sit_chair_idle_neutral_01',span=(0,3));take('wave','wave_01');take('cheer','cheer_01',span=(0,6));take('dance','dancing_cool' if S=='m' else 'dancing_neutral',span=(0,14));take('clap','claphands_01',span=(0,4))
 def fk(D,root):
     J=BP.copy();J[0]=root
     for i,p in enumerate(par):
@@ -50,6 +48,60 @@ for k in('axe','pick','spade','hammer'):
         if n in('REye','LEye','MJaw'): G[:,i]=G[:,I['Head']]
     for f in range(len(G)): curl(G[f],'R'); k!='hammer' and curl(G[f],'L')
     K=swings.KEYS[k];add(k,G@B,np.stack([fk(G[f],c.P[f]) for f in range(len(G))]),1.,gap=[[q[0],q[3]] for q in K['keys']] if K['gap'] is not None else [[0,0]])
+# ---- keyed on top of the captured idle and walk: crouching, a jump and picking something up
+from scipy.interpolate import PchipInterpolator as Pc
+from scipy.spatial.transform import Slerp
+rx=lambda a: Q.from_euler('x',a,degrees=True).as_matrix()
+BT=B.transpose(0,2,1);hipy=BP[0][1];LEG=np.linalg.norm(BP[I['L Calf']]-BP[I['L Thigh']])+np.linalg.norm(BP[I['L Foot']]-BP[I['L Calf']])
+def leg(D,J,s,ankle,Rf,pole=(0,0,1.)):
+    a,m,e=(BP[I[f'{s} {x}']] for x in('Thigh','Calf','Foot'));l1,l2=np.linalg.norm(m-a),np.linalg.norm(e-m);p=J[I[f'{s} Thigh']];d=ankle-p;D_=min(np.linalg.norm(d),(l1+l2)*.997);d=nz(d);pole=np.array(pole);pole=nz(pole-d*(pole@d));x=(l1*l1-l2*l2+D_*D_)/(2*D_);k=p+d*x+pole*np.sqrt(max(l1*l1-x*x,0));q=p+d*D_
+    D[I[f'{s} Thigh']]=aim(m-a,k-p,np.array([0,0,1.]),pole);D[I[f'{s} Calf']]=aim(e-m,q-k,np.array([0,0,1.]),pole);D[I[f'{s} Foot']]=D[I[f'{s} Toe0']]=Rf
+UPPER={n:(.3 if n=='Pelvis' else .6 if n=='Spine' else .85 if n=='Spine1' else .55 if n=='Neck' else .2 if n in('Head','REye','LEye','MJaw') else 1.) for n in BONES if not any(x in n for x in('Thigh','Calf','Foot','Toe'))}
+def bow(D,a,arms=.55):
+    for n,w in UPPER.items(): D[I[n]]=rx(a*(w if n[:2] not in('L ','R ') or 'Clavicle' in n else arms))@D[I[n]]
+def lower(D,root,drop,a,wide=.03):
+    """Bends the knees and leans forward; the feet stay where they were."""
+    J=fk(D,root);F={s:(J[I[f'{s} Foot']]+[(.0+wide)*(1 if s=='L' else -1),0,0],D[I[f'{s} Foot']].copy()) for s in 'LR'};D=D.copy();bow(D,a);r=root+[0,-drop*hipy,-.10*drop*hipy];J=fk(D,r)
+    for s in 'LR': leg(D,J,s,F[s][0],F[s][1],((.22 if s=='L' else -.22),0,1.))
+    return D,r
+def crouched(n,src,drop,a,step=1):
+    R,P,T=clips[src];o=[lower(R[f]@BT,P[f],drop,a) for f in range(0,len(R),step)];add(n,np.stack([d@B for d,_ in o]),np.stack([fk(d,r) for d,r in o]),T,**({'speed':M[src]['speed']} if 'speed' in M[src] else {}))
+crouched('sneak','walk',.23,24);crouched('crouch','idle',.31,26,3)
+D0=clips['idle'][0][0]@BT;P0i=clips['idle'][1][0]
+def limb(D,s,sw,out,el):
+    x=1 if s=='L' else -1;r=np.radians;u=nz(np.array([x*np.sin(r(out)),-np.cos(r(out))*np.cos(r(sw)),np.cos(r(out))*np.sin(r(sw))]));f=nz(np.array([x*np.sin(r(out))*.45,-np.cos(r(sw+el)),np.sin(r(sw+el))]));pole=nz(-(f-u*(f@u)));a,m,e=(BP[I[f'{s} {q}']] for q in('UpperArm','Forearm','Hand'));back=np.array([0,0,-1.]);D[I[f'{s} UpperArm']]=aim(m-a,u,back,pole);D[I[f'{s} Forearm']]=aim(e-m,f,back,pole);turn(D,s,D[I[f'{s} Forearm']])
+def turn(D,s,Rh):
+    h=I[f'{s} Hand'];q=Rh@D0[h].T
+    for n in BONES:
+        if n.startswith(f'{s} Finger'): D[I[n]]=q@D0[I[n]]
+    D[h]=Rh
+#      t    root  pitch  left leg (stretch, forward, toe) right leg            arms: swing out elbow (left, right)
+K=[(0.,  -.17,  26,  (.80,10,0),     (.80,-8,18),    (-42,14,38), (-38,14,38)),
+   (.13,  .00,   6,  (.985,-7,48),   (.95,10,40),    (62,18,62),  (34,20,66)),
+   (.50,  .00,  12,  (.74,34,12),    (.82,-24,52),   (38,38,56),  (20,42,58)),
+   (.82,  .00,  10,  (.93,15,-6),    (.93,-4,16),    (22,44,34),  (18,46,34)),
+   (1.,  -.20,  30,  (.77,14,0),     (.77,2,0),      (4,26,42),   (0,26,42))]
+tk=[k[0] for k in K];c=lambda f: Pc(tk,np.array([np.atleast_1d(f(k)).astype(float) for k in K]));cs=[c(lambda k,i=i:k[i]) for i in range(1,7)];jr=[];jp=[]
+for t in np.linspace(0,1,25):
+    drop,pit,l,r,al,ar=[f(t) for f in cs];D=D0.copy();bow(D,pit[0]);root=np.array([0,hipy*(1+drop[0]),0]);J=fk(D,root)
+    for s,q in(('L',l),('R',r)): h=J[I[f'{s} Thigh']];an=np.radians(q[1]);leg(D,J,s,h+LEG*q[0]*np.array([(.05 if s=='L' else -.05),-np.cos(an),np.sin(an)]),rx(q[2])@D0[I[f'{s} Foot']])
+    limb(D,'L',*al);limb(D,'R',*ar);jr.append(D@B);jp.append(fk(D,root))
+add('jump',np.stack(jr),np.stack(jp),1.)
+J0=fk(D0,P0i);HR=Grip(b,'Right');HL=Grip(b,'Left');h0={s:J0[I[f'{s} Hand']] for s in 'LR'}
+# t, how low, lean, right hand, left hand (None = as in the idle)
+K=[(0,0,0,h0['R'],h0['L']),(.16,.16,20,(-.20,.70,.22),(.17,.70,.20)),(.40,.44,46,(-.10,.15,.46),(.20,.47,.30)),(.54,.44,46,(-.09,.14,.46),(.20,.47,.30)),(.74,.12,12,(-.13,.98,.33),(.17,.80,.18)),(.86,.02,4,(-.14,1.02,.26),(h0['L']+[0,.03,.03])),(1,0,0,h0['R'],h0['L'])];tk=[k[0] for k in K];sc=hipy/.92;f=[Pc(tk,np.array([np.atleast_1d(np.asarray(k[i],float)) for k in K])) for i in(1,2,3,4)]
+fd=nz(np.array([.18,-.80,.55]));GR=swings.frame(fd,np.array([-.25,.35,.9]))@swings.frame(HR.f,HR.a).T if False else swings.frame(fd,nz(np.array([-.35,.45,.82])))@swings.frame(HR.f,-HR.a).T
+rot=lambda ks: Slerp([k[0] for k in ks],Q.from_matrix(np.stack([k[1] for k in ks])));g0=D0[I['R Hand']];hold=swings.frame(nz(np.array([.55,.1,.8])),nz(np.array([-.1,-1,.2])))@swings.frame(HR.f,HR.a).T;SR=rot([(0,g0),(.36,GR),(.56,GR),(.76,hold),(.86,hold),(1,g0)]);l0=D0[I['L Hand']];lk=swings.frame(nz(np.array([-.35,-.55,.75])),nz(np.array([.9,-.2,.3])))@swings.frame(HL.f,HL.a).T;SL=rot([(0,l0),(.36,lk),(.56,lk),(.86,l0),(1,l0)]);jr=[];jp=[]
+for t in np.linspace(0,1,31):
+    drop,pit,hr,hl=[q(t) for q in f];D,r=lower(D0,P0i,drop[0],pit[0],.02);J=fk(D,r);turn(D,'R',SR(t).as_matrix());turn(D,'L',SL(t).as_matrix());w=np.interp(t,[0,.12,.9,1],[0,1,1,0])
+    for s,h,x in(('R',hr,-1),('L',hl,1)): tgt=h*(sc if s=='R' else sc);tgt=tgt*w+h0[s]*(1-w);Rh=D[I[f'{s} Hand']].copy();arm_to(D,J,s,tgt,np.array([x*.55,-.25,-1.]),Rh)
+    k=np.interp(t,[0,.34,.50,.80,.92,1],[0,.15,1,1,0,0])
+    if k>0:
+        E=D.copy();curl(E,'R',.85)
+        for i,n in enumerate(BONES):
+            if n.startswith('R Finger'): D[i]=Slerp([0,1],Q.from_matrix(np.stack([D[i],E[i]])))(k).as_matrix()
+    jr.append(D@B);jp.append(fk(D,r))
+add('grab',np.stack(jr),np.stack(jp),1.)
 D=np.tile(np.eye(3),(len(BONES),1,1));curl(D,'R');curl(D,'L');add('fist',np.stack([D@B]*2),np.stack([BP]*2),.1)
 g=Glb();base=g.bones(BONES,par,B,BP)
 for n,(R,P,T) in clips.items():

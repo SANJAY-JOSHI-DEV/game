@@ -5,6 +5,8 @@ Every downloaded file is listed here. Nothing comes from an existing game.
 | What | Source | Licence |
 |---|---|---|
 | People and their walk, jog, run, idle, wave, clap, cheer, dance and sit movements | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox). Bodies, faces, hair, clothes and gear combined and repainted by `tools/people/wear` from these avatars: Business_Female_01, Construction_Male_01, Female_Adult_04, 07, 12, 14, Female_Party_02, Male_Adult_04, 08, 10, 12, 17, 20, Medical_Male_01, Military_Female_01, Military_Male_03, Police_Male_02, 04, Sports_Female_02 | MIT, © 2020 Microsoft (`assets/people/LICENSE.txt`) |
+| The two HD heroes, Ranger and Trailblazer | Made in this project from MakeHuman (CC0) and Poly Haven (CC0) sources, see [ASSETS_CREDITS.md](../ASSETS_CREDITS.md) | CC0 sources, own work |
+| Crouch, sneak, jump and pick-up movements | Keyed in this project (`tools/people/moves.py`) on top of the Rocketbox idle and walk | MIT base, own work |
 | Meadow flowers, app icons, windmill, lookout, parapet | Own work (`tools/flowers.py`, `tools/icons.mjs`, `src/render/kit.js`) | Part of this project |
 | Path, forest floor, rock ground | Poly Haven: rocky_trail, forest_leaves_04, rock_face_03 | CC0 |
 | Leaves, ferns, flowers, bushes | Poly Haven: tree_small_02, island_tree_02, fir_sapling_medium, fern_02, nettle_plant, searsia_lucida, grass_medium_02, periwinkle_plant, flower_empodium, celandine_01, dandelion_01 | CC0 |

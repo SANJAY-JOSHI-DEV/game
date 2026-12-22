@@ -1,0 +1,12 @@
+"""Shape recipes for the two heroes."""
+from mh import macro
+F=lambda **k:[(n.replace('__','/').replace('_','-'),v) for n,v in k.items()]
+MALE=macro('male',{'max':.45,'avg':.55},height=.15,prop=.8)+[
+ ('head/head-rectangular',.35),('head/head-oval',.25),('head/head-scale-horiz-decr',.38),('chin/chin-width-decr',.12),('chin/chin-prominent-incr',.35),('chin/chin-cleft-incr',.12),('chin/chin-bones-incr',.45),
+ ('cheek/{s}-cheek-bones-incr',.55),('cheek/{s}-cheek-volume-decr',.45),('cheek/{s}-cheek-inner-decr',.2),('nose/nose-scale-vert-incr',.12),('nose/nose-hump-incr',.12),('nose/nose-width1-decr',.35),('nose/nose-width3-decr',.35),('nose/nose-point-width-decr',.3),('nose/nose-flaring-decr',.2),
+ ('eyebrows/eyebrows-trans-down',.45),('eyebrows/eyebrows-trans-forward',.35),('eyebrows/eyebrows-angle-down',.1),('eyes/{s}-eye-scale-incr',.14),('eyes/{s}-eye-height2-incr',.15),('eyes/{s}-eye-corner2-up',.15),('eyes/{s}-eye-eyefold-down',.12),('mouth/mouth-scale-horiz-decr',.05),('mouth/mouth-lowerlip-volume-incr',.5),('mouth/mouth-lowerlip-height-incr',.3),('mouth/mouth-upperlip-volume-incr',.35),('mouth/mouth-upperlip-height-incr',.15),('mouth/mouth-cupidsbow-incr',.25),('mouth/mouth-philtrum-volume-incr',.2),
+ ('neck/neck-scale-horiz-incr',.25),('ears/{s}-ear-wing-decr',.3),('ears/{s}-ear-scale-decr',.15)]
+FEMALE=macro('female',{'avg':.75,'max':.25},height=.2,prop=.9)+[
+ ('head/head-oval',.5),('head/head-scale-horiz-decr',.25),('chin/chin-width-decr',.35),('chin/chin-triangle',.2),('chin/chin-prominent-incr',.1),('cheek/{s}-cheek-bones-incr',.6),('cheek/{s}-cheek-volume-decr',.25),('nose/nose-scale-horiz-decr',.3),('nose/nose-width1-decr',.3),('nose/nose-width3-decr',.4),('nose/nose-point-width-decr',.35),('nose/nose-point-up',.12),('nose/nose-scale-vert-decr',.08),
+ ('eyes/{s}-eye-scale-incr',.30),('eyes/{s}-eye-corner2-up',.35),('eyebrows/eyebrows-trans-up',.05),('eyebrows/eyebrows-angle-up',.1),('mouth/mouth-lowerlip-volume-incr',.7),('mouth/mouth-upperlip-volume-incr',.6),('mouth/mouth-lowerlip-height-incr',.4),('mouth/mouth-upperlip-height-incr',.4),('mouth/mouth-cupidsbow-incr',.35),('mouth/mouth-scale-horiz-decr',.08),('neck/neck-scale-horiz-decr',.15),('ears/{s}-ear-wing-decr',.35)]
+SPEC=dict(ranger=dict(sex='male',t=MALE,h=1.83,skin='young_lightskinned_male_diffuse3'),trailblazer=dict(sex='female',t=FEMALE,h=1.73,skin='young_lightskinned_female_diffuse3'))

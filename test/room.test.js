@@ -45,3 +45,9 @@ test('the room holds eight people, refuses old versions, floods and idle phones'
 test('a room with bots stays small enough for mobile data and the copy stays right', async t => {
   const W = world({ bots: 5 }), a = await W.phone('Asha'); t.phones = [a]; timers(t); W.bytes = 0; W.run(60, i => steer(a, Math.floor(i / 90))); const kb = W.bytes / 1024 / 60; for (const r of W.room.sim.list) if (r.bot) { r.bot.step = () => {}; r.want.m = 0; } W.run(3, () => steer(a, 0, 0)); assert.ok(kb < 12, `${kb.toFixed(1)} KB a second`); same(W, a); console.log(`# ${kb.toFixed(1)} KB a second for one phone`);
 });
+test('crouching and picking up are seen by the other phone, and the server decides what was picked up', async t => {
+  const W = world(), a = await W.phone('Asha'), b = await W.phone('Ben'); t.phones = [a, b]; timers(t); W.run(.5, () => a.message('local', { t: 'input', a: 0, m: 0, s: false, c: true })); W.run(.5); assert.equal(b.sim.get(a.id).low, true); a.message('local', { t: 'input', a: 0, m: 0, s: false, c: false }); W.run(.5); assert.equal(b.sim.get(a.id).low, false);
+  const w = W.room.sim; let o = null; const h = S(W, a); for (let i = -4; i < 5 && !o; i++) for (let j = -4; j < 5 && !o; j++) o = w.g.loose(Math.floor(h.x / 64) + i, Math.floor(h.z / 64) + j).find(q => !w.land.get(q.x, q.z) && w.clearance(q.x, q.z) > .5); assert.ok(o);
+  for (const p of [a, b]) Object.assign(S(W, p), { x: o.x + (p === a ? .9 : -3), z: o.z, y: w.g.at(o.x + (p === a ? .9 : -3), o.z), speed: 0 }); W.run(.6, () => { for (const p of [a, b]) steer(p, 0, 0); }); const k = o.kind === 'stick' ? 'wood' : 'stone', had = S(W, a).inv[k]; assert.ok(a.message('local', { t: 'pick' }).ok); W.run(2);
+  assert.equal(S(W, a).inv[k], had + 2); assert.equal(a.sim.get(a.id).inv[k], had + 2); assert.ok(a.sim.gone.has(o.id) && b.sim.gone.has(o.id));
+});

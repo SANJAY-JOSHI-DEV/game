@@ -11,11 +11,11 @@ import { GOALS } from './goals.js';
 import { newBall, roll } from './ball.js';
 import { newCar, drive, stance, room, CAR } from './car.js';
 import { PIECES, badShape, cost, lines, maxHp, segDist, centre, perimeter, surface, freehand } from './build.js';
-export const STEP = 1 / 30, SPEED = { walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, STEPUP = .55, LEDGE = .62, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, MAX_PIECES = 160;
+export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, STEPUP = .55, LEDGE = .62, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, LOOSE = { time: 1.25, back: 420, reach: 1.7 }, MAX_PIECES = 160;
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
 export const COLORS = 8;
 const TURN = 8, PAD = .3, BUSY = { spade: 1.0, axe: .95, pick: 1.05, hammer: .85 }, HIT = .45, BAG = 400;
-const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', enter: 'cmdEnter', exit: 'cmdExit', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay' };
+const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', pick: 'cmdPick', enter: 'cmdEnter', exit: 'cmdExit', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay' };
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const num = (v, a, b, d = 0) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), no = why => ({ ok: false, why }), yes = o => ({ ok: true, ...o });
 
@@ -110,7 +110,7 @@ export class Sim {
     for (const s of this.builds.values()) if (s.owner === o && PIECES[s.kind].guard) { const R = PIECES[s.kind].guard; for (const l of lines(s)) if (segDist(x, z, l[0], l[1], l[2], l[3]) < R) return `Protected by a ${PIECES[s.kind].name.toLowerCase()}. Break it first`; } return null;
   }
   // ---- client entry points
-  input(id, i) { const r = this.get(id); if (!r || !i) return; r.want.a = wrap(num(i.a, -1e3, 1e3)); r.want.m = num(i.m, 0, 1); r.want.s = !!i.s; r.want.th = num(i.th, -1, 1); r.want.st = num(i.st, -1, 1); }
+  input(id, i) { const r = this.get(id); if (!r || !i) return; r.want.a = wrap(num(i.a, -1e3, 1e3)); r.want.m = num(i.m, 0, 1); r.want.s = !!i.s; r.want.c = !!i.c; r.want.th = num(i.th, -1, 1); r.want.st = num(i.st, -1, 1); }
   command(id, c) {
     const r = this.get(id); if (!r || !r.online || !c || typeof c !== 'object') return no('Not in this world');
     const f = typeof c.t === 'string' && Object.hasOwn(ORDERS, c.t) && ORDERS[c.t]; return f ? this[f](r, c) : no('Unknown command');
@@ -126,6 +126,10 @@ export class Sim {
   checkGoal(r) { const g = GOALS[r.goal]; if (!g || g.at(this, r) < g.n) return; r.goal++; for (const k of ['wood', 'stone']) if (g.give[k]) r.inv[k] = Math.min(BAG, r.inv[k] + g.give[k]); this.emit({ type: 'goal', id: r.id, text: g.text, give: g.give }); }
   count(r, k, n = 1) { r.score[k] = (r.score[k] || 0) + n; }
   cmdJump(r) { if (r.car || r.air || r.busy > 0) return no('Not now'); r.vy = JUMP; r.air = true; r.emote = null; this.count(r, 'jumps'); this.emit({ type: 'jump', id: r.id }); return yes(); }
+  /** The nearest loose stick or stone within arm's reach. */
+  loose(r) { let b = null, d = LOOSE.reach; for (let i = Math.floor((r.x - d) / TILE); i <= Math.floor((r.x + LOOSE.reach) / TILE); i++) for (let j = Math.floor((r.z - LOOSE.reach) / TILE); j <= Math.floor((r.z + LOOSE.reach) / TILE); j++) for (const o of this.g.loose(i, j)) { const e = Math.hypot(o.x - r.x, o.z - r.z); if (e < d && !this.gone.has(o.id)) { d = e; b = o; } } return b; }
+  whyLoose(r, o) { if (!o) return 'Nothing to pick up here'; const w = this.land.get(o.x, o.z); if (w && !this.friend(w, r.id)) return `This belongs to ${this.get(w).name}`; return r.inv[o.kind === 'stick' ? 'wood' : 'stone'] >= BAG ? 'Your backpack is full' : null; }
+  cmdPick(r) { if (r.busy > 0 || r.car || r.air) return no('Busy'); if (r.speed > 5) return no('Slow down first'); const o = this.loose(r), w = this.whyLoose(r, o); if (w) return no(w); r.busy = LOOSE.time; r.act = { tool: 'grab', id: o.id, item: o, t: r.busy * .5 }; r.face = Math.atan2(o.x - r.x, o.z - r.z); this.emit({ type: 'act', id: r.id, tool: 'grab', x: o.x, z: o.z }); return yes(); }
   cmdEmote(r, c) { if (r.car || r.air) return no('Not now'); r.emote = ['wave', 'clap', 'cheer', 'dance', 'sit'].includes(c.e) ? c.e : null; return yes(); }
   cmdTool(r, c) { if (!Object.hasOwn(TOOLS, c.tool)) return no('Unknown tool'); if (r.busy > 0) return no('Busy'); r.tool = c.tool; return yes(); }
   cmdLook(r, c) { r.look = cleanLook(c.look); if (Number.isInteger(c.color)) r.color = ((c.color - 1) % COLORS + COLORS) % COLORS + 1; if (typeof c.name === 'string') r.name = clean(c.name); this.emit({ type: 'look', id: r.id }); return yes(); }
@@ -146,7 +150,7 @@ export class Sim {
   }
   cmdAct(r, c) { if (r.busy > 0 || r.car || r.air) return no('Busy'); if (r.speed > 5) return no('Slow down first'); const t = this.target(r), w = this.blockAct(r, t); if (w) return no(w); r.busy = BUSY[r.tool]; r.act = { tool: r.tool, mode: ['dig', 'raise', 'smooth', 'level'].includes(c.mode) ? c.mode : 'dig', t: r.busy * HIT }; if (t.item || t.build) r.face = Math.atan2(t.x - r.x, t.z - r.z); this.emit({ type: 'act', id: r.id, tool: r.tool, x: t.x, z: t.z }); return yes(); }
   strike(r) {
-    const a = r.act, t = this.target(r, a.tool); r.act = null; if (this.blockAct(r, t)) return; const e = { type: 'hit', id: r.id, tool: a.tool, x: t.x, z: t.z };
+    const a = r.act; if (a.tool === 'grab') { r.act = null; const o = a.item; if (this.gone.has(o.id) || this.whyLoose(r, o)) return; this.gone.set(o.id, this.time); const k = o.kind === 'stick' ? 'wood' : 'stone', n = 2; r.inv[k] = Math.min(BAG, r.inv[k] + n); this.count(r, 'picked'); this.emit({ type: 'got', id: r.id, lie: o.id, x: o.x, z: o.z, gain: { [k]: n } }); return; } const t = this.target(r, a.tool); r.act = null; if (this.blockAct(r, t)) return; const e = { type: 'hit', id: r.id, tool: a.tool, x: t.x, z: t.z };
     if (t.item) { const o = t.item; o.cut = (o.cut || 0) + 1; e.item = o; if (o.cut >= 4) { o.cut = 0; this.gone.set(o.id, this.time); const k = a.tool === 'axe' ? 'wood' : 'stone', n = Math.round(k === 'wood' ? 9 + 7 * o.scale : 6 + 9 * o.scale); r.inv[k] = Math.min(BAG, r.inv[k] + n); Object.assign(e, { done: true, gain: { [k]: n } }); this.count(r, k === 'wood' ? 'trees' : 'rocks'); } }
     else if (t.ground) { const R = 2.3, near = (x, z) => this.canEdit(r.id, x, z) && !this.touching(x, z); e.box = this.g.edit(t.x, t.z, R, a.mode, .32, near); if (!e.box) e.why = 'Too close to a building'; }
     else { const s = t.build, own = this.friend(s.owner, r.id); if (own) { if (r.inv.wood >= r.inv.stone) r.inv.wood--; else r.inv.stone--; s.hp = Math.min(s.max, s.hp + 45); e.repair = s; } else { s.hp -= 34; e.damage = s; this.alarm(s.owner, r, 'attack', t.x, t.z); this.get(s.owner)?.bot?.wronged(r, 1); if (s.hp <= 0) { this.drop(s); e.broken = true; } } }
@@ -192,12 +196,12 @@ export class Sim {
       if (!r.online || r.car) continue; r.px = r.x; r.pz = r.z; r.py = r.y; r.pdir = r.dir; if (r.bot) r.bot.step(r, this); if (r.busy > 0) { r.busy -= STEP; if (r.act && (r.act.t -= STEP) <= 0) this.strike(r); }
       this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
     }
-    if (this.tick % 150 === 0) for (const [id, t] of this.gone) if (this.time - t > REGROW) { const [tx, tz] = id.split(',').map(Number), o = this.g.trees(tx, tz).find(q => q.id === id); if (!o || this.list.some(p => p.online && Math.hypot(p.x - o.x, p.z - o.z) < 14) || this.touching(o.x, o.z) || this.land.get(o.x, o.z)) continue; this.gone.delete(id); this.emit({ type: 'regrow', item: o }); }
+    if (this.tick % 150 === 0) for (const [id, t] of this.gone) if (id[0] === '~') { if (this.time - t > LOOSE.back) { this.gone.delete(id); this.emit({ type: 'back', lie: id }); } } else if (this.time - t > REGROW) { const [tx, tz] = id.split(',').map(Number), o = this.g.trees(tx, tz).find(q => q.id === id); if (!o || this.list.some(p => p.online && Math.hypot(p.x - o.x, p.z - o.z) < 14) || this.touching(o.x, o.z) || this.land.get(o.x, o.z)) continue; this.gone.delete(id); this.emit({ type: 'regrow', item: o }); }
   }
   /** One step of one body: speed, turning, sliding along obstacles, gravity. Phones run the same code to predict their own character. */
   walk(r) {
-    const w = r.want, act = r.busy > 0, m = act ? 0 : w.m; if (m > .08 || act) r.emote = null; let top = m < .08 ? 0 : w.s ? SPEED.sprint : m < .55 ? SPEED.walk * Math.max(.6, m / .55) : SPEED.walk + (SPEED.jog - SPEED.walk) * Math.min(1, (m - .55) / .3);
-    if (top && !r.air) { const q = this.g.at(r.x + Math.sin(r.dir) * .8, r.z + Math.cos(r.dir) * .8) - this.g.at(r.x, r.z); top *= Math.max(.6, Math.min(1.08, 1 - q * (q > 0 ? .5 : .1))); if (!this.g.onDeck(r.x, r.z) && this.g.raw(r.x, r.z) < 0) top *= .55; const off = Math.abs(wrap(w.a - r.dir)); if (off > 1.2) top *= .4; else if (off > .5) top *= 1 - (off - .5) * .5; }
+    const w = r.want, act = r.busy > 0, m = act ? 0 : w.m; if (m > .08 || act) r.emote = null; r.low = !!w.c && !r.air && !act; let top = m < .08 ? 0 : w.s ? SPEED.sprint : m < .55 ? SPEED.walk * Math.max(.6, m / .55) : SPEED.walk + (SPEED.jog - SPEED.walk) * Math.min(1, (m - .55) / .3);
+    if (r.low) top = Math.min(top, SPEED.low); if (top && !r.air) { const q = this.g.at(r.x + Math.sin(r.dir) * .8, r.z + Math.cos(r.dir) * .8) - this.g.at(r.x, r.z); top *= Math.max(.6, Math.min(1.08, 1 - q * (q > 0 ? .5 : .1))); if (!this.g.onDeck(r.x, r.z) && this.g.raw(r.x, r.z) < 0) top *= .55; const off = Math.abs(wrap(w.a - r.dir)); if (off > 1.2) top *= .4; else if (off > .5) top *= 1 - (off - .5) * .5; }
     r.speed += r.air ? Math.max(-1.6 * STEP, Math.min(2.4 * STEP, top - r.speed)) : Math.max(-(act ? 16 : r.speed > 4.6 ? 9 : 11) * STEP, Math.min((r.speed < 1.6 ? 7.5 : r.speed < 4 ? 6 : 3.6) * STEP, top - r.speed)); if (r.speed < .02 && !top) r.speed = 0;
     const aim = act && r.face !== undefined ? r.face : top ? w.a : r.dir, d = wrap(aim - r.dir), k = r.air ? 1.8 : r.speed > 4.6 ? 4.6 : r.speed > 2 ? 6 : TURN; r.yaw += (Math.max(-k, Math.min(k, d * 9)) - r.yaw) * .34; if (Math.abs(d) < .004 && Math.abs(r.yaw) < .05) r.yaw = 0; const t = r.yaw * STEP; r.dir = wrap(r.dir + t); if (!act) r.face = undefined;
     if (r.speed > 0) this.slide(r); this.fall(r);
