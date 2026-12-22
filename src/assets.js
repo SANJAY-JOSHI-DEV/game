@@ -17,7 +17,7 @@ export function makeWorker() {
   return (job, args) => dead ? local(job, args) : new Promise(ok => { wait.set(++id, { ok, job, args }); w.postMessage({ id, job, args }); });
 }
 const url = p => new URL('../assets/' + p, import.meta.url).href;
-const image = async p => { const i = new Image(); i.src = url(p); await i.decode().catch(() => { throw new Error('फ़ाइल नहीं मिली: ' + p); }); return i; };
+const image = async p => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = url(p); await i.decode().catch(() => { throw new Error('फ़ाइल नहीं मिली: ' + p); }); return i; };
 export async function textureArray(files, size, aniso) {
   const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d', { willReadFrequently: true }), d = new Uint8Array(size * size * 4 * files.length); const im = await Promise.all(files.map(image));
   im.forEach((i, k) => { x.drawImage(i, 0, 0, size, size); d.set(x.getImageData(0, 0, size, size).data, k * size * size * 4); });
@@ -25,6 +25,8 @@ export async function textureArray(files, size, aniso) {
 }
 export async function texture(p, { srgb = true, repeat = false, aniso = 4, flip = false } = {}) { const t = new THREE.Texture(await image(p)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flip; t.anisotropy = aniso; t.needsUpdate = true; return t; }
 const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
+// Plain <img> decoding: hosts with a strict content policy refuse the fetch() of blob URLs that ImageBitmap needs.
+gl.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'img-textures' }; });
 export const model = p => gl.loadAsync(url(p));
 export const json = p => fetch(url(p)).then(r => r.json());
 export async function geometries(p) { const g = await model(p), o = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(m => { if (m.isMesh) o[m.name] = m.geometry; }); return o; }
