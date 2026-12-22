@@ -34,15 +34,15 @@ vec3 aerial(vec3 c,vec3 w){
   vec3 v=w-cameraPosition; float d=length(v); vec3 r=v/max(d,1e-3);
   float y0=max(cameraPosition.y,0.),dy=r.y*d*uFog.y; float hf=exp(-y0*uFog.y)*(abs(dy)>.001?(1.-exp(-dy))/dy:1.);
   float f=1.-exp(-d*uFog.x*clamp(hf,0.,4.)); return mix(c,haze(r),clamp(f,0.,1.)); }
-vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p*.021+.37).g; return mix(vec3(.70,.92,.62),vec3(1.42,1.10,.66),smoothstep(.30,.72,a*.7+b*.3))*(.72+.56*b); }
+vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p*.021+.37).g; return mix(vec3(.80,.90,.68),vec3(1.38,1.12,.76),smoothstep(.28,.70,a*.65+b*.35))*(.66+.62*b); }
 // cov = how strongly this point is owned, line = border glow, tint = owner colour. Near: 1 m texels around the camera; far: 2 m texels for the whole map.
 void territory(vec2 p,out vec3 tint,out float cov,out float line){
   tint=vec3(0.);cov=0.;line=0.;
   if(inWin(p)<.5){ vec2 uv=(p+1024.)/2048.; if(uv.x<=0.||uv.y<=0.||uv.x>=1.||uv.y>=1.)return; vec4 f=texture2D(uFar,uv); if(f.a<.02)return; tint=pow(f.rgb/f.a,vec3(2.2)); cov=smoothstep(.3,.7,f.a); return; }
   vec2 uv=p/512.; vec4 c=texture2D(uTerr,uv); float m=c.r; if(m<.012)return; int id=int(texelFetch(uTerr,ivec2(mod(floor(p),512.)),0).a*8.5); tint=uCol[min(id,7)]; cov=smoothstep(.44,.56,m);
-  if(m<.985){ float e=1./512.; vec2 g=vec2(texture2D(uTerr,uv+vec2(e,0.)).r-texture2D(uTerr,uv-vec2(e,0.)).r,texture2D(uTerr,uv+vec2(0.,e)).r-texture2D(uTerr,uv-vec2(0.,e)).r)*.5; float d=abs(m-.5)/max(length(g),.045); line=exp(-d*d*60.)+.16*exp(-d*1.9); }
+  if(m<.985){ float e=1./512.; vec2 g=vec2(texture2D(uTerr,uv+vec2(e,0.)).r-texture2D(uTerr,uv-vec2(e,0.)).r,texture2D(uTerr,uv+vec2(0.,e)).r-texture2D(uTerr,uv-vec2(0.,e)).r)*.5; float d=abs(m-.5)/max(length(g),.045); line=exp(-d*d*95.)+.05*exp(-d*2.4); }
   if(c.g>.05)line=max(line,smoothstep(.62,.98,c.g)*.9);
-  for(int i=0;i<4;i++){ float q=(distance(p,uWave[i].xy)-uWave[i].z)*.55; line+=cov*uWave[i].w*(exp(-q*q)*.8+exp(-abs(q)*.35)*.12); }
+  for(int i=0;i<4;i++){ float q=(distance(p,uWave[i].xy)-uWave[i].z)*.55; line+=cov*uWave[i].w*exp(-q*q)*.30; }
 }`;
 
 /** Adds shared uniforms, world position and aerial perspective to a built-in material. */
