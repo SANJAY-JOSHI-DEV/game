@@ -11,7 +11,7 @@ import { GOALS } from './goals.js';
 import { newBall, roll } from './ball.js';
 import { newCar, drive, stance, room, CAR } from './car.js';
 import { PIECES, badShape, cost, lines, maxHp, segDist, centre, perimeter, surface, freehand } from './build.js';
-export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, STEPUP = .55, LEDGE = .62, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, LOOSE = { time: 1.25, back: 420, reach: 1.7 }, MAX_PIECES = 160;
+export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, CLIMB = 2.5, STEPUP = .55, LEDGE = .62, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, LOOSE = { time: 1.25, back: 420, reach: 1.7 }, MAX_PIECES = 160;
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
 export const COLORS = 8;
 const TURN = 8, PAD = .3, BUSY = { spade: 1.0, axe: .95, pick: 1.05, hammer: .85 }, HIT = .45, BAG = 400;
@@ -97,7 +97,7 @@ export class Sim {
     const r = { id, name: clean(name), bot, color: ((color - 1) % COLORS + COLORS) % COLORS + 1, look: cleanLook(look), x, z, y: this.g.at(x, z), py: this.g.at(x, z), vy: 0, air: false, car: null, cool: 0, said: 0, goal: 0, emote: null, px: x, pz: z, dir, pdir: dir, yaw: 0, speed: 0, want: { a: 0, m: 0, s: false }, home: { x, z }, tool: 'hands', busy: 0, act: null, inv: { wood: 40, stone: 24 }, allow: [], online: true, left: 0, contest: null, lcx: 1e9, lcz: 0, score: { built: 0, takeover: 0 } };
     this.nextId = Math.max(this.nextId, id) + 1; this.players.set(id, r); const cells = this.land.disc(id, x, z, 9, (a, b, o) => !o && this.claimable(a, b)); this.emit({ type: 'claim', id, cells, x, z, start: true }); if (!bot && cells.length) { if (this.withCars) this.gift(r); this.ballFor(r); } return r;
   }
-  setOnline(id, on) { const r = this.get(id); if (!r || r.online === on) return; if (!on && r.car) this.leaveCar(r); r.online = on; r.left = this.time; r.emote = null; r.want.m = 0; r.contest = null; this.emit({ type: on ? 'join' : 'leave', id }); }
+  setOnline(id, on) { const r = this.get(id); if (!r || r.online === on) return; if (!on && r.car) this.leaveCar(r); if (!on && r.climb) { r.climb = null; r.air = false; } r.online = on; r.left = this.time; r.emote = null; r.want.m = 0; r.contest = null; this.emit({ type: on ? 'join' : 'leave', id }); }
   friend(owner, id) { return owner === id || !!this.get(owner)?.allow.includes(id); }
   /** While someone is away their land cannot be contested and their buildings cannot be damaged. */
   shielded(owner) { const r = this.get(owner); return !!r && !r.online; }
@@ -126,7 +126,7 @@ export class Sim {
   // ---- goals: a short list of things to try, each with a small reward
   checkGoal(r) { const g = GOALS[r.goal]; if (!g || g.at(this, r) < g.n) return; r.goal++; for (const k of ['wood', 'stone']) if (g.give[k]) r.inv[k] = Math.min(BAG, r.inv[k] + g.give[k]); this.emit({ type: 'goal', id: r.id, text: g.text, give: g.give }); }
   count(r, k, n = 1) { r.score[k] = (r.score[k] || 0) + n; }
-  cmdJump(r) { if (r.car || r.air || r.busy > 0) return no('Not now'); r.vy = JUMP; r.air = true; r.emote = null; this.count(r, 'jumps'); this.emit({ type: 'jump', id: r.id }); return yes(); }
+  cmdJump(r) { if (r.car || r.air || r.climb || r.busy > 0) return no('Not now'); const l = this.ledge(r, .62, CLIMB); if (l) return this.climb(r, l); r.vy = JUMP; r.air = true; r.jy = r.y; r.emote = null; this.count(r, 'jumps'); this.emit({ type: 'jump', id: r.id }); return yes(); }
   /** The nearest loose stick or stone within arm's reach. */
   loose(r) { let b = null, d = LOOSE.reach; for (let i = Math.floor((r.x - d) / TILE); i <= Math.floor((r.x + LOOSE.reach) / TILE); i++) for (let j = Math.floor((r.z - LOOSE.reach) / TILE); j <= Math.floor((r.z + LOOSE.reach) / TILE); j++) for (const o of this.g.loose(i, j)) { const e = Math.hypot(o.x - r.x, o.z - r.z); if (e < d && !this.gone.has(o.id)) { d = e; b = o; } } return b; }
   whyLoose(r, o) { if (!o) return 'Nothing to pick up here'; const w = this.land.get(o.x, o.z); if (w && !this.friend(w, r.id)) return `This belongs to ${this.get(w).name}`; return r.inv[o.kind === 'stick' ? 'wood' : 'stone'] >= BAG ? 'Your backpack is full' : null; }
@@ -199,21 +199,35 @@ export class Sim {
     }
     if (this.tick % 150 === 0) for (const [id, t] of this.gone) if (id[0] === '~') { if (this.time - t > LOOSE.back) { this.gone.delete(id); this.emit({ type: 'back', lie: id }); } } else if (this.time - t > REGROW) { const [tx, tz] = id.split(',').map(Number), o = this.g.trees(tx, tz).find(q => q.id === id); if (!o || this.list.some(p => p.online && Math.hypot(p.x - o.x, p.z - o.z) < 14) || this.touching(o.x, o.z) || this.land.get(o.x, o.z)) continue; this.gone.delete(id); this.emit({ type: 'regrow', item: o }); }
   }
+  /** Two stacked blocks of a rival stay a wall; your own, a friend's and nature's can be climbed. An edge straight ahead between `lo` and `hi` metres above the feet that a person can pull up onto: blocks, floors, steps in the ground. */
+  ledge(r, lo, hi) {
+    const s = Math.sin(r.dir), k = Math.cos(r.dir); for (let d = .3; d < 1.01; d += .1) {
+      const x = r.x + s * d, z = r.z + k * d, y = this.floorAt(x, z, r.y + hi), h = y - r.y; if (h > hi) return null; if (h < lo) { if (this.clearance(x, z, r, r.y + .7, r.y + BODY) < -.05) return null; continue; }
+      if (h + (r.air ? r.y - (r.jy ?? r.y) : 0) > 1.75 && this.blocks.size) { const f = Math.floor, b = this.blocks.get(f(x), Math.round(y) - 1, f(z)) || this.blocks.get(f(x + s * .22), Math.round(y) - 1, f(z + k * .22)) || this.blocks.get(f(x + k * .22), Math.round(y) - 1, f(z - s * .22)) || this.blocks.get(f(x - k * .22), Math.round(y) - 1, f(z + s * .22)); if (b?.o && !this.friend(b.o, r.id)) return null; }
+      const X = x + s * .3, Z = z + k * .3, Y = this.floorAt(X, Z, y + .3); if (Math.abs(Y - y) > .3 || !inWorld(X, Z) || !this.dry(X, Z) || this.clearance(X, Z, r, Y + .06, Y + BODY) < -.02 || this.carGap(X, Z, r) < 0 || this.blocks.size && Math.min(this.blocks.roof(r.x, r.z, r.y + BODY - .1), this.blocks.roof(X, Z, Y + .1)) < Y + BODY) return null; return { h, d, x: X, y: Y, z: Z };
+    } return null;
+  }
+  canClimb(r) { return !r.car && !r.air && !r.climb && r.busy <= 0 && !!this.ledge(r, .62, CLIMB); }
+  climb(r, l) { r.climb = { t: 0, T: (.62 + .3 * l.h) * (r.speed > 4.5 ? .82 : 1), x0: r.x, y0: r.y, z0: r.z, x1: l.x, y1: l.y, z1: l.z, h: l.h }; r.air = true; r.vy = 0; r.speed = 0; r.yaw = 0; r.emote = null; this.count(r, 'climbs'); const s = Math.sin(r.dir), k = Math.cos(r.dir); this.emit({ type: 'climb', id: r.id, T: r.climb.T, x: r.x + s * (l.d - .04), y: l.y, z: r.z + k * (l.d - .04), dir: r.dir }); return yes(); }
+  climbing(r) {
+    const c = r.climb; c.t += STEP / c.T; const u = Math.min(1, c.t), sm = (a, b) => { const v = Math.min(1, Math.max(0, (u - a) / (b - a))); return v * v * (3 - 2 * v); }, f = sm(.46, .94), y = sm(.14, .76); r.x = c.x0 + (c.x1 - c.x0) * f; r.z = c.z0 + (c.z1 - c.z0) * f; r.y = c.y0 + (c.y1 - c.y0) * y;
+    if (u >= 1) { r.climb = null; r.air = false; r.vy = 0; r.speed = r.want.m > .1 ? 1.5 : 0; }
+  }
   /** One step of one body: speed, turning, sliding along obstacles, gravity. Phones run the same code to predict their own character. */
   walk(r) {
-    const w = r.want, act = r.busy > 0, m = act ? 0 : w.m; if (m > .08 || act) r.emote = null; r.low = !!w.c && !r.air && !act; let top = m < .08 ? 0 : w.s ? SPEED.sprint : m < .55 ? SPEED.walk * Math.max(.6, m / .55) : SPEED.walk + (SPEED.jog - SPEED.walk) * Math.min(1, (m - .55) / .3);
+    if (r.climb) return this.climbing(r); const w = r.want, act = r.busy > 0, m = act ? 0 : w.m; if (m > .08 || act) r.emote = null; r.low = !!w.c && !r.air && !act; let top = m < .08 ? 0 : w.s ? SPEED.sprint : m < .55 ? SPEED.walk * Math.max(.6, m / .55) : SPEED.walk + (SPEED.jog - SPEED.walk) * Math.min(1, (m - .55) / .3);
     if (r.low) top = Math.min(top, SPEED.low); if (top && !r.air) { const q = this.g.at(r.x + Math.sin(r.dir) * .8, r.z + Math.cos(r.dir) * .8) - this.g.at(r.x, r.z); top *= Math.max(.6, Math.min(1.08, 1 - q * (q > 0 ? .5 : .1))); if (!this.g.onDeck(r.x, r.z) && this.g.raw(r.x, r.z) < 0) top *= .55; const off = Math.abs(wrap(w.a - r.dir)); if (off > 1.2) top *= .4; else if (off > .5) top *= 1 - (off - .5) * .5; }
     r.speed += r.air ? Math.max(-1.6 * STEP, Math.min(2.4 * STEP, top - r.speed)) : Math.max(-(act ? 16 : r.speed > 4.6 ? 9 : 11) * STEP, Math.min((r.speed < 1.6 ? 7.5 : r.speed < 4 ? 6 : 3.6) * STEP, top - r.speed)); if (r.speed < .02 && !top) r.speed = 0;
     const aim = act && r.face !== undefined ? r.face : top ? w.a : r.dir, d = wrap(aim - r.dir), k = r.air ? 1.8 : r.speed > 4.6 ? 4.6 : r.speed > 2 ? 6 : TURN; r.yaw += (Math.max(-k, Math.min(k, d * 9)) - r.yaw) * .34; if (Math.abs(d) < .004 && Math.abs(r.yaw) < .05) r.yaw = 0; const t = r.yaw * STEP; r.dir = wrap(r.dir + t); if (!act) r.face = undefined;
-    if (r.speed > 0) this.slide(r); this.fall(r);
+    if (r.speed > 0) this.slide(r); this.fall(r); if (r.air && !r.climb && w.m > .3 && r.vy < 3) { const l = this.ledge(r, .5, 1.1); if (l && l.d < .75) this.climb(r, l); }
   }
   /** People do not stand inside each other: overlapping bodies push apart, the slower one gives way. */
-  shove() { const l = this.list.filter(r => r.online && !r.car); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > .62 || Math.abs(a.y - b.y) > 1.5) continue; const nx = d ? dx / d : 1, nz = d ? dz / d : 0, q = Math.min(.05, (.62 - d) / 2); for (const [r, s] of [[a, -1], [b, 1]]) { const x = r.x + nx * q * s, z = r.z + nz * q * s; if (this.open(r, x, z)) { r.x = x; r.z = z; } } } }
+  shove() { const l = this.list.filter(r => r.online && !r.car && !r.climb); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > .62 || Math.abs(a.y - b.y) > 1.5) continue; const nx = d ? dx / d : 1, nz = d ? dz / d : 0, q = Math.min(.05, (.62 - d) / 2); for (const [r, s] of [[a, -1], [b, 1]]) { const x = r.x + nx * q * s, z = r.z + nz * q * s; if (this.open(r, x, z)) { r.x = x; r.z = z; } } } }
   /** Gravity, landing, stepping up kerbs and blocks, and being pushed out of anything that grew into the body. */
   fall(r) {
     // in the air, an edge just above the feet pulls the jumper up onto it
     const f = this.floorAt(r.x, r.z, r.y + (r.air ? LEDGE : STEPUP)); if (r.air && f > r.y + .17) { r.y += .17; r.vy = Math.max(0, r.vy - GRAV * STEP); } else if (r.air) { r.vy -= GRAV * STEP; let y = r.y + r.vy * STEP; if (r.vy > 0 && this.blocks.size) { const c = this.blocks.roof(r.x, r.z, r.y + BODY - .1); if (y + BODY > c) { y = Math.max(r.y, c - BODY); r.vy = 0; } } if (y <= f && r.vy <= 0) { const v = -r.vy; r.y = f; r.vy = 0; r.air = false; if (v > 9) r.speed *= .25; this.emit({ type: 'land', id: r.id, v }); } else r.y = Math.max(y, f); }
-    else if (f < r.y - .42) { r.air = true; r.vy = Math.min(0, -r.speed * .1); } else r.y = f;
+    else if (f < r.y - .42) { r.air = true; r.jy = r.y; r.vy = Math.min(0, -r.speed * .1); } else r.y = f;
     if (this.tick % 5 === 0 && this.blocks.size && this.blocks.gap(r.x, r.z, r.y + STEPUP, r.y + BODY, PAD) < -.05) for (let a = 0, b = -9; a < 6.28; a += .785) { const x = r.x + Math.sin(a) * .2, z = r.z + Math.cos(a) * .2, c = this.blocks.gap(x, z, r.y + STEPUP, r.y + BODY, PAD); if (c > b) { b = c; r.ux = x; r.uz = z; } if (a > 5.4) { r.x = r.ux; r.z = r.uz; } }
   }
   slide(r) { const s = r.speed * STEP; for (const a of [0, .3, -.3, .65, -.65, 1.05, -1.05, 1.45, -1.45]) { const k = s * Math.max(.25, Math.cos(a)), x = r.x + Math.sin(r.dir + a) * k, z = r.z + Math.cos(r.dir + a) * k; if (this.open(r, x, z)) { r.x = x; r.z = z; if (a) r.speed *= .985; return; } } r.speed = Math.min(r.speed, .4); }

@@ -42,7 +42,7 @@ export class Remote {
   correct(n, m) {
     const r = this.sim.get(this.id), c = r.car && this.sim.cars.get(r.car); if (!!m.car !== !!c) return; let h = this.hist[n % 256];
     if (c) { if (!h || h.n !== n || h.dir === undefined) return; const x = m.x - h.x, z = m.z - h.z, y = m.y - h.y, d = Math.hypot(x, z), a = wrap(m.car[4] - h.dir), v = m.car[1] - h.v; if (d > 8 || Math.abs(y) > 3) { Object.assign(c, { x: m.x, y: m.y, z: m.z, px: m.x, py: m.y, pz: m.z, dir: m.car[4], pdir: m.car[4], v: m.car[1], s: m.car[2] }); this.hist = []; return; } if (d < .08 && Math.abs(a) < .01 && Math.abs(v) < .15) return; const k = .1; for (const q of [c, ...this.hist]) if (q && q.dir !== undefined) { q.x += x * k; q.z += z * k; q.dir = wrap(q.dir + a * k); q.v += v * k; } c.px += x * k; c.pz += z * k; c.pdir = wrap(c.pdir + a * k); return; } if (!h || h.n !== n) { if (n <= this.n || r.speed > .01) return; h = r; } // a slow phone that stands still compares with now
-    const x = m.x - h.x, y = m.y - h.y, z = m.z - h.z, d = Math.hypot(x, z); if (d > 3 || Math.abs(y) > 2.5) { Object.assign(r, { x: m.x, y: m.y, z: m.z, px: m.x, py: m.y, pz: m.z }); this.hist = []; return; }
+    if (r.climb) return; const x = m.x - h.x, y = m.y - h.y, z = m.z - h.z, d = Math.hypot(x, z); this.off = Math.abs(y) > .9 && !r.air ? (this.off || 0) + 1 : 0; if (d > 3 || Math.abs(y) > 2.5 || this.off > 6) { Object.assign(r, { x: m.x, y: m.y, z: m.z, px: m.x, py: m.y, pz: m.z }); this.hist = []; return; }
     if (d < (r.speed > .1 ? .3 : .02)) return; const k = r.speed > .1 ? .12 : .25; for (const q of [r, ...this.hist]) if (q) { q.x += x * k; q.z += z * k; } r.px += x * k; r.pz += z * k;
   }
   // ---- the same calls as Host

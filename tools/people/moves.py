@@ -102,6 +102,23 @@ for t in np.linspace(0,1,31):
             if n.startswith('R Finger'): D[i]=Slerp([0,1],Q.from_matrix(np.stack([D[i],E[i]])))(k).as_matrix()
     jr.append(D@B);jp.append(fk(D,r))
 add('grab',np.stack(jr),np.stack(jp),1.)
+# getting up onto a ledge: reach, push off, pull the chest over the edge, one knee up, stand. The game moves the body and puts the hands on the real edge.
+#      t   root  shift pitch left leg (stretch, forward, toe) right leg     hands: half width, height, ahead
+K=[(0.,  -.02, .00,   2, (.985,-2,0),   (.985,-2,0),   (.19,1.50,.40)),
+   (.16, -.16, .02,  10, (.82,14,8),    (.83,4,16),    (.20,1.55,.41)),
+   (.34,  .00, .06,   2, (.96,-12,50),  (.80,22,34),   (.21,1.12,.42)),
+   (.52, -.02, .10,  22, (.90,-22,58),  (.58,66,10),   (.23,.62,.42)),
+   (.68, -.12, .12,  50, (.78,-30,60),  (.50,58,-4),   (.24,.20,.40)),
+   (.84, -.24, .02,  38, (.62,24,14),   (.70,24,-2),   (.24,.34,.46)),
+   (1.,   .00, .00,   0, (.985,-2,0),   (.985,2,0),    (.24,.86,.06))]
+tk=[k[0] for k in K];cs=[c(lambda k,i=i:k[i]) for i in range(1,7)];jr=[];jp=[];sc=hipy/.92
+for t in np.linspace(0,1,31):
+    drop,sh,pit,l,r,hd=[f(t) for f in cs];w=np.interp(t,[0,.12,.80,1],[0,1,1,0]);D=D0.copy();bow(D,pit[0],.4);root=np.array([0,P0i[1]*(1-w)+hipy*w+hipy*drop[0],P0i[2]*(1-w)+sh[0]*sc]);J=fk(D,root);F0={s:(J0[I[f'{s} Foot']],D0[I[f'{s} Foot']]) for s in 'LR'}
+    for s,q in(('L',l),('R',r)): h=J[I[f'{s} Thigh']];an=np.radians(q[1]);tg=h+LEG*q[0]*np.array([(.05 if s=='L' else -.05),-np.cos(an),np.sin(an)]);u=np.interp(t,[0,.10,.88,1],[0,1,1,0]);leg(D,J,s,tg*u+F0[s][0]*(1-u),rx(q[2]*u)@D0[I[f'{s} Foot']],((.16 if s=='L' else -.16),0,1.))
+    for s,x,H in(('L',1,HL),('R',-1,HR)):
+        flat=swings.frame(nz(np.array([-x*.12,.12,1.])),np.array([0,-1.,0]))@swings.frame(H.f,H.n).T;Rh=Slerp([0,1],Q.from_matrix(np.stack([D[I[f'{s} Hand']],flat])))(w).as_matrix();turn(D,s,Rh);arm_to(D,J,s,np.array([x*hd[0],hd[1],hd[2]])*sc*w+h0[s]*(1-w),np.array([x*.8,-.5,-.9]),Rh)
+    jr.append(D@B);jp.append(fk(D,root))
+add('climb',np.stack(jr),np.stack(jp),1.)
 D=np.tile(np.eye(3),(len(BONES),1,1));curl(D,'R');curl(D,'L');add('fist',np.stack([D@B]*2),np.stack([BP]*2),.1)
 g=Glb();base=g.bones(BONES,par,B,BP)
 for n,(R,P,T) in clips.items():
