@@ -9,7 +9,9 @@ Ranger and Trailblazer were made for this game, not downloaded as finished chara
 | Idle, walk, jog, run, wave, dance and other captured movements | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | MIT, © 2020 Microsoft |
 | Forest and river picture behind the renders (not in the game) | Poly Haven HDRI: monbachtal_riverbank | CC0 |
 
-Made in this project (`tools/people/hd`): all clothes, boots, straps, backpacks, ropes, lantern, bottles, radio, watch, kneepads and jewellery, the hair and braid, stubble, scars, brows, dirt and wear, the shoulder patch, the high-to-low normal and shade bakes, the rig fit, and the crouch, sneak, jump and pick-up movements (`tools/people/moves.py`).
+Made in this project (`tools/people/hd`): all clothes, boots, straps, backpacks, ropes, lantern, bottles, radio, watch, kneepads and jewellery, the hair and braid, stubble, scars, brows, dirt and wear, the shoulder patch, the high-to-low normal and shade bakes, the rig fit, and the crouch, sneak, jump, climb and pick-up movements (`tools/people/moves.py`).
+
+The off-road car (`tools/car`) and the animals (`tools/animals`: horse, stag, doe, cow, fox, hare) are also own work: shapes, colours, skeletons and movement come from code in this project. No model, texture or animation was downloaded for them.
 
 | Program | Licence |
 |---|---|

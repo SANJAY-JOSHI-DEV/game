@@ -2,7 +2,8 @@
 
 A 3D open-world territory game for mobile browsers. Walk free land to make it yours, gather, build with pieces or one-metre blocks, shape the ground, talk to your neighbours and hold your land.
 
-- What is new, limits and tests: [docs/STAGE5.md](docs/STAGE5.md)
+- What is new, limits and tests: [docs/STAGE6.md](docs/STAGE6.md)
+- Stage 5: [docs/STAGE5.md](docs/STAGE5.md)
 - Stage 4: [docs/STAGE4.md](docs/STAGE4.md)
 - Stage 3: [docs/STAGE3.md](docs/STAGE3.md)
 - Playing online with friends, and putting the game on a free server: [docs/ONLINE.md](docs/ONLINE.md)
