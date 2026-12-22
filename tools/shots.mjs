@@ -1,0 +1,16 @@
+// Screenshot runner. usage: node tools/shots.mjs <outdir> <query> <width> <height> <shot,shot,...>
+import { open } from './browser.mjs';
+const [, , out, query, w, h, list] = process.argv, t0 = Date.now(); const { p, close } = await open('index.html?debug&fixed&' + query, +w, +h); const log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1) + 's', ...a);
+await p.waitForFunction('window.K&&K.S.mode=="home"', null, { timeout: 80000 }).catch(async () => log('NOT READY', await p.evaluate('document.getElementById("loadmsg").textContent'))); log('ready');
+const settle = () => p.evaluate(async () => { K.S.manual = true; for (let i = 0; i < 200; i++) { K.terrain.update(K.camera.position.x, K.camera.position.z); if (!K.terrain.pending.size && i > 3) break; await new Promise(r => setTimeout(r, 15)); } });
+// runs the match along a list of [angle, seconds] without drawing every step
+const go = legs => p.evaluate(legs => { K.S.manual = true; if (K.S.mode !== 'play') K.play(); const r = K.renderer.render; K.renderer.render = () => {}; for (const [a, s] of legs) for (let i = 0; i < s * 30; i++) { K.sim.steer(K.me.id, a === 'home' ? Math.atan2(-K.me.x, -K.me.z) : a); K.frame(1 / 30); } K.renderer.render = r; }, legs);
+const S = {
+  home: async () => {}, run: () => go([[1.57, 1.2]]), trail: () => go([[1.57, 3.4], [.3, 1.6]]), capture: () => go([[1.57, 3.5], [0, 2.6], [-1.57, 3.8], ['home', 3.2]]), after: () => go([[1.57, 3.5], [0, 2.6], [-1.57, 3.8], ['home', 5.2], [0, .9]]),
+  cut: async () => { await go([[1.57, 4]]); await p.evaluate(() => { const e = { type: 'cut', id: K.me.id, by: 3, x: K.me.x, z: K.me.z }; K.sim.t.cancelTrail(K.me.id); K.me.state = 'fall'; K.me.timer = 2.35; K.handle(e); }); await go([[1.57, .45]]); },
+  river: async () => { await p.evaluate(() => { K.play(); Object.assign(K.me, { x: 112, z: -52, px: 112, pz: -52, dir: 1.6, pdir: 1.6 }); K.cam.first = true; K.cam.yaw = 1.6; }); await go([[1.5, 2.2]]); }, vista: async () => { await p.evaluate(() => { K.play(); Object.assign(K.me, { x: -20, z: 20, px: -20, pz: 20, dir: 3.1, pdir: 3.1 }); K.cam.first = true; K.cam.yaw = 3.1; }); await go([[3.1, 1.5]]); },
+  map: async () => { await go([[1.57, 3.5], [0, 2]]); await p.click('#mapbox'); }, opts: async () => { await go([[1.57, 1]]); await p.click('#gear'); }, end: async () => { await go([[1.57, 1]]); await p.evaluate(() => { K.sim.left = .02; }); await go([[1.57, .2]]); },
+  forest: async () => { await p.evaluate(() => { K.play(); Object.assign(K.me, { x: -118, z: 38, px: -118, pz: 38, dir: 1, pdir: 1 }); K.cam.first = true; K.cam.yaw = 1; }); await go([[1, 1.5]]); },
+};
+for (const s of list.split(',')) { await p.evaluate(() => { K.home(); for (const i of ['mapv','opts','end']) document.getElementById(i).hidden = true; }); await S[s](); await settle(); await p.evaluate(() => { K.camera.updateMatrixWorld(); K.frame(1 / 60); K.frame(1 / 60); document.getElementById('load').hidden = true; }); await p.screenshot({ path: `${out}/${s}.png` }); log(s, await p.evaluate(() => JSON.stringify({ calls: K.renderer.info.render.calls, tri: K.renderer.info.render.triangles, at: [K.me.x | 0, K.me.z | 0], pct: K.sim.t.percent(K.me.id).toFixed(2) }))); }
+await close();

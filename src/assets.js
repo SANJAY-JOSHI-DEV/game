@@ -1,0 +1,30 @@
+// Loading: images into texture arrays, GLB models, and world generation in a worker.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { jobs } from './core/chunks.js';
+
+/** Runs generation jobs in a worker; falls back to small main-thread slices if workers are blocked. */
+export function makeWorker() {
+  let w = null, id = 0, dead = false; const wait = new Map(), queue = []; let busy = false;
+  const pump = () => { if (!queue.length) { busy = false; return; } busy = true; const [job, args, ok] = queue.shift(); ok(jobs[job](args)); setTimeout(pump, 8); };
+  const local = (job, args) => new Promise(ok => { queue.push([job, args, ok]); if (!busy) { busy = true; setTimeout(pump, 0); } });
+  try {
+    w = new Worker(new URL('./core/worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = ({ data }) => { const e = wait.get(data.id); wait.delete(data.id); e?.ok(data.r); };
+    w.onerror = () => { dead = true; for (const e of wait.values()) local(e.job, e.args).then(e.ok); wait.clear(); };
+  } catch { dead = true; }
+  return (job, args) => dead ? local(job, args) : new Promise(ok => { wait.set(++id, { ok, job, args }); w.postMessage({ id, job, args }); });
+}
+const url = p => new URL('../assets/' + p, import.meta.url).href;
+const image = async p => { const i = new Image(); i.src = url(p); await i.decode().catch(() => { throw new Error('फ़ाइल नहीं मिली: ' + p); }); return i; };
+export async function textureArray(files, size, aniso) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d', { willReadFrequently: true }), d = new Uint8Array(size * size * 4 * files.length); const im = await Promise.all(files.map(image));
+  im.forEach((i, k) => { x.drawImage(i, 0, 0, size, size); d.set(x.getImageData(0, 0, size, size).data, k * size * size * 4); });
+  const t = new THREE.DataArrayTexture(d, size, size, files.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t;
+}
+export async function texture(p, { srgb = true, repeat = false, aniso = 4, flip = false } = {}) { const t = new THREE.Texture(await image(p)); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flip; t.anisotropy = aniso; t.needsUpdate = true; return t; }
+const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
+export const model = p => gl.loadAsync(url(p));
+export const json = p => fetch(url(p)).then(r => r.json());
+export async function geometries(p) { const g = await model(p), o = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(m => { if (m.isMesh) o[m.name] = m.geometry; }); return o; }
