@@ -6,7 +6,7 @@ import { COLOR } from '../render/shared.js';
 import { PIECES, SHAPES, shapesFor } from '../core/build.js';
 import { TOOLS } from '../core/sim.js';
 import { QUICK, CHAT_MAX } from '../core/chat.js';
-import { PEOPLE, CAST } from '../core/people.js';
+import { PEOPLE } from '../core/people.js';
 export const area = n => n >= 1e4 ? (n / 1e4).toFixed(2) + ' ha' : Math.round(n).toLocaleString('en') + ' m²';
 const VERB = { axe: 'Chop', pick: 'Mine', hammer: 'Repair', spade: 'Dig', hands: 'Emote' }, MODES = [['dig', 'Dig'], ['raise', 'Raise'], ['smooth', 'Smooth'], ['level', 'Level']], SLOTS = [['hands', 'Hands'], ['axe', 'Axe'], ['pick', 'Pick'], ['spade', 'Shovel'], ['hammer', 'Hammer'], ['blocks', 'Blocks']], EMOTE = [['wave', 'Wave'], ['clap', 'Clap'], ['cheer', 'Cheer'], ['dance', 'Dance'], ['sit', 'Sit']];
 /** Real textures as swatches, so a block looks the same in the bar and in the world. */
@@ -102,7 +102,7 @@ export class UI {
   looks(look, color, name, done, opt = {}) {
     const L = { ...look }; let C = color, N = name; const fire = () => done({ ...L }, C, N), out = []; const grp = (label, list, get, setv) => { const g = h('div.opts', { role: 'group', 'aria-label': label }); const draw = () => g.replaceChildren(...list().map(([v, l, c]) => c ? h('button.dot', { style: { '--c': c }, 'aria-label': l, 'aria-pressed': get() === v, onclick: () => { this.api.click(); setv(v); fire(); all(); } }) : h('button', { 'aria-pressed': get() === v, onclick: () => { this.api.click(); setv(v); fire(); all(); } }, l))); draws.push(draw); out.push(h('div.set', {}, h('div', {}, label), g)); }, draws = [], all = () => draws.forEach(d => d());
     if (!opt.short) { const i = h('input', { type: 'text', maxLength: 16, value: N, 'aria-label': 'Your name', autocomplete: 'off' }); i.addEventListener('change', () => { N = i.value.trim() || 'Player'; fire(); }); out.push(h('div.set', {}, h('div', {}, 'Name'), i)); }
-    const wears = h('small'), tell = () => { wears.textContent = PEOPLE[L.person]?.wears || ''; }; tell(); const faces = h('div.cards', { role: 'group', 'aria-label': 'Person' }, CAST.map(i => h('button.card', { type: 'button', 'aria-label': `${PEOPLE[i].label}: ${PEOPLE[i].wears}`, 'aria-pressed': L.person === i, onclick: e => { this.api.click(); L.person = i; for (const b of faces.children) b.setAttribute('aria-pressed', b === e.currentTarget); tell(); fire(); } }, h('img', { src: `assets/people/${PEOPLE[i].file}.webp`, alt: '', loading: 'lazy', draggable: false }), h('span', {}, PEOPLE[i].label)))); out.push(h('div.set', {}, h('div', {}, 'Outfit', wears), faces));
+    const wears = h('small'), tell = () => { wears.textContent = PEOPLE[L.person]?.wears || ''; }; tell(); const faces = h('div.cards', { role: 'group', 'aria-label': 'Person' }, [19, 20].map(i => h('button.card', { type: 'button', 'aria-label': `${PEOPLE[i].label}: ${PEOPLE[i].wears}`, 'aria-pressed': L.person === i, onclick: e => { this.api.click(); L.person = i; for (const b of faces.children) b.setAttribute('aria-pressed', b === e.currentTarget); tell(); fire(); } }, h('img', { src: `assets/people/${PEOPLE[i].file}.webp`, alt: '', loading: 'lazy', draggable: false }), h('span', {}, PEOPLE[i].label)))); out.push(h('div.set', {}, h('div', {}, 'Outfit', wears), faces));
     grp('Your colour', () => COLOR.map((c, i) => [i + 1, c.name, c.css]), () => C, v => { C = v; }); all(); return out;
   }
   editor(look, color, name, done) { this.open('look', 'Your character', null, this.looks(look, color, name, done)); this.sheet.classList.add('clear', 'low'); }

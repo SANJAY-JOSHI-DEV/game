@@ -1,7 +1,7 @@
 // Glue: connects the world (Host/Sim), the picture (View), input, camera and screens. Rules live in core, looks in render.
 import * as THREE from 'three';
 import { Host } from './core/host.js';
-import { STEP, CONTEST, wrap, cleanLook } from './core/sim.js';
+import { STEP, CONTEST, wrap, heroLook } from './core/sim.js';
 import { personOf } from './core/people.js';
 import { LAKE, FALLS, PLACES, TERRACE, WORLD, common, inWorld, riverX, riverW } from './core/world.js';
 import { BLOCKS } from './core/blocks.js';
@@ -31,7 +31,7 @@ async function boot() {
   // ---- world
   const code = /^\d{6}$/.test(params.get('room') || '') ? params.get('room') : null; let host = null, roomError = null; if (code) { $('loadmsg').textContent = `Joining room ${niceCode(code)}…`; host = new Remote(code, store); try { await host.start(); } catch (e) { host.leave(); host = null; roomError = e.message; } } const online = !!host; let server = online; if (!online) hasServer().then(v => { server = v; if (v && mode === 'home' && !S.menu) home(); });
   if (!host) try { host = new Host({ save: saved || undefined, bots: set.get('bots') }); } catch (e) { console.warn('Old save could not be read, starting a new world', e.message); host = new Host({ bots: set.get('bots') }); } const sim = host.sim; let token = online ? host.token : fresh ? null : store.get('token'), me = null, mode = 'load', acc = 0;
-  const who = JSON.parse(store.get('who') || 'null') || { look: { person: 0 }, color: 1, name: 'Player' }; who.look = cleanLook(who.look); const known = (online ? host.known && sim.get(host.known) : token && host.tokens.get(token) && sim.get(host.tokens.get(token))) || null; if (known) Object.assign(who, { look: known.look, color: known.color, name: known.name });
+  const who = JSON.parse(store.get('who') || 'null') || { look: { person: 0 }, color: 1, name: 'Player' }; who.look = heroLook(who.look); const known = (online ? host.known && sim.get(host.known) : token && host.tokens.get(token) && sim.get(host.tokens.get(token))) || null; if (known) Object.assign(who, { look: known.look, color: known.color, name: known.name });
   view.attach(sim); const cam = new CameraRig(view.camera, sim, set); view.kick = () => cam.fov; const send = m => host.message('local', m), bodies = new Map(), at = (x, z) => sim.g.at(x, z), S = { menu: false, edit: false, hold: false, sprint: false, time: 0, stand: { x: 0, z: 0 }, face: 0, honk: 0 };
   let saveState = '', saving = null, again = false;
   /** Writes the world. A request during a running save is not dropped: one more save with the newest state follows. */
@@ -197,7 +197,7 @@ async function boot() {
 
   // ---- first view: wait until the ground around the start is there
   sky(true); const s0 = known || api.starters()[0]; for (let i = 0; i < 600; i++) { const p = view.prepare(s0.x, s0.z); $('bar').style.width = 90 + 10 * Math.min(1, i / 60) * p + '%'; if (p === 1 && i > 2) break; await new Promise(r => setTimeout(r, 25)); }
-  plays = screens({ THREE, sim, view, ui, sound, cam, ctl, set, bodies, S, api, send, at, store, online, handle, get me() { return me; }, get mode() { return mode; } });
+  plays = screens({ THREE, sim, view, ui, sound, cam, ctl, set, bodies, S, api, send, at, store, online, handle, K: { get on() { return !!craft()?.on; } }, get me() { return me; }, get mode() { return mode; } });
   home(); await Promise.race([doll.ready, new Promise(r => setTimeout(r, 25000))]); frame(.016); $('load').classList.add('off'); setTimeout(() => $('load').remove(), 650); if (params.has('debug')) window.K = { S, plays, frame, host, sim, get me() { return me; }, get mode() { return mode; }, cam, ctl, view, ui, set, pace, api, B, get blocks() { return craft(); }, bodies, handle, save, sky, THREE, U, saves, sound, shell };
   requestAnimationFrame(loop); if (online && store.get('rejoin') === code) { store.del('rejoin'); if (host.known) join(); }
 }

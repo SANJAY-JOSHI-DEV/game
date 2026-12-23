@@ -18,7 +18,7 @@ export class CityHud {
     this.quest = h('button', { id: 'quest', type: 'button', hidden: true, 'aria-label': 'Mission', onclick: () => this.mission() }, h('span', {}, this.qT = h('span'), this.qC = h('time')), this.qS = h('span'), this.qM = h('div.meter', {}, this.qB = h('i')));
     this.card = h('div', { id: 'card', hidden: true }, h('header', {}, this.cT = h('span'), this.cP = h('b')), this.cA = h('p'), this.cB = h('button.btn.go', { type: 'button', onclick: () => this.go?.() }));
     this.job = h('div', { id: 'job', hidden: true }, this.jobD = h('span')); this.from = h('div', { id: 'from' }); this.mark = h('i', { id: 'mark' }); this.lock = h('i', { id: 'lock', hidden: true }); this.hurtE = h('div', { id: 'hurt' }); this.ko = h('div', { id: 'ko', hidden: true, role: 'status' }, this.koT = h('b'), this.koS = h('span'));
-    const cv = this.map = h('canvas', { width: 224, height: 224, style: { position: 'absolute', inset: '0', 'pointer-events': 'none' } }); E.mini.after(cv); H.append(this.vital, this.quest, this.card, this.job, this.from, this.mark, this.lock); document.body.append(this.hurtE, this.ko); this.bars = new Map(); this.hurtV = this.fromV = this.markV = 0; this.was = {};
+    const cv = this.map = h('canvas', { width: 224, height: 224, style: { position: 'absolute', inset: '0', 'pointer-events': 'none' } }); E.mini.after(cv); H.append(this.vital, this.quest, this.job, this.from, this.mark, this.lock); E.notes.append(this.card); document.body.append(this.hurtE, this.ko); this.bars = new Map(); this.hurtV = this.fromV = this.markV = 0; this.was = {};
     // A tap on the tool bar puts the weapon away.
     E.bar.addEventListener('click', () => on.away(), true);
   }
