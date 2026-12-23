@@ -7,7 +7,7 @@ export class Nav {
     const k = key(i, j); if (this.cost[k]) return this.cost[k]; const x = (i + .5) * S, z = (j + .5) * S, g = this.sim.g; let c = 1; if (!inWorld(x, z)) c = 99; else if (!g.onDeck(x, z)) { const h = g.raw(x, z), a = g.raw(x + 2.4, z), b = g.raw(x, z + 2.4), s = Math.hypot(a - h, b - h) / 2.4; if (h < -.1) c = 99; else if (s > .95) c = 99; else c = 1 + s * 1.6 + (pathDist(x, z) < 2 ? -.35 : 0); }
     return this.cost[k] = c;
   }
-  blocked(r, i, j, a, b) { const x0 = (i + .5) * S, z0 = (j + .5) * S, x1 = (a + .5) * S, z1 = (b + .5) * S, sim = this.sim; for (let t = 1; t <= 4; t++) { const x = x0 + (x1 - x0) * t / 4, z = z0 + (z1 - z0) * t / 4; for (const [l, s] of sim.segs(x, z)) { if (l[5] && (s.owner === r.id || sim.friend(s.owner, r.id))) continue; if (cross(x0, z0, x1, z1, l)) return true; } } return false; }
+  blocked(r, i, j, a, b) { const x0 = (i + .5) * S, z0 = (j + .5) * S, x1 = (a + .5) * S, z1 = (b + .5) * S, sim = this.sim; for (let t = 1; t <= 4; t++) { const x = x0 + (x1 - x0) * t / 4, z = z0 + (z1 - z0) * t / 4; for (const [l, s] of sim.segs(x, z)) { if (s.hold && s.y0 > sim.g.raw(x, z) + 1.4) continue; if (l[5] && (s.owner === r.id || sim.friend(s.owner, r.id))) continue; if (cross(x0, z0, x1, z1, l)) return true; } } return false; }
   /** Returns way points [[x,z],...] or null. `max` bounds the work so one search can never stall a frame. */
   find(r, tx, tz, max = 5200) {
     if (this.v !== this.sim.g.version) { this.v = this.sim.g.version; } let i0 = cell(r.x), j0 = cell(r.z); const i1 = cell(tx), j1 = cell(tz), R = ++this.run, H = [], f = []; if (i0 === i1 && j0 === j1) return [[tx, tz]];

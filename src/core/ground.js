@@ -19,9 +19,9 @@ export class Ground {
     if (t) { const w = TILE + 1, q = (j - tz * TILE) * w + i - tx * TILE, H = t.H; return lerp(lerp(H[q], H[q + 1], f), lerp(H[q + w], H[q + w + 1], f), g); }
     let h = height(x, z); if (this.edits.size) h += lerp(lerp(this.delta(i, j), this.delta(i + 1, j), f), lerp(this.delta(i, j + 1), this.delta(i + 1, j + 1), f), g); return h;
   }
-  /** Walking surface: bridge deck, built floor or terrain. */
-  at(x, z) {
-    const d = deck(x, z); if (d !== null) return d; const h = this.raw(x, z);
+  /** Walking surface: bridge deck, built floor or terrain. With `max`, upper floors of ready-made places count as far as they are not above it. */
+  at(x, z, max) {
+    const d = deck(x, z, max); if (d !== null) return d; const h = this.raw(x, z);
     for (const f of this.floors) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && f.y > h - .05 && inside(f.pts, x, z)) return f.y; return h;
   }
   onDeck(x, z) { return deck(x, z) !== null; }
