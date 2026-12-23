@@ -1,6 +1,7 @@
 // Everything people built before the players came: villages, fort, farm, depot. Same pieces the players use, plus scanned props.
 import { place, TERRACE, HUT, YARD, BRIDGES, LAKE, ROADS, pathDist, hash, riverX, riverW, height } from './world.js';
 import { outline } from './build.js';
+import { holdSolids, keepClear } from './holds.js';
 const line = (x0, z0, x1, z1, r = .32, s = .55) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / s); return Array.from({ length: n + 1 }, (_, i) => [x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, r]); };
 let cache;
 /** { pieces: structures owned by nobody, props: scanned or modelled objects with collision circles [x,z,r] in local space } */
@@ -43,6 +44,8 @@ export function landmarks() {
   // bridge parapets keep walkers on the deck; lamps at the bridge heads; pier-side lamp by the lake
   for (const b of BRIDGES) for (const s of [-1, 1]) { const v = s * (b.w / 2 + .05), e = b.len / 2; const q = u => [b.x + b.ux * u - b.uz * v, b.z + b.uz * u + b.ux * v]; props.push({ kind: 'rail', x: 0, z: 0, yaw: 0, c: [], seg: [...q(-e), ...q(e), .08, 0] }); if (b.kind !== 'rope') { const l = [b.x + b.ux * s * (e + 2.4) - b.uz * (b.w / 2 + 1.4), b.z + b.uz * s * (e + 2.4) + b.ux * (b.w / 2 + 1.4)]; lamp(...l, 0); } }
   // dead wood and stumps scattered near roads
-  for (let i = 0; i < 90; i++) { const r = ROADS[i % ROADS.length].p, q = r[(hash(i, 1, 40) * r.length) | 0], a = hash(i, 2, 40) * 6.283, d = 7 + hash(i, 3, 40) * 26, x = q[0] + Math.cos(a) * d, z = q[1] + Math.sin(a) * d; if (Math.hypot(x, z) < 20 || Math.hypot(x, z) > 960 || pathDist(x, z) < 3 || Math.hypot(x - LAKE.x, z - LAKE.z) < 130 || Math.abs(x - riverX(z)) < riverW(z) + 6 || height(x, z) < 1) continue; const k = i % 4; add(['stumpA', 'log', 'stumpB', 'branches'][k], x, z, a, k === 1 ? line(-1.4, 0, 1.4, 0, .35, .6) : k === 3 ? [] : [[0, 0, .5]]); }
+  for (let i = 0; i < 90; i++) { const r = ROADS[i % ROADS.length].p, q = r[(hash(i, 1, 40) * r.length) | 0], a = hash(i, 2, 40) * 6.283, d = 7 + hash(i, 3, 40) * 26, x = q[0] + Math.cos(a) * d, z = q[1] + Math.sin(a) * d; if (Math.hypot(x, z) < 20 || Math.hypot(x, z) > 960 || pathDist(x, z) < 3 || Math.hypot(x - LAKE.x, z - LAKE.z) < 130 || Math.abs(x - riverX(z)) < riverW(z) + 6 || height(x, z) < 1 || keepClear(x, z)) continue; const k = i % 4; add(['stumpA', 'log', 'stumpB', 'branches'][k], x, z, a, k === 1 ? line(-1.4, 0, 1.4, 0, .35, .6) : k === 3 ? [] : [[0, 0, .5]]); }
+  // ready-made houses: walls with openings, stairs, furniture
+  for (const o of holdSolids()) props.push({ kind: 'rail', x: 0, z: 0, yaw: 0, c: [], ...o });
   return cache = { pieces, props };
 }
