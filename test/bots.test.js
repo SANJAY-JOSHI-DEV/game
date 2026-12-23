@@ -9,6 +9,7 @@ import { sees } from '../src/core/combat/space.js';
 import { raid } from '../src/core/bots/land.js';
 import { takeOver } from '../src/core/bots/holding.js';
 import { HOLDS } from '../src/core/holds.js';
+import { pause } from '../src/core/bots/move.js';
 import { hunt } from '../src/core/bots/hunt.js';
 import { alive } from '../src/core/wild.js';
 
@@ -98,6 +99,14 @@ test('beaten off, a raider fetches a friend and both come back', () => {
   const { h, s, a, list: [b, f] } = neighbours(2), [x, z] = open(s, 18); put(s, a, x, z); put(s, b, x, z + 14); put(s, f, x + 25, z + 30); b.bot.wait = f.bot.wait = 0; b.bot.about(a.id).first = s.time - 601; f.bot.k.social = 1; b.bot.rnd = () => .1;
   b.bot.start(b, s, a, 60); s.sys.combat.of(b).hp = 15; let came = false;
   run(h, 60, () => { const C = s.sys.combat; C.of(a).hp = 100; C.of(a).safe = 0; a.food = b.food = f.food = 20; came ||= f.bot.foe === a.id; }); assert.ok(came, `${b.bot.say} ${f.bot.say}`);
+});
+test('bots move like people: no snapping round, no stop-start flicker, a glance at whoever is near', () => {
+  const h = new Host({ bots: 7 }), s = h.sim, T = new Map(s.list.map(r => [r.id, { m: false, at: -99 }])); let snap = 0, flicker = 0, sec = 0;
+  run(h, 299); for (let i = 0; i < 30 * 240; i++) { const d = s.list.map(r => r.dir); h.step(); s.drain(); s.list.forEach((r, k) => { if (r.car || r.ko || r.climb || r.roll) return; const t = T.get(r.id), turn = Math.abs(Math.atan2(Math.sin(r.dir - d[k]), Math.cos(r.dir - d[k]))); if (turn > .3) snap++; const m = r.speed > .15; if (m !== t.m) { if (i - t.at < 8) flicker++; t.m = m; t.at = i; } sec += 1 / 30; }); }
+  if (process.env.BOT_REPORT) console.log('snaps', snap, 'flickers a bot-minute', (flicker / sec * 60).toFixed(2));
+  assert.ok(snap / sec < .02, `${snap} snaps`); assert.ok(flicker / sec * 60 < 3, `${(flicker / sec * 60).toFixed(1)} flickers a minute`);
+  const j = h.join('a', { name: 'Asha' }), a = s.get(j.id), b = s.list.find(r => r.bot); b.bot.drop(); b.bot.set('rest', function* (bot) { yield* pause(bot, 4); }, 9); b.bot.wait = 0; put(s, a, b.x + 2, b.z + 2); run(h, 2.5);
+  assert.ok(Math.abs(Math.atan2(Math.sin(Math.atan2(a.x - b.x, a.z - b.z) - b.dir), Math.cos(Math.atan2(a.x - b.x, a.z - b.z) - b.dir))) < .5, 'looks at the person');
 });
 test('a newcomer is left alone for ten minutes', () => {
   const h = new Host({ bots: 2, cars: false }), j = h.join('a', { name: 'Asha' }), s = h.sim, a = s.get(j.id), b = s.list.find(r => r.bot); run(h, 2); assert.ok(isNew(b.bot, a)); b.bot.about(a.id).first = s.time - 601; assert.ok(!isNew(b.bot, a));
