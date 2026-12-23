@@ -43,7 +43,7 @@ a.btn{text-decoration:none;color:inherit}.btn{white-space:nowrap}form.row .btn{f
 .tr{position:absolute;right:var(--r);top:var(--t);display:grid;pointer-events:none;justify-items:end;gap:9px;transform:scale(var(--ui));transform-origin:100% 0}
 .stack{display:flex;gap:8px}
 .rb{width:48px;height:48px;border-radius:14px;background:var(--glass);display:grid;place-items:center;border:1px solid var(--line)}.rb .i{width:25px;height:25px}
-.zoom{flex-direction:column;gap:0;border-radius:12px;background:var(--glass);border:1px solid var(--line)}.zoom .rb{background:none;border:0;width:46px;height:42px;border-radius:0}.zoom .i{width:20px;height:20px}.zoom .rb:first-child:not([hidden]){border-bottom:1px solid var(--line)}
+.zoom{flex-direction:column;gap:3px;border-radius:12px;background:var(--glass);border:1px solid var(--line)}.zoom .rb{background:none;border:0;width:46px;height:42px;border-radius:0}.zoom .i{width:20px;height:20px}.zoom .rb:first-child:not([hidden]){border-bottom:1px solid var(--line)}
 .rb:active,.rb.press,.big.down,.big.press,.slot.press,.chip.press{background:rgba(255,255,255,.34)}.big{transition:transform .09s}.big.down,.big.press{transform:scale(.93)}
 @media (max-width:374px){.rb{width:44px;height:44px}.stack{gap:5px}}@media (orientation:portrait) and (max-height:660px){.zoom .rb{width:42px;height:35px}.tr{gap:7px}}
 #hud button{position:relative}#hud .big,#hud #take,#hud #talk{position:absolute}#hud button::after{content:"";position:absolute;inset:-5px;border-radius:inherit}#hud .zoom button::after,#hud .slot::after{inset:-1px -2px}

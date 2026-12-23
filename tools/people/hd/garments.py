@@ -76,3 +76,35 @@ class Dress:
         pin=(h|o)[:,None]*1.;tag=np.stack([h,o],1)*1.;g=f;P=st;R=rest;P0=st;fs=[f];src=s.W[u]
         for i in range(lv): g2,P=split(g,P,True);_,P0=split(g,P0,True);_,R=split(g,R,True);_,pin=split(g,pin);_,src=split(g,src);_,tag=split(g,tag);g=g2;fs.append(g)
         P=clear(P,s.skin,.007*k);R=clear(R,s.skin,.007*k);P=P+normals(P,g)*(noise(P*np.array([20,30,20]),seed)*.003)[:,None];out=simulate(P,R,g,(pin[:,0]>.99)*1.,[(s.bv,s.bf)],frames=frames,thick=.004*k,mass=.2,tension=15,bend=.4,gravity=.3,air=5,selfc=False,log='shirt');return dict(v=out,P0=P0,v0=st,fs=fs,fuv=fuv,W=src,tag=tag)
+    # ---------------------------------------------------------------- fitted tops: shirt, vest, jacket
+    def top(s,hem,limit,cuff=None,off=.006,loose=.006,arm=.10,length=1.03,sleeve=1.06,gap=None,hole=.42,keep=None,lv=2,frames=36,under=None,seed=5,mass=.35,tension=22,bend=1.2,wave=.004,log='top'):
+        """A sewn top. hem: height; limit(p): height of the neckline above point p; cuff: how far the sleeves reach (1 elbow, 2 wrist) or None for a vest;
+        gap(y): half width of an open front; off/loose: distance from the skin at the edges / in between; arm: extra girth of the sleeves; length, sleeve: surplus cloth that turns into folds."""
+        k=s.k;y=s.v[:,1];tt,_=s.armpos(s.v);tor=s.arm<.5;m=(tor&(y>hem-.02*k)&(y<limit(s.v)+.006))|(~tor&(tt<cuff+.10) if cuff else np.zeros(len(y),bool))
+        if not cuff: m&=s.arm<hole
+        if gap: m&=~((s.v[:,2]>s.neck[2]+.01)&(np.abs(s.v[:,0])<gap(y)*.62)&tor)
+        if keep is not None: m&=keep(s.v,s.arm,tt)
+        v,f,fuv,u=s.region(m);v0=v;tt,_=s.armpos(v);tor=s.arm[u]<.5;v=relax(v,f,6,.5);tag=np.zeros((len(v),4))   # hem, cuff or arm hole, front edge, neck
+        for l in loops(f):
+            for q in np.unique(l):
+                p=v0[q]
+                if (cuff and not tor[q] and tt[q]>.6) or (not cuff and s.arm[u[q]]>.03 and abs(p[0])>.10*k and p[1]>s.sh[1]-.20*k): tag[q,1]=1
+                elif gap and abs(p[0])<gap(p[1])*1.25+.012 and p[2]>s.neck[2]+.03 and p[1]>hem+.012: tag[q,2]=1
+                elif p[1]<hem+.05: tag[q,0]=1
+                else: tag[q,3]=1
+        n=normals(v,f);ta,ca=s.armpos(v);sl=s.arm[u] if cuff else np.zeros(len(v));d=v-ca;st=v+n*(off+loose*(1-sl)*S(hem,hem+.10*k,v[:,1]))[:,None];st=st+unit(d)*(arm*np.linalg.norm(d,axis=1)*S(-.1,.35,ta)*(1-.75*S(1.6,1.95,ta))*sl)[:,None]
+        h=tag[:,0]>0;st[h,1]=hem;fr=tag[:,2]>0
+        if gap: st[fr,0]=np.sign(st[fr,0])*gap(st[fr,1])
+        nk=tag[:,3]>0;st[nk,1]=np.minimum(limit(st[nk]),st[nk,1]+.02)
+        for l in loops(f):
+            q=np.unique(l);q=q[tag[q,1]>0]
+            if len(q) and cuff:
+                sg=np.sign(v[q].mean(0)[0]);M=np.array([sg,1,1]);a=unit((s.el-s.sh if cuff<1 else s.wr-s.el)*M);e=s.sh*M+(s.el-s.sh)*M*cuff if cuff<1 else s.el*M+(s.wr-s.el)*M*(cuff-1);dd=st[q]-e;dd-=(dd@a)[:,None]*a;r=np.linalg.norm(dd,axis=1);st[q]=e+dd
+        rest=st.copy()
+        if cuff:
+            M=np.stack([np.sign(v[:,0]),np.ones(len(v)),np.ones(len(v))],1);L1=np.linalg.norm(s.el-s.sh);L2=np.linalg.norm(s.wr-s.el);rest+=M*unit(s.el-s.sh)*(np.clip(ta,0,1)*sl*(sleeve-1)*L1)[:,None]+M*unit(s.wr-s.el)*(np.clip(ta-1,0,1.2)*sl*(sleeve-1)*L2)[:,None]
+        rest[:,1]-=(1-sl)*np.clip(s.sh[1]-rest[:,1],0,None)*(length-1);pin=(tag.sum(1)>0)[:,None]*1.;g=f;P=st;R=rest;P0=st;fs=[f];src=s.W[u];A=sl[:,None]
+        for i in range(lv):
+            g2,P=split(g,P,True);_,P0=split(g,P0,True);_,R=split(g,R,True);_,pin=split(g,pin);_,src=split(g,src);_,tag=split(g,tag);g=g2;fs.append(g)
+        for _ in range(3): P=clear(P,s.skin,off*.95);P=relax(P,g,2,.5,hold=tag[:,2]>.5)
+        P=clear(P,s.skin,off*.9);P=P+normals(P,g)*(noise(P*np.array([20,26,20]),seed)*wave)[:,None];R=clear(R,s.skin,off*.9);out=simulate(P,R,g,(pin[:,0]>.99)*1.,[(s.bv,s.bf)]+([under] if under else []),frames=frames,thick=.004*k,mass=mass,tension=tension,bend=bend,gravity=.35,air=5,selfc=False,log=log);return dict(v=out,P0=P0,v0=st,fs=fs,fuv=fuv,W=src,tag=tag)

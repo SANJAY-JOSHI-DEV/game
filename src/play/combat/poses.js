@@ -22,4 +22,5 @@ export class Poses {
 export const MOVES = {
   jab: { at: .19, rate: 1.25 }, cross: { at: .30, rate: 1.35 }, hook: { at: .40, rate: 1.4 }, kick: { at: .42, rate: 1.25, legs: true }, batA: { at: .27, rate: 1.1 }, batB: { at: .27, rate: 1.15 },
   roll: { full: true, from: .1, end: 1.12 }, gunLoad: { arms: true }, rifleLoad: { arms: true }, hitChest: { add: .75 }, hitHead: { add: .75 }, rise: { full: true },
+  eat: { arms: true, food: true }, pickup: { legs: true }, bowDraw: { arms: true, rate: 1.55 }, bowShoot: { arms: true },
 };

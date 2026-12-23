@@ -1,5 +1,5 @@
 ranger*.glb and trailblazer*.glb are not from the library below. They were made for this project from
-MakeHuman data (CC0) and Poly Haven textures (CC0); see ASSETS_CREDITS.md in the project folder.
+MakeHuman data (CC0); see ASSETS_CREDITS.md in the project folder.
 
 Microsoft Rocketbox avatar library
 The people and captured movements in this folder are reduced copies of files from
