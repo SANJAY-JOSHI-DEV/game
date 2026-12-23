@@ -11,7 +11,7 @@ import { JUMP_COST } from './survive.js';
 import { tidy, HEAR } from './chat.js';
 import { GOALS, GUIDE, oldStep } from './goals.js';
 import { newBall, roll } from './ball.js';
-import { newCar, drive, stance, room, CAR } from './car.js';
+import { newCar, drive, stance, room, CAR, DHOOL, typeOf } from './car.js';
 import { Wild } from './wild.js';
 import { Systems } from './systems.js';
 import { ROLL } from './combat/data.js';
@@ -31,7 +31,7 @@ export class Sim {
   /** `cars`, `wild`: false keeps vehicles or animals out of the world. */
   constructor(save, { cars = true, wild = true } = {}) {
     this.withCars = cars; this.wild = null; this.balls = new Map();
-    this.g = new Ground(); this.land = new Land(); this.players = new Map(); this.builds = new Map(); this.gone = new Map(); this.time = 0; this.nextId = 1; this.nextBuild = 1; this.events = []; this.seg = new Map(); this.stat = new Map(); this.tick = 0; this.blocks = new Blocks(); this.cars = new Map(); this.nextCar = 1;
+    this.g = new Ground(); this.land = new Land(); this.players = new Map(); this.builds = new Map(); this.gone = new Map(); this.time = 0; this.nextId = 1; this.nextBuild = 1; this.events = []; this.seg = new Map(); this.stat = new Map(); this.tick = 0; this.blocks = new Blocks(); this.blocks.ground = (x, z) => this.g.holes.get(x, z) ? -99 : this.g.raw(x + .5, z + .5); this.cars = new Map(); this.nextCar = 1;
     const L = landmarks(); this.fixed = L.pieces; for (const s of L.pieces) this.index(s);
     for (const p of L.props) { if (p.seg) this.line(p.seg, p); const c = Math.cos(p.yaw), n = Math.sin(p.yaw); for (const [x, z, r] of p.c) { const o = { x: p.x + x * c + z * n, z: p.z - x * n + z * c, r: r * (p.s || 1), kind: p.kind }; const k = this.sk(o.x, o.z); (this.stat.get(k) || this.stat.set(k, []).get(k)).push(o); } }
     this.sys = new Systems(this); if (save) this.restore(save); if (this.withCars && !this.cars.size) this.park(); this.kickOff(); if (wild) this.wild = new Wild(this);
@@ -69,10 +69,12 @@ export class Sim {
   carDry(x, z, c) { if (this.g.holes.size && [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([a, b]) => this.g.holes.open(x + a, z + b))) return false; return inWorld(x, z) && (this.g.onDeck(x, z) || this.g.raw(x, z) > -.25 || this.g.raw(x, z) > this.g.raw(c.x, c.z)); }
   // ---- cars
   /** Public cars wait beside the roads, one near every village. */
-  park() { for (const [i, p] of PLACES.entries()) { let b = null; for (let a = 0; a < 6.28; a += .2) for (const R of [16, 22, 28, 36, 46]) { const x = p.x + Math.cos(a) * R, z = p.z + Math.sin(a) * R, d = Math.abs(pathDist(x, z) - 4.4); if ((!b || d < b[0]) && this.carSpot(x, z)) b = [d, x, z]; } if (b && b[0] < 12) this.addCar(b[1], b[2], this.along(b[1], b[2]), i % 6); } }
+  park() { for (const [i, p] of PLACES.entries()) { let b = null; for (let a = 0; a < 6.28; a += .2) for (const R of [16, 22, 28, 36, 46]) { const x = p.x + Math.cos(a) * R, z = p.z + Math.sin(a) * R, d = Math.abs(pathDist(x, z) - 4.4); if ((!b || d < b[0]) && this.carSpot(x, z)) b = [d, x, z]; } if (b && b[0] < 12) this.addCar(b[1], b[2], this.along(b[1], b[2]), i % 6); } this.pickups(); }
+  /** Four open pickups wait on dry flat ground beside the tracks, away from the villages. Older worlds get theirs when a host opens them. */
+  pickups() { if (!this.withCars || [...this.cars.values()].some(c => c.tint >= DHOOL)) return; let n = 0; for (let R = 90; R < 640 && n < 4; R += 22) for (let k = 0; k < 40 && n < 4; k++) { const a = k * .157 + R, x = Math.cos(a) * R, z = Math.sin(a) * R, d = pathDist(x, z); if (d < 3.4 || d > 8 || PLACES.some(p => Math.hypot(p.x - x, p.z - z) < p.r + 30) || [...this.cars.values()].some(c => Math.hypot(c.x - x, c.z - z) < (c.tint >= DHOOL ? 170 : 60)) || !this.carSpot(x, z)) continue; this.addCar(x, z, this.along(x, z), DHOOL + [1, 3, 4, 2][n++]); } }
   along(x, z) { const g = (a, b) => pathDist(a, b), dx = g(x + 1, z) - g(x - 1, z), dz = g(x, z + 1) - g(x, z - 1); return Math.atan2(-dz, dx) || 0; }
   carSpot(x, z) { if (!inWorld(x, z) || this.g.raw(x, z) < .6 || this.land.get(x, z)) return false; const y = this.g.raw(x, z); for (let a = 0; a < 6.2; a += .785) if (Math.abs(this.g.raw(x + Math.cos(a) * 2.4, z + Math.sin(a) * 2.4) - y) > .5) return false; return this.clearance(x, z) > 2.6 && ![...this.cars.values()].some(c => Math.hypot(c.x - x, c.z - z) < 8); }
-  addCar(x, z, dir, tint, owner = 0) { const c = newCar('c' + this.nextCar++, x, z, dir, tint, owner); c.y = c.py = stance(this, x, z, dir).y; this.cars.set(c.id, c); return c; }
+  addCar(x, z, dir, tint, owner = 0) { const c = newCar('c' + this.nextCar++, x, z, dir, tint, owner); c.y = c.py = stance(this, x, z, dir, Infinity, typeOf(c)).y; this.cars.set(c.id, c); return c; }
   /** Everyone gets their own car next to their first land. */
   gift(r) { for (let R = 11; R < 40; R += 2) for (let a = 2.4; a < 8.68; a += .5) { const x = r.home.x + Math.cos(a) * R, z = r.home.z + Math.sin(a) * R; if (this.g.raw(x, z) > .6 && this.clearance(x, z) > 2.4 && Math.abs(stance(this, x, z, a).pitch) < .16 && ![...this.cars.values()].some(c => Math.hypot(c.x - x, c.z - z) < 8)) { const c = this.addCar(x, z, a, (r.color - 1) % 6, r.id); this.emit({ type: 'car', id: r.id, c: { ...c } }); return c; } } return null; }
   nearCar(r, R = 3.4) { let b = null; for (const c of this.cars.values()) { const d = Math.hypot(c.x - r.x, c.z - r.z); if (d < R && Math.abs(c.y - r.y) < 2) { R = d; b = c; } } return b; }

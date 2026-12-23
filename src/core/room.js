@@ -13,7 +13,7 @@ export function pack(sim, e) {
 }
 const plain = ({ id, owner, kind, pts, closed, levels, tone, hp }) => ({ id, owner, kind, pts, closed, levels, tone, hp });
 /** Events only the person they are about needs, and events that person already plays by prediction. */
-const PRIVATE = new Set(['goal', 'gift', 'alarm']), PREDICTED = new Set(['jump', 'climb', 'land', 'act', 'crash', 'swing', 'shot', 'roll', 'reload']);
+const PRIVATE = new Set(['goal', 'gift', 'alarm', 'warned']), PREDICTED = new Set(['jump', 'climb', 'land', 'act', 'crash', 'swing', 'shot', 'roll', 'reload']);
 /** Moments of a fight: only sent to people near by, and not kept for phones that come back later. */
 const BRIEF = new Set(['swing', 'shot', 'roll', 'reload', 'hurt', 'spared', 'arrow', 'arrowhit', 'animalhit']);
 

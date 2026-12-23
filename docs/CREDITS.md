@@ -7,7 +7,8 @@ Every downloaded file is listed here. Nothing comes from an existing game.
 | People and their walk, jog, run, idle, wave, clap, cheer, dance and sit movements | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox). Bodies, faces, hair, clothes and gear combined and repainted by `tools/people/wear` from these avatars: Business_Female_01, Construction_Male_01, Female_Adult_04, 07, 12, 14, Female_Party_02, Male_Adult_04, 08, 10, 12, 17, 20, Medical_Male_01, Military_Female_01, Military_Male_03, Police_Male_02, 04, Sports_Female_02 | MIT, © 2020 Microsoft (`assets/people/LICENSE.txt`) |
 | The two HD heroes, Ranger and Trailblazer | Made in this project from MakeHuman (CC0) and Poly Haven (CC0) sources, see [ASSETS_CREDITS.md](../ASSETS_CREDITS.md) | CC0 sources, own work |
 | Off-road car | Own model, made by `tools/car` | Own work |
-| Horse, stag, doe, cow, fox, hare | Own models, made by `tools/animals`, moved by `src/render/animals.js` | Own work |
+| Open pickup "Dhool" and its surface sheet | Own design, made by `tools/car/buggy.py` and `tools/car/atlas.py` | Own work |
+| Horse, stag, doe, cow, fox, hare, boar, bear | Own models, made by `tools/animals`, moved by `src/render/animals.js` | Own work |
 | Crouch, sneak, jump, climb and pick-up movements | Keyed in this project (`tools/people/moves.py`) on top of the Rocketbox idle and walk | MIT base, own work |
 | Meadow flowers, app icons, windmill, lookout, parapet | Own work (`tools/flowers.py`, `tools/icons.mjs`, `src/render/kit.js`) | Part of this project |
 | Path, forest floor, rock, river pebbles, scree | Poly Haven: rocky_trail, forest_leaves_03, leaves_forest_ground, rock_face_03, ganges_river_pebbles, rocks_ground_02 (`tools/env/scans.py`, `tools/env/surfaces.py`) | CC0 |

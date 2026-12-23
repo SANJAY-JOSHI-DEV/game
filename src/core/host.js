@@ -5,7 +5,7 @@ import { Bot, BOT_NAMES } from './bots.js';
 const BOT_LOOKS = [21, 22, 28, 24, 25, 26, 27];
 export class Host {
   constructor({ save, bots = 7, capacity = 32, cars = true, token = () => globalThis.crypto.randomUUID() } = {}) {
-    this.sim = new Sim(save?.world, { cars }); this.capacity = capacity; this.makeToken = token; this.tokens = new Map(save?.tokens || []); this.sessions = new Map(); for (const r of this.sim.list) if (r.botState) this.wake(r); this.setBots(bots);
+    this.sim = new Sim(save?.world, { cars }); if (cars) this.sim.pickups(); this.capacity = capacity; this.makeToken = token; this.tokens = new Map(save?.tokens || []); this.sessions = new Map(); for (const r of this.sim.list) if (r.botState) this.wake(r); this.setBots(bots);
   }
   wake(r) { r.bot = new Bot(this.sim, r.id, r.botState); r.botState = null; r.online = true; }
   get humans() { return this.sim.list.filter(r => !r.bot && !r.botState); }
