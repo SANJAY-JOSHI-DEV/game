@@ -68,7 +68,7 @@ def logs(M,rooms,w,holes,O,I,t,y0,y1,par,ends):
     """Round logs with crossing ends; every second course sits half a log higher so the corners notch."""
     d=.245;L=O.L-2*t;off=0 if par else d/2;y=y0+off-(d/2 if par else 0)+d/2-.02;C=lambda x,yy: O.at(x+0,yy,-t);tint=(1.45,1.12,.86)
     if Q[0]:
-        for s_,H in((O,holes[0]),(I,holes[1])): boards(M,s_,y0,y1,H,WOOD,TINTF['log'],flat=PLANKH)
+        for s_,H in((O,holes[0]),(I,holes[1])): boards(M,s_ if s_ is O or Q[0]==2 else Side(I.at(0,0,.05),I.S,I.L),y0,y1,H,WOOD,TINTF['log'],flat=PLANKH)   # the inner plane also casts the shadow: in front of the round logs, else the sun draws lines on them
         if Q[0]==1:
             for x in(t,O.L-t): 
                 for k in range(int((y1-y0)/.49)): rod(M,[C(x-ends if x<1 else x,y0+.2+k*.49),C(x if x<1 else x+ends,y0+.2+k*.49)],.115,WOOD,tint,6)
@@ -82,7 +82,7 @@ def logs(M,rooms,w,holes,O,I,t,y0,y1,par,ends):
         y+=d
     for s_,H in((O,holes[0]),(I,holes[1])):
         for a,b,cut in spans(s_.L,y0,y1,H,9):
-            for x,yy in cut: face(M,s_.at(x,a,-t+.045 if s_ is O else -t+.045),s_.S,UP,yy-x,b-a,PLASTER,(.85,.78,.66),cell=1.5)
+            for x,yy in cut: face(M,s_.at(x,a,-t+.045 if s_ is O else -t+.045),s_.S,UP,yy-x,b-a,PLASTER,(.55,.49,.41),cell=1.5)
 def base_stones(M,O,y1,holes,tint=STONE,h=.24):
     """Foundation stones along the foot of a wall; they reach into the ground."""
     W=Side(O.at(-.05,0,.05),O.S,O.L+.1)
@@ -94,6 +94,11 @@ def base_stones(M,O,y1,holes,tint=STONE,h=.24):
         while y<y1-.03: q=min(rnd(.2,.32),y1-y);q=y1-y if y1-y-q<.1 else q;c=W.at(x+w/2,y+q/2,-.10+rnd(-.02,.03));box(M,c,(1,1,1),ROCK,jit(tint,.2),.045,np.stack([W.S*(w-.015),UP*(q-.012),W.N*.32],1)) if 0 else stone(M,c,W,w-.012,q-.012,jit(tint,.2));y+=q;k+=1
         x+=w
 def stone(M,c,W,w,h,tint): beam(M,c-W.S*w/2,c+W.S*w/2,.32,h,ROCK,tint,UP,.05,end=ROCK)
+def skirting(M,I,f,H):
+    """Board along the foot of the inner wall."""
+    if Q[0]: return
+    for a,b,cut in spans(I.L,f,f+.13,[h for h in H if h[2]<f+.2],9):
+        for x,y in cut: board(M,I.at((x+y)/2,f+.065,.022),I.S,UP,y-x,.13,WOOD,jit((1.0,.82,.66),.1),.008,.03)
 def corner_post(M,x,z,y0,y1,look):
     if look in('white','green','sage','barn'): beam(M,(x,y0,z),(x,y1,z),.15,.15,PAINT,TRIM[look],(0,0,1),.01)
     elif look=='plank': beam(M,(x,y0,z),(x,y1,z),.15,.15,WOOD,TRIM[look],(0,0,1),.01)
@@ -126,6 +131,7 @@ def walls(M,G,P,B):
             boards(M,O,f-.06,y1,H,WARM,CEDAR,.14,d=.0,long=(2.2,4),k=.16,flat=PLANKH);boards(M,I,f,y1,HI,WARM,PALE,.2,long=(2.5,4),k=.08);base_stones(M,O,f-.06,H)
         elif lk=='glass': glasswall(M,G,O,H,w['y1'],f)
         elif lk=='frame': gablefront(M,G,O,I,H,HI,P)
+        if lk not in('glass','barn','frame','castle'): skirting(M,I,f,HI)
         for m,wd,a,b in H:
             if lk in('glass','frame'): continue
             T=TRIM.get(lk);d=a<=f+.06
@@ -242,7 +248,8 @@ def roof(M,G,R,B):
             face(M,at(0,0,TH_),S,V,L,K,kl,kt);face(M,at(L,0,-.02),-S,V,L,K,PLANKH,(.85,.75,.65));face(M,at(0,0,-.02),S,N,L,TH_+.02,kl,np.array(kt)*.8,cell=2);face(M,at(0,K,-.02),-V,N,K,TH_+.02,PLAIN if look=='seam' else WOOD,(.1,.1,.1) if look=='seam' else (1.0,.86,.74),cell=2);face(M,at(L,0,-.02),V,N,K,TH_+.02,PLAIN if look=='seam' else WOOD,(.1,.1,.1) if look=='seam' else (1.0,.86,.74),cell=2)
             continue
         # dark layer, underside and rafters
-        if look not in('thatch','sod','seam'): M.add([at(0,0,.018),at(L,0,.018),at(L/2,K,.018)] if tri else [at(0,0,.018),at(L,0,.018),at(L,K,.018),at(0,K,.018)],N,[(0,0)]*(3 if tri else 4),WOOD,(.35,.3,.26),[[0,1,2]] if tri else QUAD)
+        F2=np.array([[0,1,2]]) if tri else QUAD
+        for s_ in(1,-1): M.add([at(0,0,.0),at(L,0,.0),at(L/2,K,.0)] if tri else [at(0,0,.0),at(L,0,.0),at(L,K,.0),at(0,K,.0)],N*s_,[(0,0)]*(3 if tri else 4),WOOD,(.35,.3,.26),F2)
         for i in range(max(1,round(K/.2))):
             n=max(1,round(K/.2));y=(i+.5)*K/n;o=wid(y);
             for a,b in split(o,L-o,2.2,3.4): board(M,at((a+b)/2,y,-.012),-S,V,b-a-.004,K/n-.004,WOOD,jit((1.3,1.1,.9),.14),flat=True)
@@ -380,6 +387,7 @@ def floors(M,P,C):
             for i in range(n): v=v0+(i+.5)*(v1-v0)/n;yy=y+(f['y2']-y)*(i+.5)/n;beam(M,(u0+rnd(-.05,.03),yy-.02,v),(u1+rnd(-.03,.05),yy-.02,v),.155,.04,WOOD,jit(tn,.18))
             for u in(u0+.15,u1-.15): beam(M,(u,y-.12,v0),(u,f['y2']-.12,v1),.1,.16,WOOD,jit(OLD))
             continue
+        if y>1.5: face(M,(u0,y-.045,v0),(1,0,0),(0,0,1),u1-u0,v1-v0,WOOD,(.5,.43,.36))   # no light through the gaps from below
         along=(u1-u0)>=(v1-v0) or inside
         if along and not (not inside and v1-v0<2.6 and u1-u0>3):
             for a,b,cut in spans(v1-v0,0,1,[],9):

@@ -49,7 +49,7 @@ export class Structures {
     for (const s of this.sim.fixed) put(s); for (const s of this.sim.builds.values()) put(s); for (const f of BRIDGES) { if (Math.abs(f.x - x0 - 32) > 64 || Math.abs(f.z - z0 - 32) > 64) continue; for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) { const dx = x0 + i + .5 - f.x, dz = z0 + j + .5 - f.z; if (Math.abs(dx * f.ux + dz * f.uz) < f.len / 2 + 1.5 && Math.abs(-dx * f.uz + dz * f.ux) < f.w / 2 + .6) C[(j * TILE + i) * 4 + 3] = 0; } }
   }
   update(dt, cam, night) {
-    uNight.value = night; for (const m of this.mills || []) if (U.uWind.value.z) m.rotation.z -= dt * .55; if (this.dirty.size) this.flush(); const V = this.view; if (!this.lp || Math.hypot(cam.x - this.lp.x, cam.z - this.lp.z) > 4 || this.dirty.size) { this.lp = cam.clone(); for (const m of [...this.fixed, ...this.dyn.values()]) { const b = m.geometry.boundingSphere, d = Math.hypot(b.center.x - cam.x, b.center.z - cam.z) - b.radius; m.visible = d < Math.max(V * 1.8, 90); m.castShadow = d < 90; } for (const s of this.signs || []) s.visible = s.position.distanceTo(cam) < 60; }
+    uNight.value = night; for (const m of this.mills || []) if (U.uWind.value.z) m.rotation.z -= dt * .55; if (this.dirty.size) this.flush(); const V = this.view; if (!this.lp || Math.hypot(cam.x - this.lp.x, cam.z - this.lp.z) > 4 || this.dirty.size) { this.lp = cam.clone(); for (const m of [...this.fixed, ...this.dyn.values()]) { const b = m.geometry.boundingSphere, d = Math.hypot(b.center.x - cam.x, b.center.z - cam.z) - b.radius; m.visible = d < Math.max(V * 1.15, 90); /* no further than the trees around it */ m.castShadow = d < 90; } for (const s of this.signs || []) s.visible = s.position.distanceTo(cam) < 60; }
     for (const g of this.gates.values()) { const s = g.s, [a, b] = s.pts, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; let open = 0; for (const p of this.sim.players.values()) if (p.online && Math.hypot(p.x - mx, p.z - mz) < 3.4 && this.sim.friend(s.owner, p.id)) { open = ((p.x - mx) * -(b[1] - a[1]) + (p.z - mz) * (b[0] - a[0]) > 0 ? 1 : -1); break; } if (open && Math.abs(g.o) < .05) g.d = open; const t = open ? g.d : 0; g.o += (t - g.o) * Math.min(1, dt * 5); g.a.rotation.y = g.a.userData.r + g.o * 1.45; g.b.rotation.y = g.b.userData.r - g.o * 1.45; g.a.visible = g.b.visible = Math.hypot(mx - cam.x, mz - cam.z) < V; }
   }
   /** The six closest lamps light the ground around them after dark. */
@@ -57,6 +57,12 @@ export class Structures {
   dispose() { this.scene.remove(this.group); this.group.traverse(o => o.isMesh && o.geometry.dispose()); }
 }
 
+const big = g => (g.index?.count || 0) > 4500;
+/** The same thing from afar: corners closer together than `s` metres that face the same way become one. */
+function coarse(g, s) {
+  const P = g.attributes.position, N = g.attributes.normal, I = g.index.array, at = new Map(), to = [], idx = [], q = (v, k) => Math.round(v / k); for (let i = 0; i < P.count; i++) { const k = [q(P.getX(i), s), q(P.getY(i), s), q(P.getZ(i), s), q(N.getX(i), .9), q(N.getY(i), .9), q(N.getZ(i), .9)].join(); if (!at.has(k)) at.set(k, i); to[i] = at.get(k); }
+  const seen = new Set(); for (let i = 0; i < I.length; i += 3) { const a = to[I[i]], b = to[I[i + 1]], c = to[I[i + 2]]; if (a === b || b === c || a === c) continue; const k = [a, b, c].sort((x, y) => x - y).join(); if (seen.has(k)) continue; seen.add(k); idx.push(a, b, c); } const r = new THREE.BufferGeometry(); for (const k in g.attributes) r.setAttribute(k, g.attributes[k]); r.setIndex(idx); return r;
+}
 /** Scanned props, instanced per kind with a light version for distance. */
 export class Props {
   constructor(scene, sim, models, old) {
@@ -67,16 +73,16 @@ export class Props {
     }
     // rock faces frame the waterfall
     for (let i = 0; i < 15; i++) { const s = i % 2 ? 1 : -1, k = (i >> 1) + 1, z = FALLS.z + s * (3.4 + k * 2.6 + hash(i, 1, 70) * 1.5), x = FALLS.x + 1 + hash(i, 2, 70) * 3 + k * .25; put(i % 3 ? 'cliffA' : 'cliffB', x, z, Math.PI / 2 + (hash(i, 3, 70) - .5) * .9, { y: -1 + (i * 5.3) % 14, s: 1.8 + hash(i, 4, 70) * 1.3 }); }
-    for (const k in by) { const G = models.filter(m => m.name.startsWith(k + '_')), near = G.filter(m => m.name.startsWith(k + '_0')), far = G.filter(m => m.name.startsWith(k + '_1')); const L = near.length ? [near, far.length ? far : near] : [[{ geometry: old.geo[k], material: old.mat }]]; const R = k === 'cliffA' || k === 'cliffB' || k === 'container' || k === 'hut' ? 420 : k === 'car' || k === 'streetlamp' || k === 'castledoor' ? 240 : 130;
+    for (const k in by) { const G = models.filter(m => m.name.startsWith(k + '_')), near = G.filter(m => m.name.startsWith(k + '_0')), far = G.filter(m => m.name.startsWith(k + '_1')); const L = near.length ? [near, far.length ? far : near] : big(old.geo[k]) ? [[{ geometry: old.geo[k], material: old.mat }], [{ geometry: coarse(old.geo[k], .16), material: old.mat }], [{ geometry: coarse(old.geo[k], .55), material: old.mat }]] : [[{ geometry: old.geo[k], material: old.mat }]]; const R = k === 'cliffA' || k === 'cliffB' || k === 'container' || k === 'hut' ? 420 : k === 'car' || k === 'streetlamp' || k === 'castledoor' ? 240 : 130;
       const mesh = (m, cast) => { const i = new THREE.InstancedMesh(m.geometry, this.mat(m.material), by[k].length); i.count = 0; i.visible = i.frustumCulled = i.matrixAutoUpdate = false; i.castShadow = cast; i.receiveShadow = !cast; if (cast) i.layers.set(2); /* layer 2: only in the shadow map */ scene.add(i); return i; };
       let ball = 0; for (const m of L.flat()) { m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; ball = Math.max(ball, b.center.length() + b.radius); } for (const o of by[k]) { o.r = ball * o.s; o.y = o.m.elements[13]; o.d = 1e9; }
-      this.sets.push({ list: by[k], R, near: k.startsWith('cliff') ? 45 : 15, act: [], lv: L.map(ms => ms.map(m => mesh(m, false))), cast: L[L.length - 1].map(m => mesh(m, true)), seen: L.map(() => []), dark: [] }); }
+      this.sets.push({ list: by[k], R, near: k.startsWith('cliff') ? 45 : near.length ? 15 : 24, act: [], lv: L.map(ms => ms.map(m => mesh(m, false))), cast: L[Math.min(1, L.length - 1)].map(m => mesh(m, true)), seen: L.map(() => []), dark: [] }); }
   }
   mat(m) { this.mats ||= new Map(); let r = this.mats.get(m); if (r) return r; if (m.userData.patched) return m; r = m.clone(); r.userData.patched = true; const glass = m.transparent || m.name.toLowerCase().includes('glass') || m.name.toLowerCase().includes('light') || m.name.toLowerCase().includes('emi'); r.transparent = false; r.depthWrite = true; r.userData.uniforms = { uNight }; patch(r, { key: 'prop' + (glass ? 'G' : ''), lamps: true, head: 'uniform float uNight;', emissive: glass ? 'totalEmissiveRadiance+=vec3(1.,.55,.2)*uNight*7.;' : '' }); this.mats.set(m, r); return r; }
   /** What is near enough to be drawn at all, and how finely. */
   update(cam, view, force) {
     if (!force && Math.hypot(cam.x - this.last.x, cam.z - this.last.y) < 3) return; this.last.set(cam.x, cam.z); const k = Math.min(1.4, view / 400);
-    for (const s of this.sets) { s.act.length = 0; for (const o of s.list) { const d = Math.hypot(o.x - cam.x, o.z - cam.z); if (d > s.R * k * (o.s > 1 ? 1.5 : 1)) continue; o.l = s.lv.length > 1 && d > s.near * Math.max(.7, k) ? 1 : 0; s.act.push(o); } }
+    for (const s of this.sets) { s.act.length = 0; for (const o of s.list) { const d = Math.hypot(o.x - cam.x, o.z - cam.z); if (d > s.R * k * (o.s > 1 ? 1.5 : 1)) continue; o.l = s.lv.length > 1 && d > s.near * Math.max(.6, Math.min(1, k * .75)) ? s.lv.length > 2 && d > 70 ? 2 : 1 : 0; s.act.push(o); } }
   }
   /** Puts these things into these meshes. Nothing is sent to the graphics chip while the list stays the same. */
   fill(meshes, list, was) {
@@ -85,11 +91,11 @@ export class Props {
   }
   /** Every frame: only what is inside the picture. `tall` ignores the upper and lower edge, for reflections. */
   cull(fr, tall) {
-    const T = this.tmp ||= [[], []]; for (const s of this.sets) { T[0].length = T[1].length = 0; for (const o of s.act) { let out = false; for (let i = 0; i < 5; i++) { if (tall && (i === 2 || i === 3)) continue; const p = fr.planes[i], n = p.normal; if (n.x * o.x + n.y * o.y + n.z * o.z + p.constant < -o.r) { out = true; break; } } if (!out) T[o.l].push(o); } for (let l = 0; l < s.lv.length; l++) this.fill(s.lv[l], T[l], s.seen[l]); }
+    const T = this.tmp ||= [[], [], []]; for (const s of this.sets) { T[0].length = T[1].length = T[2].length = 0; for (const o of s.act) { let out = false; for (let i = 0; i < 5; i++) { if (tall && (i === 2 || i === 3)) continue; const p = fr.planes[i], n = p.normal; if (n.x * o.x + n.y * o.y + n.z * o.z + p.constant < -o.r) { out = true; break; } } if (!out) T[o.l].push(o); } for (let l = 0; l < s.lv.length; l++) this.fill(s.lv[l], T[l], s.seen[l]); }
   }
   /** Before the shadow map is drawn: only what can throw a shadow into the square around `f` with half size R, in its light version. */
   shade(f, R, sun) {
-    const T = (this.tmp ||= [[], []])[0]; for (const s of this.sets) { T.length = 0; for (const o of s.act) { const x = o.x - f.x, y = o.y - f.y, z = o.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; if (Math.hypot(x - sun.x * k, y - sun.y * k, z - sun.z * k) < R * 1.42 + o.r) T.push(o); } this.fill(s.cast, T, s.dark); }
+    const T = (this.tmp ||= [[], [], []])[0]; for (const s of this.sets) { T.length = 0; for (const o of s.act) { const x = o.x - f.x, y = o.y - f.y, z = o.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; if (Math.hypot(x - sun.x * k, y - sun.y * k, z - sun.z * k) < R * 1.42 + o.r) T.push(o); } this.fill(s.cast, T, s.dark); }
   }
 }
 export function oldMaterial(map, normalMap) { const m = patch(new THREE.MeshStandardMaterial({ map, normalMap, side: THREE.DoubleSide }), { key: 'props', lamps: true, vertHead: 'attribute vec4 color; varying vec4 vC;', vert: 'vC=color;', head: 'varying vec4 vC;', map: '#include <map_fragment>\n{ float g=texture2D(uNoise,vW.xz*.6+vW.y*.8).r; diffuseColor.rgb*=mix(.35,1.,vC.g)*(.55+.9*vC.r)*(.75+.5*g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.058,.02),smoothstep(.5,.75,g)*vC.b*.7); }', rough: 'float roughnessFactor=mix(.90,.55,step(.25,vMapUv.x)*step(vMapUv.x,.75));', ao: 'reflectedLight.indirectDiffuse*=vC.g; reflectedLight.indirectSpecular*=vC.g;' }); m.userData.patched = true; return m; }

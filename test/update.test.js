@@ -17,3 +17,7 @@ test('Sky Terrace: free to claim, the ramp can be walked up, the parapet holds',
   go(0, 30); assert.ok(r.y > 23.5, `reached ${r.y}`); go(1.57, 25); assert.ok(Math.hypot(r.x - T.x, r.z - T.z) < T.rim + .1 && r.y > 23.5, 'fell over the parapet');
 });
 test('a save from before the hill was there puts the player on top of the ground', () => { const a = new Sim(), r = a.add({ x: -160, z: 90 }), o = JSON.parse(JSON.stringify(a.save())); o.players[0].y = 5; const b = new Sim(o), q = b.get(r.id); for (let i = 0; i < 30; i++) b.step(); assert.ok(Math.abs(q.y - height(q.x, q.z)) < .3, `${q.y}`); });
+
+test('the file list of the offline copy is whole and up to date', async () => {
+  const { execFileSync } = await import('node:child_process'); assert.match(execFileSync('node', [new URL('../tools/files.mjs', import.meta.url).pathname, '--check'], { encoding: 'utf8' }), /up to date/);
+});

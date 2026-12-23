@@ -19,8 +19,8 @@ export class Balls {
 /** Sticks and stones lying about: drawn near the camera only, gone once somebody has picked them up. */
 export class Loose {
   constructor(scene, sim, rock, n = 90) {
-    this.sim = sim; this.n = n; this.at = [1e9, 0]; this.seen = -1; const cyl = (r0, r1, l, x, y, z, rz, ry) => { const g = new THREE.CylinderGeometry(r1, r0, l, 7, 3); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / l + .5; p.setX(i, p.getX(i) + Math.sin(y * 5.1 + l * 9) * .018 * l); } g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z); return g; };
-    const stick = mergeGeometries([cyl(.026, .017, .95, 0, .03, 0, 1.52, 0), cyl(.015, .007, .38, .24, .065, .10, 1.36, -.62), cyl(.012, .006, .26, -.12, .055, -.08, 1.40, .75)]); stick.computeVertexNormals(); const stone = new THREE.IcosahedronGeometry(.13, 3), p = stone.attributes.position; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i); const k = 1 + .16 * Math.sin(P.x * 31 + 1) * Math.cos(P.z * 27) + .10 * Math.sin(P.y * 45 + P.x * 20); p.setXYZ(i, P.x * k * 1.2, P.y * k * .72 + .05, P.z * k); } stone.computeVertexNormals();
+    this.sim = sim; this.n = n; this.at = [1e9, 0]; this.seen = -1; const cyl = (r0, r1, l, x, y, z, rz, ry) => { const g = new THREE.CylinderGeometry(r1, r0, l, 5, 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / l + .5; p.setX(i, p.getX(i) + Math.sin(y * 5.1 + l * 9) * .018 * l); } g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z); return g; };
+    const stick = mergeGeometries([cyl(.026, .017, .95, 0, .03, 0, 1.52, 0), cyl(.015, .007, .38, .24, .065, .10, 1.36, -.62), cyl(.012, .006, .26, -.12, .055, -.08, 1.40, .75)]); stick.computeVertexNormals(); const stone = new THREE.IcosahedronGeometry(.13, 2), p = stone.attributes.position; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i); const k = 1 + .16 * Math.sin(P.x * 31 + 1) * Math.cos(P.z * 27) + .10 * Math.sin(P.y * 45 + P.x * 20); p.setXYZ(i, P.x * k * 1.2, P.y * k * .72 + .05, P.z * k); } stone.computeVertexNormals();
     const tint = "{ float n=texture2D(uNoise,vO.xz*3.1+vO.y*2.).r,m=texture2D(uNoise,vO.zy*9.+.3).r; diffuseColor.rgb*=.62+.75*n*m*1.7; }", mk = (c, key) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: .92 }), { key, lamps: true, vertHead: 'varying vec3 vO;', vert: 'vO=position;', head: 'varying vec3 vO;', map: tint }); this.m = { stick: new THREE.InstancedMesh(stick, mk(0x7a5a3c, 'loose'), n), stone: new THREE.InstancedMesh(stone, mk(0x96918a, 'loose'), n) }; for (const m of Object.values(this.m)) { m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; scene.add(m); }
   }
   update(cam) {
@@ -42,6 +42,7 @@ export class Rubble {
 
 /** How a dropped item looks: texture layer and half sizes. */
 function lump(k) {
+  if (k === 'backpack') return [L.planks, .2, .24, .14];
   if (k === 'stick') return [L.planks, .03, .24, .03]; if (ITEMS[k].tool) return [L[ITEMS[k].tier === 1 ? 'planks' : ITEMS[k].tier === 2 ? 'cobble' : 'iron_block'], .05, .24, .05]; if (k === 'iron') return [L.iron_block, .14, .06, .09]; if (k === 'gold') return [L.gold_block, .14, .06, .09];
   const ore = { coal: 'coal_ore', raw_iron: 'iron_ore', raw_gold: 'gold_ore' }[k]; if (ore) return [L[ore], .1, .1, .1]; const p = ITEMS[k].place;
   return [L[p] ?? L[{ log: 'bark', log_pine: 'bark_pine', grass: 'grass_side', door: 'door_low', chest: 'chest_front', furnace: 'furnace_front', brick: 'brick' }[p] || (p[0] === 'c' ? 'cobble' : 'planks')], .14, .14, .14];

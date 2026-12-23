@@ -113,6 +113,8 @@ class Beast {
 const IN = new THREE.Matrix4();
 export class Animals {
   constructor(scene, sim) { this.scene = scene; this.sim = sim; this.level = 'medium'; this.map = new Map(); this.spare = {}; this.kinds = null; this.list = []; this.t = 0; const get = () => beasts('animals/animals.bin').then(g => { this.kinds = {}; for (const k in g) if (k !== 'rig') this.kinds[k] = new Kind(k, g[k], g.rig); }); this.ready = get().catch(() => { setTimeout(() => { this.ready = get().catch(() => {}); }, 4000); }); }
+  /** One of every kind in advance, so that nothing has to be built when the first one walks into view. */
+  stock() { return Object.keys(this.kinds || {}).map(k => { const l = this.spare[k] ||= []; if (!l.length) l.push(new Beast(this.kinds[k])); return l[0].root; }); }
   take(a) { const l = this.spare[a.k] ||= [], b = l.pop() || new Beast(this.kinds[a.k]); b.start(a); this.scene.add(b.root); this.map.set(a.id, b); return b; }
   drop(id) { const b = this.map.get(id); if (!b) return; this.map.delete(id); this.scene.remove(b.root); (this.spare[b.a.k] ||= []).push(b); }
   /** Draws the nearest animals. `step(x, y, z, k, v)` is called when a heavy hoof lands close by. */

@@ -45,7 +45,7 @@ export class Survive {
     const j = this.slot(r, i); if (j < 0) return no('You have nothing to eat'); if (r.food > FULL - .5) return no('You are not hungry');
     const list = C.bagOf(r).s, k = list[j][0], now = S.time; let e = r.eat;
     if (e && e.i === j && e.k === k && now - e.t < .45) { e.p += Math.min(.3, now - e.t) / EAT; e.t = now; } else { e = r.eat = { i: j, k, t: now, p: .08 / EAT }; S.emit({ type: 'eating', id: r.id, k }); }
-    if (e.p < .999) return yes({ p: e.p }); r.eat = null; useOne(list, j); r.food = Math.min(FULL, r.food + FOOD[k]); r.weak = r.food <= WEAK; C.touched(r); S.emit({ type: 'ate', id: r.id, k }); return yes({ done: true, p: 1 });
+    if (e.p < .999) return yes({ p: e.p }); r.eat = null; useOne(list, j); r.food = Math.min(FULL, r.food + FOOD[k]); r.weak = r.food <= WEAK; C.touched(r); S.count(r, 'meals'); S.emit({ type: 'ate', id: r.id, k }); return yes({ done: true, p: 1 });
   }
   // ---- food that grows
   /** The nearest ripe bush or patch of mushrooms in arm's reach, or null. */

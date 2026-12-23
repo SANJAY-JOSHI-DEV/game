@@ -22,29 +22,40 @@ export const U = {
   uWind: { value: new THREE.Vector3(.8, .6, 1) },
 };
 
+/** Haze between the eye and a point: rgb to add, a = what is left of the surface colour. Worked out per corner, not per pixel. */
+const AIR = /* glsl */`
+vec3 haze(vec3 r){ float s=max(dot(r,uSunDir),0.); return mix(uHor,uGlow,clamp(pow(s,5.)*.55*smoothstep(.75,.0,abs(r.y)),0.,1.)); }
+vec4 airAt(vec3 w){
+  vec3 v=w-cameraPosition; float d=length(v); vec3 r=v/max(d,1e-3);
+  float y0=max(cameraPosition.y,0.),dy=r.y*d*uFog.y; float hf=exp(-y0*uFog.y)*(abs(dy)>.001?(1.-exp(-dy))/dy:1.);
+  float f=1.-exp(-d*uFog.x*clamp(hf,0.,4.)); f+=(1.-f)*min(uFog.x*520.,.42)*smoothstep(70.,480.,d)*exp(-max(w.y-3.,0.)*.09);  // mist lies in the valleys
+  f=clamp(f,0.,1.); return vec4(haze(r)*f,1.-f); }
+vec3 aerial(vec3 c,vec3 w){ vec4 a=airAt(w); return c*a.a+a.rgb; }`;
+const AIR_UNI = 'uniform vec3 uSunDir,uHor,uGlow; uniform vec2 uFog;';
+
 export const GLSL = /* glsl */`
 uniform vec3 uWind; uniform float uGl,uTime,uDisc,uStars; uniform vec3 uSunDir,uSunCol,uZen,uHor,uGlow,uCloudLit,uCloudDark,uAmbSky,uAmbGnd,uCol[8]; uniform vec2 uFog; uniform vec4 uCloud,uWave[4],uRun,uWin,uLamp[6]; uniform float uSubtle,uTreeFar,uRain,uCloudQ;
 uniform sampler2D uNoise,uTerr,uFar,uFieldH,uFieldC;
 float fieldH(vec2 p){ return texture2D(uFieldH,(p+.5)/512.).r; }
 vec4 fieldC(vec2 p){ return texture2D(uFieldC,(p+.5)/512.); }
 float inWin(vec2 p){ vec2 d=abs(p-uWin.xy); return step(max(d.x,d.y),200.)*uWin.z; }
+/** Three sizes of noise that the ground, the blades and the plants all share: read once, used for everything (80 m, 30 m, 8 m). */
+struct Spots{ vec4 a,b,c; };
+Spots spots(vec2 p){ return Spots(texture2D(uNoise,p*.0127),texture2D(uNoise,p*.034+.11),texture2D(uNoise,p*.127)); }
+/** Worn earth breaks up into patches instead of fading evenly; ground and grass share it. */
+float worn(float d,Spots s){ float n=s.b.g*.6+s.c.b*.4; return mix(d,smoothstep(.30,.62,d+(n-.5)*1.15),step(.02,d)); }
 /** The one wind of the world. Gusts travel downwind as broad fronts (one every few seconds) with smaller ripples inside them. 0 = still, 1 = strong gust. Grass, plants, crowns, ground and water all read it. */
 float gustAt(vec2 p){ vec2 q=vec2(dot(p,uWind.xy),dot(p,vec2(-uWind.y,uWind.x))); float a=texture2D(uNoise,vec2(q.x*.0150-uTime*.078,q.y*.0062)).r,b=texture2D(uNoise,vec2(q.x*.043-uTime*.205,q.y*.019+.31)).g; float g=smoothstep(.37,.67,a); return clamp(.32+.58*g+(b-.45)*(.40+.80*g),.05,1.35)*uWind.z; }
+/** The same fronts without the ripples, for whatever is far away. */
+float gustFar(vec2 p){ vec2 q=vec2(dot(p,uWind.xy),dot(p,vec2(-uWind.y,uWind.x))); vec4 a=texture2D(uNoise,vec2(q.x*.0150-uTime*.078,q.y*.0062)); return clamp(.32+.58*smoothstep(.37,.67,a.r)+(a.g-.5)*.35,.05,1.35)*uWind.z; }
 /** Bend by the wind as a vector on the ground. */
 vec2 gust(vec2 p){ return uWind.xy*gustAt(p); }
 /** How far the open meadow has grown here, 0..1: cv = ground cover, mown = owned land. */
-float meadow(vec2 p,vec4 cv,float mown){ float a=texture2D(uNoise,p*.0068+.17).b,b=texture2D(uNoise,p*.031+.6).r; return cv.a*(1.-.72*smoothstep(.1,.7,cv.g))*(1.-.80*smoothstep(.04,.45,cv.r))*(.58+.55*smoothstep(.30,.68,a*.7+b*.3))*(1.-.62*mown); }
+float meadow(Spots s,vec4 cv,float mown){ float a=s.a.b,b=s.b.r; return cv.a*(1.-.72*smoothstep(.1,.7,cv.g))*(1.-.80*smoothstep(.04,.45,cv.r))*(.58+.55*smoothstep(.30,.68,a*.7+b*.3))*(1.-.62*mown); }
 /** Greens of the meadow, shared by blades and by the ground far away. */
-vec3 meadowGreen(vec2 p){ vec4 a=texture2D(uNoise,p*.0071+.4),b=texture2D(uNoise,p*.043); vec3 g=mix(vec3(.066,.112,.028),vec3(.108,.156,.040),smoothstep(.3,.7,a.r)); g=mix(g,vec3(.158,.172,.056),smoothstep(.50,.80,a.g*.65+b.b*.35)*.75); return mix(g,vec3(.058,.104,.042),smoothstep(.55,.8,b.g)*.5); }
+vec3 meadowGreen(Spots s){ vec4 a=s.a,b=s.b; vec3 g=mix(vec3(.066,.112,.028),vec3(.108,.156,.040),smoothstep(.3,.7,a.r)); g=mix(g,vec3(.158,.172,.056),smoothstep(.50,.80,a.g*.65+b.b*.35)*.75); return mix(g,vec3(.058,.104,.042),smoothstep(.55,.8,b.g)*.5); }
 vec3 lampLight(vec3 w,vec3 n){ vec3 c=vec3(0.); if(uLamp[0].w<=0.) return c; /* by day: the nearest lamp comes first */ for(int i=0;i<6;i++){ vec3 d=uLamp[i].xyz-w; float q=dot(d,d); c+=vec3(1.,.55,.22)*uLamp[i].w*max(dot(n,d)/sqrt(q+.01),.0)/(1.+q*.22); } return c; }
-vec3 haze(vec3 r){ float s=max(dot(r,uSunDir),0.); return mix(uHor,uGlow,clamp(pow(s,5.)*.55*smoothstep(.75,.0,abs(r.y)),0.,1.)); }
-vec3 aerial(vec3 c,vec3 w){
-  vec3 v=w-cameraPosition; float d=length(v); vec3 r=v/max(d,1e-3);
-  float y0=max(cameraPosition.y,0.),dy=r.y*d*uFog.y; float hf=exp(-y0*uFog.y)*(abs(dy)>.001?(1.-exp(-dy))/dy:1.);
-  float f=1.-exp(-d*uFog.x*clamp(hf,0.,4.)); f+=(1.-f)*min(uFog.x*520.,.42)*smoothstep(70.,480.,d)*exp(-max(w.y-3.,0.)*.09);  // mist lies in the valleys
-  return mix(c,haze(r),clamp(f,0.,1.)); }
-/** Worn earth breaks up into patches instead of fading evenly; ground and grass share it. */
-float worn(float d,vec2 p){ float n=texture2D(uNoise,p*.034+.11).g*.6+texture2D(uNoise,p*.127).b*.4; return mix(d,smoothstep(.30,.62,d+(n-.5)*1.15),step(.02,d)); }
+${AIR}
 vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p*.021+.37).g; return mix(vec3(.86,.90,.76),vec3(1.36,1.12,.82),smoothstep(.26,.70,a*.65+b*.35))*(.70+.56*b); }
 // cov = how strongly this point is owned, line = border glow, tint = owner colour. Near: 1 m texels around the camera; far: 2 m texels for the whole map.
 void territory(vec2 p,out vec3 tint,out float cov,out float line){
@@ -63,23 +74,28 @@ float stain(float cov,float d){ return cov*mix(.13,.42,smoothstep(30.,220.,d))*u
 /** Rings of light that run over owned land after a claim. */
 float wave(vec2 p){ float l=0.; for(int i=0;i<4;i++){ float q=(distance(p,uWave[i].xy)-uWave[i].z)*.55; l+=uWave[i].w*exp(-q*q)*.30; } return l; }`;
 
+/** Shadow edges: the stock filter turns five samples by a random angle for every pixel. Two fixed ones look the same at this size; leaves and blades need only one (each is already an average of four). */
+const TAPS = n => THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float phi = [\s\S]*?\) \* 0\.2;/, n > 1 ? 'shadow=.5*(texture(shadowMap,vec3(shadowCoord.xy+vec2(.55,.25)*texelSize,shadowCoord.z))+texture(shadowMap,vec3(shadowCoord.xy-vec2(.55,.25)*texelSize,shadowCoord.z)));' : 'shadow=texture(shadowMap,vec3(shadowCoord.xy,shadowCoord.z));').replace('vec2 radius = shadowRadius * texelSize;', '');
+/** Light from sky and ground for materials without an environment picture. */
+const AMBIENT = '{ vec3 am=mix(uAmbGnd,uAmbSky,.5+.5*(vec4(normal,0.)*viewMatrix).y); reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(dot(am,vec3(.3,.5,.2))),am,.6)*.66; }';
+
 /** Adds shared uniforms, world position and aerial perspective to a built-in material. */
-export function patch(mat, { vert = '', vertHead = '', head = '', map = '', rough = '', metal = '', normal = '', emissive = '', ao = '', noFog = false, lamps = false, key = '' } = {}) {
+export function patch(mat, { vert = '', vertHead = '', head = '', map = '', rough = '', metal = '', normal = '', emissive = '', ao = '', noFog = false, lamps = false, taps = 2, ambient = false, key = '' } = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, mat.userData.uniforms || {});
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${vertHead}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec4 vAir;\n${vertHead}\n${noFog || vertHead.includes('vec4 airAt(') ? '' : AIR_UNI + AIR}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\n#ifdef USE_BATCHING\nq=batchingMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz;}`);
-    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSL}\n${head}`);
+      .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\n#ifdef USE_BATCHING\nq=batchingMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz;${noFog ? '' : 'vAir=airAt(vW);'}}`);
+    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec4 vAir;\n${GLSL}\n${head}`).replace('#include <shadowmap_pars_fragment>', TAPS(taps));
     if (map) f = f.replace('#include <map_fragment>', map);
     if (rough) f = f.replace('#include <roughnessmap_fragment>', rough);
     if (metal) f = f.replace('#include <metalnessmap_fragment>', metal);
     if (normal) f = f.replace('#include <normal_fragment_maps>', normal);
     if (emissive) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${emissive}`);
-    if (ao) f = f.replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${ao}`);
-    if (lamps) f = f.replace('#include <opaque_fragment>', 'outgoingLight+=diffuseColor.rgb*lampLight(vW,normalize((vec4(normal,0.)*viewMatrix).xyz));\n#include <opaque_fragment>');
-    if (!noFog) f = f.replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb=aerial(gl_FragColor.rgb,vW);');  // before tone mapping
+    if (ao || ambient) f = f.replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${ambient ? AMBIENT : ''}\n${ao}`);
+    if (lamps) f = f.replace('#include <opaque_fragment>', 'if(uLamp[0].w>0.) outgoingLight+=diffuseColor.rgb*lampLight(vW,normalize((vec4(normal,0.)*viewMatrix).xyz));\n#include <opaque_fragment>');
+    if (!noFog) f = f.replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb=gl_FragColor.rgb*vAir.a+vAir.rgb;');  // before tone mapping
     s.fragmentShader = f;
   };
   mat.customProgramCacheKey = () => key + mat.type + (lamps ? 'L' : '');

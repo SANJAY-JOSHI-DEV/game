@@ -1,4 +1,4 @@
-// The things people fight with, made in code: a bat, a pistol and a rifle of our own design. +y runs up the grip, +z along the barrel, the origin lies in the palm.
+// The things people fight with, made in code: a bat, a pistol, a rifle and a bow of our own design. +y runs up the grip, +z along the barrel, the origin lies in the palm.
 import * as THREE from 'three';
 const M = new THREE.Matrix4(), C = new THREE.Color();
 /** Collects simple solids with their own colours into one mesh. */
@@ -25,8 +25,36 @@ function rifle() {
   k.box(.038, .046, .200, DARK, { at: [0, .078, .272] }); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) k.box(.004, .012, .020, STEEL, { at: [s * .0195, .080, .195 + i * .030] }, .0008); k.rod(.0105, .150, STEEL, { at: [0, .080, .440] }); k.rod(.0145, .048, DARK, { at: [0, .080, .535] }); k.rod(.007, .004, 0x050505, { at: [0, .080, .5605] }); k.box(.006, .034, .010, STEEL, { at: [0, .112, .362] }, .001);
   k.slab([[-.052, .090], [-.052, .055], [-.150, .046], [-.262, .000], [-.268, .000], [-.268, .100], [-.150, .098]], .030, SAND); k.box(.034, .108, .014, DARK, { at: [0, .050, -.272] }); k.rod(.016, .110, DARK, { at: [0, .146, .045] }, .016); k.rod(.0205, .030, DARK, { at: [0, .146, .104] }, .0205); k.rod(.0170, .003, 0x35506a, { at: [0, .146, .120] }); k.box(.018, .022, .030, STEEL, { at: [0, .126, .040] }); k.slab([[-.002, .032], [.004, .004], [.040, .004], [.050, .030], [.044, .030], [.036, .009], [.008, .009], [.004, .032]], .010, STEEL, {}, .001); k.slab([[.014, .032], [.020, .032], [.024, .012], [.019, .011]], .006, EDGE, {}, .0008); return k.mesh(.5, .45);
 }
+/** A short recurve bow for the hunt, about 1.25 m: laminated limbs, a wrapped grip and a shelf for the arrow. The string is its own mesh (BowString). */
+const LIMB = t => { const a = Math.abs(t); return [Math.sign(t) * (.055 + a * .555), .012 - .20 * a ** 1.75 + .085 * smooth(.72, 1, a)]; }, smooth = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+function bow() {
+  const k = new Kit(), n = 18; for (const s of [-1, 1]) { const P = [], ix = [], ring = []; for (let i = 0; i <= n; i++) { const t = i / n, [y, z] = LIMB(s * Math.max(.0001, t)), [y2, z2] = LIMB(s * Math.min(1, t + .01) + (t > .99 ? -s * .02 : 0)), w = .017 * (1 - .62 * t ** 1.6), th = .0085 * (1 - .52 * t); let ty = y2 - y, tz = z2 - z; if (t > .99) { ty = -ty; tz = -tz; } const l = Math.hypot(ty, tz) || 1, ny = -tz / l * s, nz = ty / l * s; ring.push([[w, th * .55], [w * .55, th], [-w * .55, th], [-w, th * .55], [-w, -th * .55], [-w * .55, -th], [w * .55, -th], [w, -th * .55]].map(([x, h]) => [x, y + ny * h, z + nz * h])); }
+    for (const r of ring) for (const p of r) P.push(...p); for (let i = 0; i < n; i++) for (let j = 0; j < 8; j++) { const a = i * 8 + j, b = i * 8 + (j + 1) % 8, c = a + 8, d = b + 8; s > 0 ? ix.push(a, c, b, b, c, d) : ix.push(a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals(); k.put(g, 0x8a5a32); const [y, z] = LIMB(s), [y1, z1] = LIMB(s * .72); k.box(.012, .020, .016, 0xe8dcc2, { at: [0, y, z] }); k.box(.030, .016, .020, 0x2b2a2c, { at: [0, y1, z1], turn: [s * .55, 0, 0] }, .002); k.box(.031, .060, .024, 0x2b2a2c, { at: [0, s * .098, .008] }, .004); }
+  k.slab([[-.020, -.085], [.016, -.090], [.026, -.050], [.018, .0], [.024, .050], [.016, .090], [-.018, .085], [-.024, .040], [-.016, .0], [-.026, -.045]], .026, 0x4a2f1e, {}, .004); for (let i = 0; i < 9; i++) k.put(new THREE.CylinderGeometry(.0185, .0185, .0088, 12), i % 2 ? 0x3a2a20 : 0x2c211a, { at: [0, -.040 + i * .0092, 0], turn: [.05, 0, .04] }); k.box(.020, .006, .024, 0x1d1c1d, { at: [.012, .052, .010] }, .001); return k.mesh(.55, .02);
+}
+const BRACE = -.158, PULL = .47, NOCK = .058;
+/** String and arrow of a drawn bow. draw = 0 at rest, 1 at the cheek. */
+export class BowString {
+  constructor(bow) {
+    const g = this.g = new THREE.BufferGeometry(), P = this.P = new THREE.BufferAttribute(new Float32Array(27), 3); g.setAttribute('position', P); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(9).fill([1, 0, 0]).flat(), 3)); const ix = []; for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) { const a = i * 3 + j, b = i * 3 + (j + 1) % 3; ix.push(a, a + 3, b, b, a + 3, b + 3); } g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); this.m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xd8d0be, roughness: .8, side: THREE.DoubleSide })); this.m.castShadow = false; bow.add(this.m);
+    const q = arrow(); this.a = new THREE.Mesh(q.geometry, q.material); this.a.castShadow = true; bow.add(this.a); this.buzz = 0; this.was = 0; this.set(0, false, 0);
+  }
+  point(d, v) { return v.set(0, NOCK, BRACE - PULL * d); }
+  set(d, arrow, dt) { if (this.was > .4 && d < .1) this.buzz = 1; this.was = d; this.buzz *= Math.exp(-dt * 9); this.ph = (this.ph || 0) + dt * 95; const z = BRACE - PULL * d + Math.sin(this.ph) * this.buzz * .022, tip = [LIMB(1), LIMB(-1)], flex = d * .055; [[tip[0][0] - flex, tip[0][1] - flex * 1.5], [NOCK, z], [tip[1][0] + flex, tip[1][1] - flex * 1.5]].forEach(([y, w], i) => { for (let j = 0; j < 3; j++) { const a = j * 2.094; this.P.setXYZ(i * 3 + j, Math.cos(a) * .0016, y, w + Math.sin(a) * .0016); } }); this.P.needsUpdate = true; this.a.visible = arrow; this.a.position.set(.004, NOCK, z); }
+  dispose() { this.g.dispose(); this.m.material.dispose(); }
+}
+let shaft = null;
+/** An arrow; its nock lies in the origin and it points along +z. */
+export function arrow() { if (shaft) return shaft; const k = new Kit(); k.rod(.0034, .70, 0xc9a26a, { at: [0, 0, .35] }, .0034, 7); k.put(new THREE.ConeGeometry(.0085, .042, 4).rotateX(Math.PI / 2), 0x6c7176, { at: [0, 0, .715] }); k.rod(.0045, .02, 0x2a2b2d, { at: [0, 0, .008] }, .0045, 7); for (let i = 0; i < 3; i++) { const a = i * 2.094; k.slab([[.035, .003], [.105, .003], [.090, .014], [.030, .017]], .0014, i ? 0xe9e6de : 0xe2682a, { turn: [0, 0, a] }, .0002); } return shaft = k.mesh(.7, .05); }
+/** What is held while eating: a piece of roast meat on the bone. */
+function food() { const k = new Kit(); k.put(new THREE.LatheGeometry([[0, .015], [.016, .018], [.027, .034], [.030, .052], [.024, .072], [.010, .086], [0, .090]].map(([x, y]) => new THREE.Vector2(x, y)), 12), 0x7a3f1f); k.put(new THREE.CylinderGeometry(.0062, .0062, .085, 8), 0xe9dfca, { at: [0, -.018, 0] }); for (const x of [-1, 1]) k.put(new THREE.SphereGeometry(.0088, 8, 6), 0xe9dfca, { at: [x * .006, -.062, 0] }); return k.mesh(.5, 0); }
+/** Things carried on the back: place on a man of 1.83 m (X left, Y up, Z front) without and with a pack, and how they are turned. */
+export const SLOT = {
+  axe: { at: [[-.05, 1.14, -.185], [-.05, 1.13, -.325]], turn: [0, Math.PI / 2, 0] }, pick: { scale: .64, at: [[0, 1.12, -.19], [0, 1.12, -.325]], turn: [0, 0, 0] },
+  rifle: { at: [[.02, 1.20, -.20], [.195, 1.16, -.28]], turn: [-1.25, Math.PI, 0] }, bow: { at: [[0, 1.22, -.19], [.03, 1.22, -.325]], turn: [0, 0, .42] },
+};
 let all = null;
 /** Entries for the table of held things. */
-export const weapons = () => all ||= { bat: bat(), pistol: pistol(), rifle: rifle() };
+export const weapons = () => all ||= { bat: bat(), pistol: pistol(), rifle: rifle(), bow: bow(), food: food() };
 /** Where the shot leaves the barrel and where the left hand goes (m, in the weapon's own space). */
 export const MUZZLE = { pistol: [0, .070, .15], rifle: [0, .080, .565] }, SUPPORT = { rifle: [0, .050, .285] };

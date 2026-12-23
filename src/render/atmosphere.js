@@ -64,7 +64,7 @@ export class Atmosphere {
     this.sun.color.setRGB(1, 1, 1); this.sun.color.r = t.sun[0]; this.sun.color.g = t.sun[1]; this.sun.color.b = t.sun[2];
     const v = Math.sin(e), z = U.uZen.value, h = U.uHor.value;
     U.uAmbSky.value.copy(z).multiplyScalar(.80).addScaledVector(h, .55); U.uAmbGnd.value.set(.10, .085, .05).multiply(U.uSunCol.value).multiplyScalar(.34 * v + .07).addScaledVector(h, .11);
-    const key = `${name}|${weather}|${hour === null ? '' : Math.round(hour * 5)}`; if (key !== this.key) { this.key = key; this.gnd.color.setRGB(.05, .058, .022).multiply(new THREE.Color(t.sun[0] * v + h.x, t.sun[1] * v + h.y, t.sun[2] * v + h.z)); U.uDisc.value = 0; const old = this.env; this.env = this.pmrem.fromScene(this.envScene, .02, .1, 100); U.uDisc.value = 1; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 1.25; old?.dispose(); }
+    const key = `${name}|${weather}|${hour === null ? '' : Math.round(hour * 3)}`; if (key !== this.key) { this.key = key; this.gnd.color.setRGB(.05, .058, .022).multiply(new THREE.Color(t.sun[0] * v + h.x, t.sun[1] * v + h.y, t.sun[2] * v + h.z)); U.uDisc.value = 0; const old = this.env; this.env = this.pmrem.fromScene(this.envScene, .02, .1, 100); U.uDisc.value = 1; this.scene.environment = this.env.texture; this.scene.environmentIntensity = 1.25; old?.dispose(); }
   }
   update(dt, focus) {
     U.uTime.value += dt; const wd = U.uWind.value, wt = (this.sway ?? 1) * this.blow; wd.z += (wt - wd.z) * (this.sway ? Math.min(1, dt * .25) : 1); const s = this.sun, d = U.uSunDir.value, tex = 2 * this.radius / this.size;   // snap to texels: no shimmering edges
