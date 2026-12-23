@@ -228,7 +228,7 @@ def millwork(M,P):
         beam(M,(u-.55,yt-.06,z),(u+.55,yt-.06,z),.14,.14,WOOD,jit(OLD));beam(M,(u-.66,yt-2.2,z),(u+.5,yt-.4,z),.07,.1,WOOD,jit(OLD),(0,0,1))
     for i in range(8 if Q[0]==0 else 0): boulder(M,(3.55+rnd(-.1,.3),-.35,-3+i*.85),(rnd(.7,1.1),rnd(.6,.9),rnd(.7,1.)),n=3)
     # sack hoist under the front gable-less eave: beam and rope above the door
-    if Q[0]<2: beam(M,(-2.2,5.15,2.6),(-2.2,5.15,4.5),.14,.16,WOOD,OLD);rod(M,[(-2.2,5.05,4.35),(-2.2,2.9,4.35)],.014,CLOTH,(.9,.75,.5),4);M.push(-2.2,2.62,4.35);cushion(M,(0,0,0),(.42,.6,.4),(1,.85,.6),puff=.8);M.pop()
+    if Q[0]<2 and P['upper']['look']=='plank': beam(M,(-2.2,5.15,2.6),(-2.2,5.15,4.5),.14,.16,WOOD,OLD);rod(M,[(-2.2,5.05,4.35),(-2.2,2.9,4.35)],.014,CLOTH,(.9,.75,.5),4);M.push(-2.2,2.62,4.35);cushion(M,(0,0,0),(.42,.6,.4),(1,.85,.6),puff=.8);M.pop()
 def stilts(M,P,id):
     for u,v in P['stilts']:
         if id=='cliff': rod(M,[(u,-3.4,v),(u,.12,v)],.11,WOOD,(.9,.72,.58),9);[beam(M,(u,-1.1,v),(u+s*1.1,.05,v),.09,.12,WOOD,jit((.9,.72,.58)),(0,0,1)) for s in(-1,1) if abs(u+s)<5.6];boulder(M,(u,-1.9,v),(1.,1.,1.),n=3);continue
@@ -357,8 +357,26 @@ def banner(C,c,w,h):
     for j in range(m):
         for i in range(n): k=j*(n+1)+i;F+=[[k,k+n+1,k+n+2],[k,k+n+2,k+1]]
     C.use=1;C.add(P,(0,0,1),U,FLAG,(.9,.9,.9),F,S);C.use=0
+def indoor(id,M,P):
+    """Small things that make a room lived in; nothing of it reaches far into the room."""
+    tall=[(t[1],t[2]) for t in P['things'] if t[0] in('hearth','shelf','stove','bunk')]
+    for r in P['rooms']:
+        if r['look'] in('glass','barn'): continue
+        lk=r['look'];cu,cv=(r['u0']+r['u1'])/2,(r['v0']+r['v1'])/2;y=r['y'];n=0
+        for w in P['walls']:
+            if w['look']!=lk or not(r['u0']-.01<=min(w['u0'],w['u1']) and max(w['u0'],w['u1'])<=r['u1']+.01 and r['v0']-.01<=min(w['v0'],w['v1']) and max(w['v0'],w['v1'])<=r['v1']+.01): continue
+            O,I,H,HI,t=sides(w,cu,cv)
+            if lk=='frame' and I.N[2]<0: continue
+            low=[(q[1],q[2]) for q in P['things'] if q[0] in('bed','chest','desk','table','crate','barrel','sacks')]
+            def busy(x): p=I.at(x,0,.2);return any(hypot(p[0]-a,p[2]-b)<1.05 for a,b in tall) or any(hypot(p[0]-a,p[2]-b)<.7 for a,b in low) or id=='keep' and hypot(p[0]-3.7,p[2]+3.4)<2.3
+            wallthings(M,I,HI,y,busy,2)
+        top=min(y+2.75,roof_y(P,cu,cv)-.3) if 'upper' not in P and lk!='castle' and id!='tower' else (y+r['h']-.12)
+        rod(M,[(cu,top,cv),(cu,y+2.12,cv)],.006,RUST,IRON,3,False);lantern(M,(cu,y+1.78,cv),1.15)
+        for t in P['things']:
+            if t[0]=='hearth' and r['u0']<t[1]<r['u1']: c,s=cos(t[3]),sin(t[3]);M.push(t[1]+1.12*c+.1*s,y,t[2]-1.12*s+.1*c,t[3]);basket(M);M.pop()
 def place(id,P,q):
     """All meshes of one place at one detail level."""
+    if id in ('cabin','lodge','mill'): from alpine import make;return make(id,P,q)
     Q[0]=q;B=dict(STYLE[id]);HO.shutter[0]=B.get('shutter',(.25,.34,.30));B.setdefault('trim','log');B['inner']=id=='green';M,G,C,W=Mesh(),Mesh(),Mesh(),Mesh();look=P['rooms'][0]['look']
     seed(id,'yard');yard(M,P)
     seed(id,'floor');floors(M,P,C)
@@ -406,6 +424,7 @@ def place(id,P,q):
         elif k in KIT: KIT[k](M)
         M.pop()
         if k=='line': C.push(u,y,v,a+(0));M.push(u,y,v,a);line(C,M);C.pop();M.pop()
+    if q==0: seed(id,'indoor');indoor(id,M,P)
     seed(id,'extra');extras(id,M,G,C,P)
     seed(id,'flag');flag(M,C,P)
     return dict(solid=M.out(),glass=G.out(),cloth=C.out(),wheel=W.out())
