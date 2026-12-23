@@ -6,6 +6,8 @@ import { STEP } from '../src/core/sim.js';
 import { isNew } from '../src/core/bots/social.js';
 import { DESIGNS } from '../src/core/bots/designs.js';
 import { sees } from '../src/core/combat/space.js';
+import { hunt } from '../src/core/bots/hunt.js';
+import { alive } from '../src/core/wild.js';
 
 const run = (h, sec, f) => { const ev = []; for (let i = 0; i < Math.round(sec / STEP); i++) { f?.(i); h.step(); ev.push(...h.sim.drain()); } return ev; };
 const put = (s, r, x, z) => Object.assign(r, { x, z, y: s.floorAt(x, z), px: x, pz: z, py: s.floorAt(x, z), speed: 0, air: false, vy: 0 });
@@ -54,6 +56,17 @@ test('a shot bot fights back, not every bullet finds its mark, and badly hurt it
   let shots = 0, hits = 0; const ev = run(h, 14, () => { c.of(a).hp = 100; c.of(b).hp = 90; c.of(a).safe = 0; }); for (const e of ev) { if (e.type === 'shot' && e.id === b.id) shots++; if (e.type === 'hurt' && e.by === b.id) hits++; }
   assert.ok(shots >= 3, `${shots} shots ${b.bot.goal?.type} ${b.bot.say} ${JSON.stringify(c.of(b))} d ${Math.hypot(a.x-b.x,a.z-b.z)} ${ev.filter(e=>e.id===b.id).map(e=>e.type).join()}`); assert.ok(hits >= 1 && hits < shots, `${hits} of ${shots}`); assert.equal(b.bot.goal.type, 'fight');
   c.of(b).hp = 15; run(h, 1); assert.equal(b.bot.goal.type, 'retreat'); const d = Math.hypot(a.x - b.x, a.z - b.z); run(h, 8, () => { c.of(a).hp = 100; }); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > d + 5 || !sees(s, a, b), 'got away');
+});
+test('a bot with a house hunts, takes meat and hide, cooks, lays a bed and sleeps in it', () => {
+  const o = report({ minutes: 20, bots: 7 }), s = o.h.sim; const hunted = s.list.filter(r => r.score.hunted), beds = s.list.filter(r => r.bot.r && r.bed);
+  if (process.env.BOT_REPORT) console.log('hunted', s.list.map(r => r.score.hunted || 0).join(), 'beds', beds.map(r => r.name).join(), 'bows', s.list.filter(r => s.sys.combat.of(r).guns.bow).length);
+  assert.ok(hunted.length >= 3, `${hunted.length} hunted`); assert.ok(beds.length >= 3, `${beds.length} beds`);
+  s.sys.survive.shift += ((23 - s.hour() + 24) % 24) * 120; run(o.h, 240); assert.ok(s.list.some(r => r.sleep), 'somebody sleeps in a bed');
+});
+test('with a bow in hand a bot stalks an animal, brings it down with arrows and takes what it gives', () => {
+  const h = new Host({ bots: 1, cars: false }), s = h.sim, b = s.list[0]; run(h, 2); const p = s.sys.combat.of(b); p.guns = { fists: 1, bat: 1, bow: [1, 30] };
+  const c = [...s.wild.all].filter(c => c.k === 'stag' && alive(c)).sort((x, y) => Math.hypot(x.x - b.x, x.z - b.z) - Math.hypot(y.x - b.x, y.z - b.z))[0]; put(s, b, c.x, c.z - 14); b.bot.set('hunt', hunt, 150);
+  const ev = run(h, 80, () => { b.food = 20; }); assert.ok(ev.some(e => e.type === 'arrow'), 'arrows fly'); assert.ok((b.score.hunted || 0) >= 1, `${b.bot.say} ${b.bot.goal?.type}`); assert.ok(s.sys.craft.bagOf(b).s.some(q => q && q[0] === 'hide'), 'hide in the bag');
 });
 test('a newcomer is left alone for ten minutes', () => {
   const h = new Host({ bots: 2, cars: false }), j = h.join('a', { name: 'Asha' }), s = h.sim, a = s.get(j.id), b = s.list.find(r => r.bot); run(h, 2); assert.ok(isNew(b.bot, a)); b.bot.about(a.id).first = s.time - 601; assert.ok(!isNew(b.bot, a));
