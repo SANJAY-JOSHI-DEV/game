@@ -1,4 +1,5 @@
 // The bag, crafting list, chest and furnace screens. Drag a stack or tap it and then tap where it goes.
+import { WEAPONS } from '../../core/combat/data.js';
 import { h, icon } from '../../app/dom.js';
 import { ITEMS, RECIPES, BLOCK_ITEMS } from '../../core/craft/items.js';
 import { BAG, HOTBAR, count } from '../../core/craft/bag.js';
@@ -51,7 +52,7 @@ export class Panel {
   recipes(C, r) {
     const have = k => count(C.bagOf(r).s, k), list = Object.entries(RECIPES).map(([id, q]) => [id, q, C.possible(r, q)]).sort((a, b) => (b[2] > 0) - (a[2] > 0));
     return [h('p.cpurse', {}, h('span', {}, icon('wood'), `${r.inv.wood} wood`), h('span', {}, icon('stone'), `${r.inv.stone} stone`)), ...list.map(([id, q, n]) => {
-      const out = q.out || (q.give.wood ? 'log' : 'cobble'), title = q.out ? `${ITEMS[q.out].name}${q.n > 1 ? ` × ${q.n}` : ''}` : q.give.wood ? `Wood × ${q.give.wood}` : `Stone × ${q.give.stone}`;
+      const W = q.arm && WEAPONS[q.arm], out = q.out || (q.arm ? 'iron' : q.give.wood ? 'log' : 'cobble'), title = q.out ? `${ITEMS[q.out].name}${q.n > 1 ? ` × ${q.n}` : ''}` : W ? (q.whole ? W.name : `${W.name} rounds × ${q.n}`) : q.give.wood ? `Wood × ${q.give.wood}` : `Stone × ${q.give.stone}`;
       const need = [...Object.entries(q.need).map(([k, v]) => h(`span${have(k) >= v ? '' : '.no'}`, {}, `${v} ${nameOf(k)}`, h('small', {}, ` (${have(k)})`))), ...Object.entries(q.purse || {}).map(([k, v]) => h(`span${r.inv[k] >= v ? '' : '.no'}`, {}, `${v} ${k}`, h('small', {}, ` (${r.inv[k]})`)))];
       const pic = h('i.cslot'); slotFill(pic, [out, 1, ITEMS[out].wear]);
       return h(`div.crow${n > 0 ? '' : '.short'}`, { 'data-r': id }, pic, h('div', {}, h('b', {}, title), h('p', {}, need)), h('button.cmake', { type: 'button', disabled: n <= 0, onclick: () => { this.v.send({ t: 'c_craft', r: id, n: 1 }); this.render(); } }, 'Make'));

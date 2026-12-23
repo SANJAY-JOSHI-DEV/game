@@ -3,6 +3,7 @@
 import { BLOCKS, LEGACY, INFO, FACE, baseKind } from './blocks.js';
 import { hash, height } from './world.js';
 import { segDist } from './build.js';
+import { WEAPONS } from './combat/data.js';
 import { ITEMS, RECIPES, SMELT, SMELT_TIME, FUEL, has, stackOf, placed, rule, breakTime, dropOf, matches } from './craft/items.js';
 import { BAG, HOTBAR, BOX, empty, tidy, add, count, take, useOne, wear, move } from './craft/bag.js';
 import { lootSpots, lootFor } from './craft/loot.js';
@@ -192,12 +193,19 @@ export class Craft {
   possible(r, q) { const b = this.bagOf(r); let n = 99; for (const [k, v] of Object.entries(q.need)) n = Math.min(n, fl(count(b.s, k) / v)); for (const [k, v] of Object.entries(q.purse || {})) n = Math.min(n, fl(r.inv[k] / v)); return n; }
   make(r, id, times = 1) {
     if (!Object.hasOwn(RECIPES, id)) return no('Unknown recipe'); if (!int(times, 1, 64)) return no('Bad amount'); const q = RECIPES[id], b = this.bagOf(r); if (b.creative) return no('Creative play has everything already');
+    if (q.arm) return this.arm(r, q, times);
     let done = 0; for (; done < times && this.possible(r, q) > 0; done++) {
       const next = b.s.map(s => s && [...s]); for (const [k, v] of Object.entries(q.need)) take(next, k, v);
       if (q.out && add(next, q.out, q.n)) break; if (q.give && Object.entries(q.give).some(([k, v]) => r.inv[k] + v > PURSE)) break;
       b.s = next; for (const [k, v] of Object.entries(q.purse || {})) r.inv[k] -= v; for (const [k, v] of Object.entries(q.give || {})) r.inv[k] += v;
     }
     if (!done) return no(this.possible(r, q) > 0 ? 'Your bag is full' : 'You are missing materials'); this.touched(r); this.sim.emit({ type: 'c_made', id: r.id, k: q.out, n: q.n * done }); return yes({ made: done });
+  }
+  /** Weapons and rounds go to the belt, not into the bag. */
+  arm(r, q, times) {
+    const p = this.sim.sys.combat.of(r), b = this.bagOf(r), W = WEAPONS[q.arm]; let done = 0; if (q.whole ? p.guns[q.arm] : !p.guns[q.arm]) return no(q.whole ? 'You already have this' : `Make a ${W.name.toLowerCase()} first`);
+    for (; done < (q.whole ? 1 : times) && this.possible(r, q) > 0; done++) { const G = p.guns[q.arm]; if (G && G[1] >= W.max) break; for (const [k, v] of Object.entries(q.need)) take(b.s, k, v); if (G) G[1] = Math.min(W.max, G[1] + q.n); else p.guns[q.arm] = [q.n, 0]; }
+    if (!done) return no(this.possible(r, q) > 0 ? 'You cannot carry more rounds' : 'You are missing materials'); this.touched(r); this.sim.emit({ type: 'c_made', id: r.id, k: null, n: q.n * done, arm: q.arm }); return yes({ made: done });
   }
   // ---- creative play (solo only: a room server never sets `solo`)
   mode(r, on) { if (on && !this.solo) return no('Creative play is for solo worlds only'); const b = this.bagOf(r); b.creative = on; if (!on) { b.fly = false; r.rise = 0; } r.dig = null; r.box = null; this.touched(r); return yes(); }

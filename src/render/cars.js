@@ -26,12 +26,6 @@ function material(u) {
     emissive: 'if(is(2.)) totalEmissiveRadiance+=vec3(1.,.035,.02)*uLit.y; if(is(3.)) totalEmissiveRadiance+=vec3(1.,.93,.78)*uLit.x; if(is(9.)) totalEmissiveRadiance+=vec3(.25,.55,.7)*uLit.z;',
     ao: 'reflectedLight.indirectDiffuse*=shade*1.25; reflectedLight.indirectSpecular*=mix(.25,1.,smoothstep(.2,.8,shade)); reflectedLight.directDiffuse*=.55+.45*shade; reflectedLight.directSpecular*=smoothstep(.1,.6,shade);' });
 }
-/** Light bar and door sign of a patrol car. */
-function barKit() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#10203c'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#eef3fa'; x.font = '700 46px Barlow, Mukta, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('POLICE', 128, 35); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const lamp = (col, glow) => patch(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: glow, roughness: .3 }), { key: 'bar' }), g = new THREE.BoxGeometry(1.2, .05, .26); g.translate(0, BAR.y, BAR.z); return { base: g, dark: patch(new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: .6 }), { key: 'bar' }), lamp: new THREE.BoxGeometry(.52, .10, .22), mats: [lamp(0x123a9c, .25), lamp(0x8c1410, .25), lamp(0x2f6cff, 7), lamp(0xff2a1c, 6)], plate: new THREE.PlaneGeometry(1.15, .26), word: patch(new THREE.MeshStandardMaterial({ map: t, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 }), { key: 'bar' }), ...BAR };
-}
-const BAR = { y: 1.93, z: .12, side: .93 };
 export class Cars {
   constructor(scene, sim) {
     this.scene = scene; this.sim = sim; this.map = new Map(); this.geo = null; this.level = 'medium';
@@ -55,15 +49,10 @@ export class Cars {
       const x = lerp(c.px, c.x, k), z = lerp(c.pz, c.z, k), y = lerp(c.py, c.y, k), dir = c.pdir + wrap(c.dir - c.pdir) * k, d = Math.hypot(x - cam.x, z - cam.z, y - cam.y); if (d > L[2] + 60 || d > 420) { if (d > 460) this.drop(c.id); else if (this.map.has(c.id)) this.map.get(c.id).root.visible = false; continue; }
       const o = this.map.get(c.id) || this.make(c); if (!o.root.visible) o.fresh = true; o.root.visible = true; const lod = d < L[0] + (o.lod === 0 ? 1.5 : 0) ? 0 : d < L[1] + (o.lod === 1 ? 3 : 0) ? 1 : 2;
       if (lod !== o.lod) { o.lod = lod; o.hull.forEach((m, i) => { m.visible = i === lod; }); for (const w of o.wheels) { w.L.forEach((m, i) => { m.visible = i === lod; }); w.sp.forEach((m, i) => { m.visible = i === lod; }); } for (const a of o.axles) a.L.forEach((m, i) => { m.visible = i === lod; }); }
-      const on = c.driver || c.npc, live = on || Math.abs(c.v) + Math.abs(c.s) > .02 || c.air || o.fresh || o.moving > 0; if (live) this.ride(o, c, h, x, y, z, dir); else if (o.still) { /* parked: nothing changes */ } o.moving = on || c.air || Math.abs(c.v) > .02 ? 2 : (o.moving || 0) - h;
-      const near = d < 60, br = c.brake && on ? 1 : 0; o.u.uLit.value.set(on ? .35 + night * 5 : 0, on ? br * 2.6 + night * .45 : 0, on ? .2 + night * .5 : 0, 0); if (c.npc === 2 || o.bar) this.patrol(o, c, dt, d);
+      const on = c.driver, live = on || Math.abs(c.v) + Math.abs(c.s) > .02 || c.air || o.fresh || o.moving > 0; if (live) this.ride(o, c, h, x, y, z, dir); else if (o.still) { /* parked: nothing changes */ } o.moving = on || c.air || Math.abs(c.v) > .02 ? 2 : (o.moving || 0) - h;
+      const near = d < 60, br = c.brake && on ? 1 : 0; o.u.uLit.value.set(on ? .35 + night * 5 : 0, on ? br * 2.6 + night * .45 : 0, on ? .2 + night * .5 : 0, 0);
       if (near && dust && !c.air) { const slip = Math.abs(c.s) + (c.brake ? Math.abs(c.v) * .25 : 0), v = Math.abs(c.v); if (v > 3) { o.puff -= h * (v * .5 + slip * 3); while (o.puff < 0) { o.puff += 1; const w = o.wheels[2 + (Math.random() * 2 | 0)]; w.hub.getWorldPosition(V); dust(V.x, V.y - CAR.tyre + .05, V.z, clamp(v / 16 + slip / 6, .15, 1), dir, c.v); } } }
     }
-  }
-  /** Patrol cars carry a blue and red light bar and a word on both sides. */
-  patrol(o, c, dt, d) {
-    if (!o.bar) { const L = this.barKit ||= barKit(), b = o.bar = new THREE.Group(); b.position.y = 0; const m = new THREE.Mesh(L.base, L.dark); b.add(m); o.lamps = [0, 1].map(i => { const e = new THREE.Mesh(L.lamp, L.mats[i]); e.position.set(i ? -.29 : .29, L.y + .045, L.z); b.add(e); return e; }); for (const s of [-1, 1]) { const e = new THREE.Mesh(L.plate, L.word); e.position.set(s * L.side, .98, -.12); e.rotation.y = s * Math.PI / 2; b.add(e); } o.root.add(b); }
-    o.bar.visible = d < 170; const t = this.blinkT = (performance.now() / 1000) % 1000; const on = c.siren; o.lamps.forEach((e, i) => { const hot = on && Math.floor(t * 6 + i * 3 % 6) % 6 < 3 !== !!i; e.material = (this.barKit.mats)[i + (hot ? 2 : 0)]; });
   }
   /** Springs: the body chases the plane under the wheels, squats when it speeds up, dives when it brakes and leans out of a bend. */
   ride(o, c, h, x, y, z, dir) {

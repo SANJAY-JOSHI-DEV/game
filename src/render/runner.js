@@ -5,8 +5,8 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { patch } from './shared.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { model, json, meshes } from '../assets.js';
-import { Poses, MOVES } from '../play/city/poses.js';
-import { weapons, SUPPORT, MUZZLE } from '../play/city/guns.js';
+import { Poses, MOVES } from '../play/combat/poses.js';
+import { weapons, SUPPORT, MUZZLE } from '../play/combat/guns.js';
 import { PEOPLE, personOf } from '../core/people.js';
 export { PEOPLE };
 export const EMOTES = { wave: 'Wave', clap: 'Clap', cheer: 'Cheer', dance: 'Dance', sit: 'Sit' };
@@ -37,12 +37,12 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { 
 
 /** Shorter triangle lists over the same vertices (tools/people/lod.mjs): near, middle, far. Null when they cannot be had; the old light mesh is used then. */
 async function lists(file) {
-  await MeshoptDecoder.ready; const r = await fetch(new URL(`../../assets/city/lod/${file}.bin`, import.meta.url)); if (!r.ok) return null; const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), o = {}; for (const [name, l, count, verts, at, size] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const u = new Uint8Array(count * 4); MeshoptDecoder.decodeIndexBuffer(u, count, 4, new Uint8Array(b, 4 + n + at, size)); const w = new Uint32Array(u.buffer); (o[name] ||= { verts, l: [] }).l[l] = new THREE.BufferAttribute(verts < 65535 ? new Uint16Array(w) : w, 1); } return o;
+  await MeshoptDecoder.ready; const r = await fetch(new URL(`../../assets/fight/lod/${file}.bin`, import.meta.url)); if (!r.ok) return null; const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), o = {}; for (const [name, l, count, verts, at, size] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) { const u = new Uint8Array(count * 4); MeshoptDecoder.decodeIndexBuffer(u, count, 4, new Uint8Array(b, 4 + n + at, size)); const w = new Uint32Array(u.buffer); (o[name] ||= { verts, l: [] }).l[l] = new THREE.BufferAttribute(verts < 65535 ? new Uint16Array(w) : w, 1); } return o;
 }
 /** first = [person, big]: someone to start fetching right away, beside everything else. */
 export async function loadCast(first) {
   const got = new Map(), person = (i, big) => { const f = PEOPLE[i].file + (big ? '' : '_s'); let p = got.get(f); if (!p) { p = model(`people/${f}.glb`); got.set(f, p); p.catch(() => got.delete(f)); } return p; }; if (first) person(...first).catch(() => {});
-  const [m, f, mj, fj, tools, fm, ff] = await Promise.all([model('people/moves_m.glb'), model('people/moves_f.glb'), json('people/moves_m.json'), json('people/moves_f.json'), meshes('props/tools.glb'), model('city/fight_m.glb'), model('city/fight_f.glb')]);
+  const [m, f, mj, fj, tools, fm, ff] = await Promise.all([model('people/moves_m.glb'), model('people/moves_f.glb'), json('people/moves_m.json'), json('people/moves_f.json'), meshes('props/tools.glb'), model('fight/fight_m.glb'), model('fight/fight_f.glb')]);
   // The jump from the fighting set replaces the older keyed one; it follows the same clock.
   for (const [a, b] of [[m, fm], [f, ff]]) { const i = a.animations.findIndex(c => c.name === 'jump'), n = b.animations.find(c => c.name === 'leap'); if (i >= 0 && n) { a.animations[i] = n; n.name = 'jump'; } }
   const cast = { m: { clips: m.animations, meta: mj, fight: fm.animations }, f: { clips: f.animations, meta: fj, fight: ff.animations }, tools: { ...weapons() }, mats: new Map(), lists: new Map() }; for (const t of tools) cast.tools[t.name.replace(/_\d+$/, '')] = t;

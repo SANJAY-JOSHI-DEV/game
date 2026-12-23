@@ -13,7 +13,7 @@ export function pack(sim, e) {
 }
 const plain = ({ id, owner, kind, pts, closed, levels, tone, hp }) => ({ id, owner, kind, pts, closed, levels, tone, hp });
 /** Events only the person they are about needs, and events that person already plays by prediction. */
-const PRIVATE = new Set(['goal', 'gift', 'alarm', 'cash', 'wanted', 'busted', 'bought', 'job', 'jobdone', 'jobfail', 'crate']), PREDICTED = new Set(['jump', 'climb', 'land', 'act', 'crash', 'swing', 'shot', 'roll', 'reload']);
+const PRIVATE = new Set(['goal', 'gift', 'alarm']), PREDICTED = new Set(['jump', 'climb', 'land', 'act', 'crash', 'swing', 'shot', 'roll', 'reload']);
 /** Moments of a fight: only sent to people near by, and not kept for phones that come back later. */
 const BRIEF = new Set(['swing', 'shot', 'roll', 'reload', 'hurt', 'spared']);
 
@@ -29,7 +29,7 @@ export class Room {
   }
   balls(all) { const o = []; for (const b of this.sim.balls.values()) if (all || Math.abs(b.x - b.sx) + Math.abs(b.y - b.sy) + Math.abs(b.z - b.sz) > .01) { b.sx = b.x; b.sy = b.y; b.sz = b.z; o.push([b.id, r2(b.x), r2(b.y), r2(b.z)]); } return o; }
   /** Cars that moved, turned or changed driver since the last report. */
-  cars(all) { const o = []; for (const c of this.sim.cars.values()) { if (c.npc) { c.sent = null; continue; } const q = [c.id, r2(c.x), r2(c.y), r2(c.z), r2(c.dir), r2(c.v), r2(c.s), r2(c.steer), (c.air ? 1 : 0) | (c.brake ? 2 : 0) | (c.hand ? 4 : 0), c.driver || 0], k = q.join(); if (all || k !== c.sent) o.push(q); if (!all) c.sent = k; } return o; }
+  cars(all) { const o = []; for (const c of this.sim.cars.values()) { const q = [c.id, r2(c.x), r2(c.y), r2(c.z), r2(c.dir), r2(c.v), r2(c.s), r2(c.steer), (c.air ? 1 : 0) | (c.brake ? 2 : 0) | (c.hand ? 4 : 0), c.driver || 0], k = q.join(); if (all || k !== c.sent) o.push(q); if (!all) c.sent = k; } return o; }
   me(r) { return { sys: this.sim.sys.net(r), inv: r.inv, goal: r.goal, score: r.score, contest: r.contest && { t: r2(r.contest.t), held: !!r.contest.held }, tool: r.tool, x: r2(r.x), y: r2(r.y), z: r2(r.z), dir: r2(r.dir), car: r.car ? (c => [c.id, r2(c.v), r2(c.s), r2(c.steer), Math.round(c.dir * 1e3) / 1e3])(this.sim.cars.get(r.car)) : undefined }; }
   message(session, m) {
     const c = this.on.get(session); if (!c || !m || typeof m !== 'object') return; if (--c.budget < 0) { if (c.budget < -400) this.drop(session, 'flood'); return; }

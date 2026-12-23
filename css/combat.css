@@ -1,4 +1,4 @@
-/* Buttons and signs of the city side. With a weapon in the hand the right thumb gets its own set: Fire takes the place of the camera stick
+/* Buttons and signs of fighting. With a weapon in the hand the right thumb gets its own set: Fire takes the place of the camera stick
    (dragging it still turns the view), Aim that of Build, Roll that of Action. Everything else stays where it is. */
 #gPill,#cFire,#cAim,#cRoll{position:absolute!important;touch-action:none}
 #gPill{right:0;bottom:calc(220px*var(--s));height:calc(46px*var(--s));display:flex;border-radius:calc(14px*var(--s));background:var(--glass2);border:1.5px solid var(--line);overflow:visible;opacity:var(--o,1)}
@@ -17,21 +17,13 @@
 .nostick .acts #cFire{width:calc(98px*var(--s));height:calc(98px*var(--s))}
 #take{bottom:calc(276px*var(--s))}
 :root.left #cFire,:root.left #gPill{right:auto;left:0}:root.left #cAim,:root.left .melee #cRoll{right:auto;left:calc(112px*var(--s))}:root.left #cRoll{right:auto;left:calc(18px*var(--s))}:root.left .nostick #cAim{left:calc(78px*var(--s))}:root.left .nostick #cRoll{left:0}
-/* health, money, stars; the mission line takes the place of the goal */
+/* health */
 #vital{position:absolute;left:var(--l);top:calc(var(--t) + 107px*var(--s));display:flex;align-items:center;gap:10px;height:22px;transform:scale(var(--s));transform-origin:0 0;font:700 17px/1 var(--cap);font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}
-#vital .hp{display:flex;align-items:center;gap:6px}#vital .hp i{display:block;width:84px;height:9px;border-radius:5px;background:rgba(8,10,12,.62);box-shadow:0 0 0 1.5px rgba(255,255,255,.42);overflow:hidden}#vital .hp i u{display:block;height:100%;width:100%;background:var(--good);transform-origin:0 50%;transition:transform .2s}#vital .hp.mid i u{background:var(--hot)}#vital .hp.bad i u{background:#ff5a45}#vital .cash{color:#cfeec0}
-#vital .stars{display:flex;gap:1px}#vital .stars svg{width:18px;height:18px;fill:rgba(10,12,15,.5);stroke:rgba(255,255,255,.55);stroke-width:1.5}#vital .stars svg.on{fill:var(--hot);stroke:#fff}#vital .stars.hid svg.on{animation:cblink 1s infinite}@keyframes cblink{50%{opacity:.35}}
+#vital .hp{display:flex;align-items:center;gap:6px}#vital .hp i{display:block;width:84px;height:9px;border-radius:5px;background:rgba(8,10,12,.62);box-shadow:0 0 0 1.5px rgba(255,255,255,.42);overflow:hidden}#vital .hp i u{display:block;height:100%;width:100%;background:var(--good);transform-origin:0 50%;transition:transform .2s}#vital .hp.mid i u{background:var(--hot)}#vital .hp.bad i u{background:#ff5a45}
 #vital .safe{color:#9fd4ff;font-size:15px}
 .goal{top:calc(var(--t) + 134px*var(--s))!important}#feed{top:calc(var(--t) + 184px*var(--s))}#stats{top:calc(var(--t) + 184px*var(--s))}
-#quest{position:absolute;left:var(--l);top:calc(var(--t) + 134px*var(--s));width:min(262px,62vw);text-align:left;font-weight:700;font-size:calc(13.5px*var(--tx));line-height:1.22;display:grid;gap:4px;padding:0;text-shadow:inherit}
-#quest>span:first-child{display:flex;justify-content:space-between;gap:10px;font:700 calc(17px*var(--tx))/1.1 var(--cap);color:var(--hot)}#quest time{color:#fff;font-variant-numeric:tabular-nums}#quest time.late{color:var(--bad)}
-.onjob .goal{display:none!important}.off #quest,.off #vital,.off #card,.editing #quest,.editing #card{display:none}
-/* the start card stands in the column of messages (#notes), so nothing is ever drawn behind it */
-#notes>#card{order:1;width:min(286px,100%)!important;box-sizing:border-box;padding:11px 12px;border-radius:14px;background:var(--glass2);border:1.5px solid rgba(255,185,56,.6);display:grid;gap:8px;text-shadow:none;pointer-events:auto;text-align:left;overflow:visible}
+.off #vital{display:none}
 #notes>#msg{order:0}#notes>#prompt{order:2}#notes>#hint{order:3}
-#card[hidden]{display:none!important}
-#card header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:700 calc(21px*var(--tx))/1.05 var(--cap)}#card header b{color:#cfeec0}#card p{font-size:calc(14px*var(--tx));line-height:1.25;color:var(--dim)}#card .btn.go{min-height:50px;font-size:calc(20px*var(--tx))}
-#job{position:absolute;left:0;top:0;display:grid;justify-items:center;color:var(--hot);font:700 15px/1 var(--cap);pointer-events:none}#job::before{content:"";width:15px;height:15px;margin:4px;transform:rotate(45deg);background:var(--hot);border:2px solid #14110a;border-radius:3px}
 /* hits */
 #hurt{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(176,34,20,.62) 118%);z-index:3}
 #from{position:absolute;left:50%;top:50%;width:min(56vw,56vh);height:min(56vw,56vh);margin:calc(min(56vw,56vh)/-2);opacity:0;pointer-events:none}#from::before{content:"";position:absolute;left:50%;top:0;width:74px;height:16px;margin-left:-37px;border-radius:50% 50% 0 0/100% 100% 0 0;border-top:6px solid #ff5a45;filter:drop-shadow(0 0 3px rgba(0,0,0,.6))}
@@ -39,27 +31,17 @@
 #lock{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px;border-radius:50%;border:2px solid rgba(255,120,95,.95);box-shadow:0 0 0 1px rgba(0,0,0,.4);pointer-events:none}
 #ko{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;text-align:center;background:rgba(9,11,14,.5);pointer-events:none;z-index:5;text-shadow:0 2px 10px #000}#ko b{font:italic 800 clamp(44px,11vw,84px)/.9 var(--cap);text-transform:uppercase}#ko span{font-weight:700;max-width:30ch}
 .hpbar{position:absolute;left:0;top:0;width:46px;height:5px;margin-left:-23px;border-radius:3px;background:rgba(8,10,12,.7);box-shadow:0 0 0 1px rgba(255,255,255,.35);overflow:hidden}.hpbar i{display:block;height:100%;background:#ff7a5c;transform-origin:0 50%}
-/* weapon stall */
-.wares{display:grid;gap:8px}.ware{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 12px;padding:10px 12px;border-radius:12px;background:var(--faint)}.ware .i{width:34px;height:34px;grid-row:1/3}.ware b{font:700 calc(19px*var(--tx))/1.1 var(--cap)}.ware small{color:var(--dim);grid-column:2;line-height:1.25}.ware .btn{grid-column:3;grid-row:1/3;flex:none;min-width:96px;font-size:calc(17px*var(--tx))}
 .keyhint{display:none}@media (hover:hover) and (pointer:fine){.keyhint{display:block;position:absolute;right:6px;top:4px;font:600 11px/1 var(--cap);opacity:.7}}
-@media (orientation:landscape){#vital{left:calc(var(--l) + 216px*var(--s));top:var(--t)}#quest{left:calc(var(--l) + 216px*var(--s));top:calc(var(--t) + 27px*var(--s));width:min(250px,30vw)}.goal{top:calc(var(--t) + 108px*var(--s))!important}#feed,#stats{top:calc(var(--t) + 156px*var(--s))}.me{max-width:208px}.me .land{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#take{bottom:calc(162px*var(--s))}#card p{font-size:13px}}
-#notes:has(>#card:not([hidden]))>#hint,#notes:has(>#card:not([hidden]))>#prompt{display:none!important}
+@media (orientation:landscape){#vital{left:calc(var(--l) + 216px*var(--s));top:var(--t)}.goal{top:calc(var(--t) + 108px*var(--s))!important}#feed,#stats{top:calc(var(--t) + 156px*var(--s))}.me{max-width:208px}.me .land{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#take{bottom:calc(162px*var(--s))}}
 /* a weapon in the hand: the tool row steps aside, the weapon button brings it back */
 .armed .foot,.armed .foot *{visibility:hidden!important;pointer-events:none!important}
 /* messages start below health and goal */
 #hud:not(.editing) #notes{top:calc(var(--t) + 186px*var(--s))}
-:root.crafting #vital,:root.crafting #quest,:root.crafting #card{display:none!important}
+:root.crafting #vital{display:none!important}
 :root.crafting #hud:not(.editing) #notes{top:calc(var(--t) + 108px*var(--s))}
-@media (orientation:landscape){#hud:not(.editing) #notes{top:calc(var(--t) + 28px*var(--s))}#hud.onjob:not(.editing) #notes{top:calc(var(--t) + 92px*var(--s))}
+@media (orientation:landscape){#hud:not(.editing) #notes{top:calc(var(--t) + 28px*var(--s))}
   :root.crafting #hud:not(.editing) #notes{top:calc(var(--t) + 56px)}}
-@media (orientation:portrait) and (max-height:700px){#card p{display:none}#notes>#card{gap:5px;padding:8px 10px!important}#card .btn.go{min-height:40px}}
-@media (orientation:landscape) and (max-height:400px){#card p{display:none}#notes>#card{gap:5px}#card .btn.go{min-height:42px}}
 
 @media (orientation:landscape) and (max-width:620px){#hud:not(.editing) .mats{display:none}}
-@media (orientation:portrait) and (max-width:360px){#notes>#card{align-self:flex-start;width:214px!important}}
-@media (orientation:landscape) and (max-width:620px){
-  #hud:has(#card:not([hidden])) .zoom{visibility:hidden}
-  #hud:not(.editing) #notes:has(>#card:not([hidden])){left:calc(var(--l) + 222px*var(--s));right:calc(var(--r) + 130px);top:calc(var(--t) + 60px)}
-  #notes:has(>#card:not([hidden]))>#msg:not(.on){display:none!important}}
 @media (orientation:portrait) and (max-height:600px){#take{right:calc(60px*var(--s))}:root.left #take{right:auto;left:calc(60px*var(--s))}}
 @media (orientation:portrait) and (max-height:600px){#hud:not(.editing) #notes{top:calc(var(--t) + 174px*var(--s));gap:2px}#notes #hint,#notes #prompt{font-size:calc(12px*var(--tx));-webkit-line-clamp:2;line-height:1.15}#notes #msg{font-size:calc(17px*var(--tx))}}

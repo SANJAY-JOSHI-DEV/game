@@ -19,3 +19,6 @@ Rules: 114 tests, three runs without a failure. Browser checks on phone-sized sc
 - In online rooms a placed block appears after the server answers.
 - The forest light is flat, tree trunks are plain, dry grass can show as orange spots.
 - Online rooms need the server in [ONLINE.md](ONLINE.md); the public page has none.
+
+## 0.7.1: only survival and land
+Walkers, police, traffic, missions, money and shops are gone; a separate city game may use them later (history: commit `9a19ae4`). Fighting stays: fists, bat, pistol, rifle, roll, knock-out. Rounds and the rifle are now crafted from the bag (iron, coal, planks). Saves of 0.7.0 load; the money in them is dropped.

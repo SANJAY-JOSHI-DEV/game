@@ -3,7 +3,7 @@ import { STEP, wrap, HOME_R, CONTEST } from './sim.js';
 import { hash, common, place } from './world.js';
 import { Nav } from './path.js';
 import { intent, isHindi, line, findPlace, taskWord, areaText, TALKS } from './chat.js';
-import { sees } from './city/space.js';
+import { sees } from './combat/space.js';
 import { outline, PIECES, perimeter } from './build.js';
 export const BOT_NAMES = ['Rowan', 'Isla', 'Kestrel', 'Bram', 'Juniper', 'Orin', 'Sable', 'Wren', 'Tamsin', 'Flint', 'Maren', 'Aldo'];
 /** Temperament: how much each bot likes to expand, build and raid, and which shape its walls take. */
@@ -50,10 +50,10 @@ export class Bot {
   }
   // ---- fighting: only against someone who hit them or keeps taking their land, and only for a while
   /** Hurt by somebody. Bots never pick on people who left them alone. */
-  hit(r, sim, by) { if (!by || by.role || by.bot && this.k.raid < .1) return; this.wronged(by, 1); this.start(r, sim, by, 26); }
+  hit(r, sim, by) { if (!by || by.bot && this.k.raid < .1) return; this.wronged(by, 1); this.start(r, sim, by, 26); }
   start(r, sim, by, sec) { this.foe = by.id; if (this.goal?.type !== 'fight') { this.path = null; this.goal = { type: 'fight', who: by.id }; } this.goal.until = sim.time + sec; this.wait = 0; }
   fight(r, sim, g) {
-    this.say = 'Fighting'; g.t = 0; const C = sim.sys.city, p = sim.get(g.who), q = C.of(r), stop = () => { this.goal = null; this.foe = null; this.path = null; r.alarm = null; sim.command(r.id, { t: 'weapon', w: null }); this.stop(r); }; if (!p?.online || p.ko || sim.time > g.until || C.of(p).safe > sim.time) { stop(); return; } const d = Math.hypot(p.x - r.x, p.z - r.z), a = Math.atan2(p.x - r.x, p.z - r.z); if (d > 75) { stop(); return; }
+    this.say = 'Fighting'; g.t = 0; const C = sim.sys.combat, p = sim.get(g.who), q = C.of(r), stop = () => { this.goal = null; this.foe = null; this.path = null; r.alarm = null; sim.command(r.id, { t: 'weapon', w: null }); this.stop(r); }; if (!p?.online || p.ko || sim.time > g.until || C.of(p).safe > sim.time) { stop(); return; } const d = Math.hypot(p.x - r.x, p.z - r.z), a = Math.atan2(p.x - r.x, p.z - r.z); if (d > 75) { stop(); return; }
     if (q.hp < 22) { g.run = true; this.go(r, sim, r.home.x + 2, r.home.z + 2, 2, true); if (!this.goal) this.goal = g; return; }
     if (sim.tick % 9 === 0) g.see = d < 60 && sees(sim, r, p); const G = q.guns.pistol, armed = C.of(p).w === 'pistol' || C.of(p).w === 'rifle' || p.car, want = G && G[0] + G[1] > 0 && (armed || g.hot) && d > 3 ? 'pistol' : this.k.raid > .2 ? 'bat' : 'fists'; if (q.w !== want) { if (sim.time > (g.swap || 0)) { g.swap = sim.time + 1; sim.command(r.id, { t: 'weapon', w: want }); } }
     if (q.w === 'pistol' && g.see && d < 24) { this.stop(r); this.path = null; r.miss = .035 + Math.min(.09, d * .003) + p.speed * .008; if (sim.time > (g.next || 0)) { g.next = sim.time + .75 + this.rnd() * .9; sim.command(r.id, { t: 'attack', a, p: 0, id: p.id }); } r.face2 = a; r.turnT = sim.time + .3; return; }
