@@ -68,7 +68,7 @@ def logs(M,rooms,w,holes,O,I,t,y0,y1,par,ends):
     """Round logs with crossing ends; every second course sits half a log higher so the corners notch."""
     d=.245;L=O.L-2*t;off=0 if par else d/2;y=y0+off-(d/2 if par else 0)+d/2-.02;C=lambda x,yy: O.at(x+0,yy,-t);tint=(1.45,1.12,.86)
     if Q[0]:
-        for s_,H in((O,holes[0]),(I,holes[1])): boards(M,s_,y0,y1,H,WOOD,TINTF['log'],flat=PLANKH)
+        for s_,H in((O,holes[0]),(I,holes[1])): boards(M,s_ if s_ is O or Q[0]==2 else Side(I.at(0,0,.05),I.S,I.L),y0,y1,H,WOOD,TINTF['log'],flat=PLANKH)   # the inner plane also casts the shadow: in front of the round logs, else the sun draws lines on them
         if Q[0]==1:
             for x in(t,O.L-t): 
                 for k in range(int((y1-y0)/.49)): rod(M,[C(x-ends if x<1 else x,y0+.2+k*.49),C(x if x<1 else x+ends,y0+.2+k*.49)],.115,WOOD,tint,6)
@@ -387,6 +387,7 @@ def floors(M,P,C):
             for i in range(n): v=v0+(i+.5)*(v1-v0)/n;yy=y+(f['y2']-y)*(i+.5)/n;beam(M,(u0+rnd(-.05,.03),yy-.02,v),(u1+rnd(-.03,.05),yy-.02,v),.155,.04,WOOD,jit(tn,.18))
             for u in(u0+.15,u1-.15): beam(M,(u,y-.12,v0),(u,f['y2']-.12,v1),.1,.16,WOOD,jit(OLD))
             continue
+        if y>1.5: face(M,(u0,y-.045,v0),(1,0,0),(0,0,1),u1-u0,v1-v0,WOOD,(.5,.43,.36))   # no light through the gaps from below
         along=(u1-u0)>=(v1-v0) or inside
         if along and not (not inside and v1-v0<2.6 and u1-u0>3):
             for a,b,cut in spans(v1-v0,0,1,[],9):

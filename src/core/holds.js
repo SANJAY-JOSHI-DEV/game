@@ -68,6 +68,7 @@ export const PLANS = {
   tower: plan((P, put) => {
     const g = 1.8, up = 5.5; P.rock = [-4.7, -4.7, 4.7, 4.7, g]; P.floors.push({ u0: -4.9, v0: -4.9, u1: 4.9, v1: 4.9, y: g, look: 'none' }, ramp(-1, 4.6, 1, 8.2, g, 0, 'v', false));
     for (const s of [-1, 1]) { P.walls.push(wall(s * 4.8, -4.8, s * 4.8, 4.8, 0, g - .1, .1, [], 'none'), wall(s * 1.05, 4.8, s * 4.8, 4.8, 0, g - .1, .1, [], 'none'), wall(s * 1.05, 4.6, s * 1.05, 6.4, 0, 1, .05, [], 'none')); } P.walls.push(wall(-4.8, -4.8, 4.8, -4.8, 0, g - .1, .1, [], 'none'));
+    P.walls.push(wall(-6, -3.12, -6, -3.12, 0, 1, .32, [], 'none'), wall(-5.95, -.96, -5.95, -.96, 0, 1, .28, [], 'none'));   // the two high boulders
     room(P, -2.3, -2.3, 2.3, 2.3, { f: g + .12, h: 3.2, t: .22, look: 'stone', front: [door(-.7, 1.3)], back: [win(0, .5, 1.2, 2.1)], left: [win(0, .5, 1.2, 2.1)] });
     P.floors.push(ramp(2.6, -2.6, 3.75, 2.4, 4.1, g, 'v'), { u0: 2.6, v0: -3.75, u1: 3.75, v1: -2.6, y: 4.1, up: true, look: 'planks' }, ramp(-.4, -3.75, 2.6, -2.6, up, 4.1, 'u'), { u0: -2.9, v0: -3.75, u1: -.4, v1: -2.6, y: up, up: true, look: 'planks' }, { u0: -2.9, v0: -2.6, u1: 2.6, v1: 2.9, y: up, up: true, look: 'planks' });
     P.walls.push(wall(3.2, -2.6, 3.2, 0, g, 2.85, .5, [], 'none'), wall(-2.6, -3.2, 2.6, -3.2, g, 3.8, .3, [], 'none')); rail(P, 3.75, -3.75, 3.75, -2.4, 4.1); rail(P, 3.75, -2.4, 3.75, .4, 3.6); rail(P, 3.75, .4, 3.75, 2, 2.4, .8); rail(P, 1, -3.75, 3.75, -3.75, 4.1); rail(P, -2.9, -3.75, 1, -3.75, up - .3, 1.2);
