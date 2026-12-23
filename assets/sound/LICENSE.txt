@@ -1,0 +1,96 @@
+The game sounds in this folder are cut, filtered and packed (tools/sound) from these recordings.
+Every one is published under Creative Commons Zero 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+No attribution is required; the authors are named with thanks.
+
+100 CC0 metal and wood SFX - rubberduck - CC0
+  https://opengameart.org/content/100-cc0-metal-and-wood-sfx
+100 CC0 SFX - rubberduck - CC0
+  https://opengameart.org/content/100-cc0-sfx
+100 CC0 SFX #2 - rubberduck - CC0
+  https://opengameart.org/content/100-cc0-sfx-2
+12 wet towel hitting/falling/punching floor sounds - qubodup - CC0
+  https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds
+15 vocal male strain/hurt/pain/jump sounds - qubodup - CC0
+  https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds
+37 hits/punches - Independent.nu - CC0
+  https://opengameart.org/content/37-hitspunches
+40 CC0 water / splash / slime SFX - rubberduck - CC0
+  https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+50 RPG sound effects - Kenney - CC0
+  https://opengameart.org/content/50-rpg-sound-effects
+75 CC0 breaking / falling / hit sfx - rubberduck - CC0
+  https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+80 CC0 RPG SFX - rubberduck - CC0
+  https://opengameart.org/content/80-cc0-rpg-sfx
+85 Short music jingles - Kenney - CC0
+  https://opengameart.org/content/85-short-music-jingles
+Ambient Bird Sounds - isaiah658 - CC0
+  https://opengameart.org/content/ambient-bird-sounds
+Car engine start 01 - looneybits - CC0
+  https://opengameart.org/content/car-engine-start-01
+Car Sound Effects Pack (Low Quality) - GGBotNet - CC0
+  https://opengameart.org/content/car-sound-effects-pack-low-quality
+Car_door_SFX - looneybits - CC0
+  https://opengameart.org/content/cardoorsfx
+CC0 Nature, Rain & Water Ambiences (11 Long Field Recordings · 52 min) - yorgen - CC0
+  https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min
+Crash Collision - qubodup - CC0
+  https://opengameart.org/content/crash-collision
+Different steps on wood, stone, leaves, gravel and mud - TinyWorlds - CC0
+  https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud
+Door Open, Door Close Set - qubodup - CC0
+  https://opengameart.org/content/door-open-door-close-set
+equipment clicks III - LFA - CC0
+  https://opengameart.org/content/equipment-clicks-iii
+Fantozzi's Footsteps (Grass/Sand & Stone) - Fantozzi - CC0
+  https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+Female Hurt Grunts & Groans - Nocturnal_Vanguard - CC0
+  https://opengameart.org/content/female-hurt-grunts-groans
+Female RPG Voice Starter Pack - cicifyre - CC0
+  https://opengameart.org/content/female-rpg-voice-starter-pack
+Gun reload sounds - SpringySpringo - CC0
+  https://opengameart.org/content/gun-reload-sounds
+Horse Trotting - EZduzziteh - CC0
+  https://opengameart.org/content/horse-trotting
+Interface Sounds - Kenney - CC0
+  https://opengameart.org/content/interface-sounds
+open chest SFX - Oiboo - CC0
+  https://opengameart.org/content/open-chest-sfx
+racing car engine sound loops - domasx2 - CC0
+  https://opengameart.org/content/racing-car-engine-sound-loops
+Shovel Sound - themightyglider - CC0
+  https://opengameart.org/content/shovel-sound
+SuperTuxKart sound effects - Scribe - CC0
+  https://opengameart.org/content/supertuxkart-sound-effects
+Swishes Sound Pack - artisticdude - CC0
+  https://opengameart.org/content/swishes-sound-pack
+The Free Firearm Sound Library - Ben Jaszczak, et al. - CC0
+  https://opengameart.org/content/the-free-firearm-sound-library
+tree chop fall thud - kheetor - CC0
+  https://opengameart.org/content/tree-chop-fall-thud
+UI Sound Effects (Button Clicks, User Feedback, Notifications) - Robin Lamb - CC0
+  https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications
+Various Sound Effects - Spring Spring - CC0
+  https://opengameart.org/content/various-sound-effects-0
+Wind - IgnasD - CC0
+  https://opengameart.org/content/wind
+horse neigh shortened.wav - shadoWisp - CC0 (freesound.org sound 269571)
+  https://cdn.freesound.org/previews/269/269571_4564240-hq.mp3
+Horse Snort.wav - black_trillium - CC0 (freesound.org sound 397236)
+  https://cdn.freesound.org/previews/397/397236_4889106-hq.mp3
+cows_mooing_mono_4824.wav - Mystikuum - CC0 (freesound.org sound 401636)
+  https://cdn.freesound.org/previews/401/401636_1643758-hq.mp3
+Horse(snort)_3.wav - o_ciz - CC0 (freesound.org sound 475483)
+  https://cdn.freesound.org/previews/475/475483_7009965-hq.mp3
+Horse - poodaddy69 - CC0 (freesound.org sound 521246)
+  https://cdn.freesound.org/previews/521/521246_8923841-hq.mp3
+Cow Moo 2 - invertedturtle - CC0 (freesound.org sound 546479)
+  https://cdn.freesound.org/previews/546/546479_11588763-hq.mp3
+Cow Moo - invertedturtle - CC0 (freesound.org sound 546481)
+  https://cdn.freesound.org/previews/546/546481_11588763-hq.mp3
+horse.mp3 - 3bagbrew - CC0 (freesound.org sound 59569)
+  https://cdn.freesound.org/previews/59/59569_571436-hq.mp3
+Deer_chucker_call_s - ferventtorpor - CC0 (freesound.org sound 696777)
+  https://cdn.freesound.org/previews/696/696777_9391615-hq.mp3
+Moo 3 - Moo Moo the Cow - manofham - CC0 (freesound.org sound 700380)
+  https://cdn.freesound.org/previews/700/700380_13818935-hq.mp3
