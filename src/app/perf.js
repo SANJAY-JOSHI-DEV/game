@@ -5,21 +5,22 @@ const snap = hz => RATES.find(r => Math.abs(hz - r) < r * .035) || Math.round(hz
 export class Pace {
   constructor(set, view) { this.s = set; this.v = view; this.dts = []; this.hz = 60; this.last = 0; this.next = 0; this.ft = 16.7; this.raf = []; this.cpu = 0; this.lastRaf = 0; this.probe = 0; this.odd = 0; this.start(); }
   /** Adaptive state: d = draw every d-th step of the target, wait/waitD = quiet time before trying more pixels / more frames again. */
-  start() { this.d = 1; this.n = this.late = this.bad = this.good = this.slow = 0; this.wait = 8; this.waitD = 30; this.since = 99; this.up = ''; }
+  start() { this.d = 1; this.n = this.late = this.bad = this.good = this.slow = 0; this.wait = 12; this.waitD = 30; this.since = 99; this.up = ''; }
   /** Target in frames per second, or 0 for "as fast as the screen refreshes". */
   get target() { if (this.s.get('saver')) return 30; const f = this.s.get('fps'); return f === 'auto' ? 0 : f; }
   /** What is really aimed for now: the target, or an even share of it (120, 60, 40, 30) so that every frame stays equally long. */
   get goal() { return Math.min(this.target || this.hz, this.hz) / this.d; }
   screen(t) {
     if (this.lastRaf) { this.raf.push(t - this.lastRaf); if (this.raf.length > 90) this.raf.shift(); } this.lastRaf = t;
-    if (this.probe && !--this.probe) { const h = snap(1000 / Math.max(2, Math.min(...this.raf.slice(-4)))); if (h < this.hz * .9) { this.hz = Math.max(30, h); this.start(); } this.raf = []; return; }
-    if (this.raf.length > 40 && !(this.k = (this.k || 0) + 1 & 31)) { const s = [...this.raf].sort((a, b) => a - b), h = snap(1000 / Math.max(2, s[s.length >> 2])); if (h > this.hz * 1.04) { this.hz = h; this.odd = 0; }
+    if (this.probe && !--this.probe) { const s = this.raf.slice(-5).sort((a, b) => a - b), h = snap(1000 / Math.max(2, s[1])); if (h < this.hz * .9 || h > this.hz * 1.04) { this.hz = Math.max(30, h); this.start(); } this.raf = []; return; }
+    if (this.raf.length > 40 && !(this.k = (this.k || 0) + 1 & 31)) { const s = [...this.raf].sort((a, b) => a - b), h = snap(1000 / Math.max(2, s[s.length >> 2])); if (!this.known) { this.known = true; this.probe = 7; } else if (h > this.hz * 1.04) { this.hz = h; this.odd = 0; }
+      // (the very first time it always rests once: a fast screen looks slow when every frame is late)
       // every refresh looks slower than the screen should be: either each frame is late or the phone lowered its refresh rate. Resting for a few refreshes tells which.
       else if (h < this.hz * .9 && s[s.length * .9 | 0] < s[s.length >> 3] * 1.2) { if (++this.odd > 2) { this.odd = -20; this.probe = 6; } } else if (this.odd > 0) this.odd = 0; }
   }
   /** Called on every screen refresh; true when a frame should be drawn now. */
   due(t) { this.screen(t); if (this.probe) return false; const T = this.goal; if (T >= this.hz * .97) return true; const step = 1000 / T; if (t < this.next - Math.min(1.5, 250 / this.hz)) return false; this.next = Math.max(this.next + step, t - step); return true; }
-  frame(t, work) { if (this.last) { const d = Math.min(400, t - this.last); this.ft += (d - this.ft) * .08; this.dts.push(d); if (this.dts.length > 120) this.dts.shift(); this.n++; if (d > 1350 / this.goal) this.late++; } this.last = t; this.cpu += (work - this.cpu) * .1; }
+  frame(t, work) { if (this.last) { const d = Math.min(400, t - this.last); this.ft += (d - this.ft) * .08; this.dts.push(d); if (this.dts.length > 120) this.dts.shift(); this.n++; if (d > (Math.ceil(this.hz / this.goal - .03) + .5) * 1000 / this.hz) this.late++; } this.last = t; this.cpu += (work - this.cpu) * .1; }
   reset() { this.last = this.lastRaf = 0; this.next = 0; this.raf = []; this.start(); }
   get fps() { const d = this.dts.slice(-60); return d.length ? 1000 * d.length / d.reduce((a, b) => a + b, 0) : 0; }
   get low() { const d = [...this.dts].sort((a, b) => b - a); return d.length > 20 ? 1000 / d[Math.floor(d.length * .02)] : 0; }
@@ -31,7 +32,7 @@ export class Pace {
   adapt() {
     const v = this.v; if (!this.s.get('adapt')) { if (v.scale !== 1 || this.d !== 1) { this.start(); this.size(1); } return; }
     const step = 1000 / this.goal; if (this.n < Math.max(30, this.goal * .6)) return; const miss = this.late / this.n, g = v.gpuMs || 0; this.n = this.late = 0; this.since++;
-    if (miss > .15) {
+    if (miss > .08) {
       this.good = 0; if (++this.bad < 2) return; this.bad = 0; if (this.since < 6) { if (this.up === 'd') this.waitD = Math.min(480, this.waitD * 2); else if (this.up) this.wait = Math.min(240, this.wait * 2); } this.up = '';
       const brake = this.cpu > step * .8 || (g && g < step * .6);
       if (!brake && v.scale > MIN) this.size(v.scale * (g ? Math.min(.94, Math.max(.75, Math.sqrt(step * .85 / g))) : .92));
@@ -39,7 +40,7 @@ export class Pace {
       else if (++this.slow > 5) { this.slow = 0; if (this.s.lighter()) { this.start(); this.size(1); } }
     } else if (miss < .04) {
       this.bad = 0; this.good++;
-      if (v.scale < 1) { if (this.good >= this.wait && (!g || g * 1.12 < step * .85)) { this.good = 0; this.since = 0; this.up = 's'; this.size(v.scale * 1.07); } }
+      if (v.scale < 1) { if (this.good >= this.wait && (!g || g * 1.14 < step * .78)) { this.good = 0; this.since = 0; this.up = 's'; this.size(v.scale * 1.07); } }
       else if (this.d > 1 && this.good >= this.waitD && Math.max(this.cpu, g) < step * (this.d - 1) / this.d * (g ? .8 : .6)) { this.good = 0; this.since = 0; this.up = 'd'; this.d--; }
     } else { this.bad = 0; this.good = Math.max(0, this.good - 1); }
   }

@@ -25,7 +25,7 @@ export class Terrain {
         if(rk>.02){ vec3 b=pow(abs(N0),vec3(6.)); b/=b.x+b.y+b.z; vec3 r=vW*mix(.21,.021,smoothstep(120.,900.,dist)); vec3 rx=dFdx(r),ry=dFdy(r); float w=rk;
           if(b.x>.05)addLayer(3.,w*b.x,r.zy,rx.zy,ry.zy,a,n,s); if(b.y>.05)addLayer(3.,w*b.y,r.xz,rx.xz,ry.xz,a,n,s); if(b.z>.05)addLayer(3.,w*b.z,r.xy,rx.xy,ry.xy,a,n,s); }
         a/=max(s,1e-4); n/=max(s,1e-4); alb=a*a*(a*.305+.695);                                   // sRGB -> linear
-        vec3 gt=grassTint(vW.xz); alb=mix(alb,alb*gt*vec3(1.72,1.74,1.30),gr); alb*=mix(vec3(1.),vec3(.80,.73,.64)*(.62+.66*mac.b),dirt); { vec4 md=texture2D(uNoise,vW.xz*.11); alb*=(.74+.52*md.r)*mix(1.,.80+.40*md.b,1.-far); }
+        vec3 gt=grassTint(vW.xz); { vec3 g=alb*gt*vec3(1.62,1.52,1.24); float l=dot(g,vec3(.3,.55,.15)); g=mix(vec3(l)*vec3(1.13,1.,.66),g,.66); alb=mix(alb,g,gr); } alb*=mix(vec3(1.),vec3(.80,.73,.64)*(.62+.66*mac.b),dirt); { vec4 md=texture2D(uNoise,vW.xz*.11); alb*=(.74+.52*md.r)*mix(1.,.80+.40*md.b,1.-far); }
         vec4 cn=texture2D(uNoise,vW.xz*.045); vec3 canopy=mix(vec3(.020,.034,.012),vec3(.060,.085,.024),cn.r*cn.g*2.2); alb=mix(alb,canopy,fo*smoothstep(uTreeFar*.72,uTreeFar*1.1,dist)*.92);
         float wet=max(smoothstep(1.1,.05,vW.y)*step(-6.,vW.y),uRain*(.35+.5*dirt)); alb*=1.-.55*wet;
         float snow=smoothstep(360.,520.,vW.y+(mac.r-.5)*170.)*smoothstep(.55,.80,N0.y); alb=mix(alb,vec3(.72,.76,.82),snow);

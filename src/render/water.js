@@ -12,14 +12,14 @@ export class Water {
       vertexShader: 'uniform mat4 uTexM; varying vec3 vW; varying vec4 vP; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; vP=uTexM*vec4(vW,1.); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
       fragmentShader: /* glsl */`varying vec3 vW; varying vec4 vP; uniform sampler2D uRefl; uniform float uReflOn,uFine; ${GLSL} ${SKY}
       void main(){ vec3 v=cameraPosition-vW; float d=length(v); v/=d; vec2 p=vW.xz; float up=step(20.,vW.y),pond=step(2.,vW.y)*(1.-up); float lake=smoothstep(150.,110.,distance(p,vec2(${LAKE.x}.,${LAKE.z}.)))*(1.-up); vec2 f=mix(mix(vec2(.05,.32),vec2(.03,.02),lake),vec2(.75,-.12),up)*uTime*(1.-.9*pond);
-        vec2 a=texture2D(uNoise,(p-f)*.055).rg+texture2D(uNoise,(p*1.0-f*1.35).yx*.13).ba-1.; vec2 b=uFine*(texture2D(uNoise,(p-f*1.8)*.37).rb-.5); vec3 n=normalize(vec3((a*.16+b*.10)*mix(1.,.25,smoothstep(20.,400.,d))*(1.+uRain),1.).xzy);
+        vec2 a=texture2D(uNoise,(p-f)*.055).rg+texture2D(uNoise,(p*1.0-f*1.35).yx*.13).ba-1.; vec2 b=uFine*(texture2D(uNoise,(p-f*1.8)*.37).rb-.5); vec2 rp=uFine*(texture2D(uNoise,(p-f*2.3).yx*.93+.4).ga-.5)*smoothstep(38.,6.,d); vec3 n=normalize(vec3((a*.15+b*.17+rp*.10)*mix(1.,.30,smoothstep(20.,400.,d))*(1.+uRain),1.).xzy);
         float in1=inWin(p); float dep=in1>.5?max(0.,vW.y-fieldH(p)):2.2;
-        float F=.02+.98*pow(1.-max(dot(n,v),0.),5.); vec3 r=reflect(-v,n); r.y=abs(r.y); vec3 rc=min(sky(r),vec3(6.));
-        if(uReflOn>.5&&up<.5&&pond<.5){ vec4 t=vP; t.xy+=n.xz*t.w*.09; vec4 m=texture2DProj(uRefl,t); rc=mix(rc,m.rgb,.94); }
-        vec3 deep=mix(vec3(.018,.055,.050),vec3(.012,.036,.044),smoothstep(.4,2.2,dep))*(uAmbSky*1.6+uSunCol*.24*max(uSunDir.y,0.)); vec3 c=mix(deep,rc,F);
+        float F=.02+.86*pow(1.-max(dot(n,v),0.),5.); vec3 r=reflect(-v,n); r.y=abs(r.y); vec3 rc=min(sky(r),vec3(6.));
+        if(uReflOn>.5&&up<.5&&pond<.5){ vec4 t=vP; t.xy+=n.xz*vec2(.07,.16)*t.w; vec4 m=texture2DProj(uRefl,t); rc=mix(rc,m.rgb,.94); }
+        vec3 am=mix(vec3(dot(uAmbSky,vec3(.3,.5,.2))),uAmbSky,.45); float mur=texture2D(uNoise,(p-f*.4)*.017).b; vec3 deep=mix(vec3(.052,.050,.026),mix(vec3(.022,.034,.022),vec3(.015,.032,.030),max(lake,up)),smoothstep(.15,1.7,dep))*(.8+.5*mur)*(am*1.5+uSunCol*.30*max(uSunDir.y,0.));  /* silt in the shallows, green-brown below */ vec3 c=mix(deep,rc,F);
         vec3 h=normalize(v+uSunDir); c+=uSunCol*pow(max(dot(n,h),0.),420.)*2.6; c+=lampLight(vW,vec3(0.,1.,0.))*.04;
         float fm=texture2D(uNoise,(p-f*.8)*.21).r*texture2D(uNoise,(p-f*1.2)*.63).g; float edge=smoothstep(.42,.02,dep+.12*sin(uTime*.9+p.y*.6)); float pl=distance(p,vec2(${FALLS.x + 9}.,${FALLS.z}.)); float ch=(1.-up)*smoothstep(17.,3.,pl+4.*fm); float foam=clamp(in1*edge*smoothstep(.16,.42,fm)*.9+ch*(.35+1.3*fm)+up*smoothstep(.22,.40,fm)*.45,0.,1.); c=mix(c,(uAmbSky+uSunCol*.28*uSunDir.y)*.75,foam);
-        float al=clamp(1.-exp(-dep*2.1)+F*.8,0.,1.)*smoothstep(0.,.10,dep); gl_FragColor=vec4(aerial(c,vW),max(al,foam*.8));
+        float al=clamp(1.-exp(-dep*1.55)+F*.8,0.,1.)*smoothstep(0.,.10,dep); gl_FragColor=vec4(aerial(c,vW),max(al,foam*.8));
         ${OUT}}`,
     });
     this.group = new THREE.Group(); scene.add(this.group); const add = (g, m, o = 8) => { const e = new THREE.Mesh(g, m); e.renderOrder = o; this.group.add(e); return e; };
