@@ -23,7 +23,7 @@ function report({ minutes = 20, bots = 7 } = {}) {
     for (const r of list) if (r.want.m > .3) T.get(r.id).want++;
     if (i % 30 === 29) for (const r of list) { const t = T.get(r.id), moved = Math.hypot(r.x - t.x, r.z - t.z); t.sec++; if (moved < .25 && t.want > 20 && !r.ko) t.stuck++; if (moved < .3 && s.time - t.did > 4 && !(r.busy > 0) && !r.ko && !r.car && !r.sleep && !r.bot.asleep && s.time - t.last > 5) t.idle++; t.x = r.x; t.z = r.z; t.want = 0; }
   }
-  const rows = list.map(r => { const t = T.get(r.id); return { name: r.name, kind: r.bot.persona.id, land: s.land.areaOf(r.id), blocks: s.blocks.count.get(r.id) || 0, walls: r.score.built, house: r.bot.house?.done ? r.bot.house.d : '-', eaten: t.eaten, dug: r.score.dug || 0, food: Math.round(r.food), fights: t.fights, 'stuck s': t.stuck, 'stuck %': +(t.stuck / t.sec * 100).toFixed(1), 'idle %': +(t.idle / t.sec * 100).toFixed(1) }; });
+  const rows = list.map(r => { const t = T.get(r.id); return { name: r.name, kind: r.bot.persona.id, land: s.land.areaOf(r.id), blocks: s.blocks.count.get(r.id) || 0, walls: r.score.built, house: r.bot.house?.done ? r.bot.house.d : '-', eaten: t.eaten, dug: r.score.dug || 0, places: s.sys.holds.mine(r.id).length, food: Math.round(r.food), fights: t.fights, 'stuck s': t.stuck, 'stuck %': +(t.stuck / t.sec * 100).toFixed(1), 'idle %': +(t.idle / t.sec * 100).toFixed(1) }; });
   const mean = k => rows.reduce((a, r) => a + r[k], 0) / rows.length;
   return { h, rows, cpu: { mean: cpu / N, worst, over }, stuck: mean('stuck %'), idle: mean('idle %') };
 }
@@ -34,6 +34,7 @@ test('twenty minutes: every bot owns a finished house, eats, stays unstuck and c
   for (const r of o.rows) assert.notEqual(r.house, '-', `${r.name} has no house`);
   assert.ok(new Set(o.rows.map(r => r.house)).size >= 5, 'the houses differ');
   for (const r of s.list) { const h = r.bot.house, D = DESIGNS[h.d](); assert.ok((s.blocks.count.get(r.id) || 0) >= D.cells.length * .8, `${r.name}'s ${D.name} is mostly there`); assert.ok(r.inv.wood >= 0 && r.inv.stone >= 0); assert.ok(r.food > 0, `${r.name} starves`); }
+  assert.ok(o.rows.reduce((a, r) => a + r.places, 0) >= 3, 'bots take over ready-made places');
   assert.ok(o.stuck < 3, `stuck ${o.stuck} %`); assert.ok(o.idle < 15, `idle ${o.idle} %`); assert.ok(o.cpu.mean < 1, `${o.cpu.mean} ms a step`);
   // a save keeps the house; after loading nothing is built a second time
   const save = JSON.parse(JSON.stringify(o.h.save())), g = new Host({ save, bots: 7 }); assert.deepEqual(g.sim.list.map(r => r.bot.house?.d), s.list.map(r => r.bot.house.d)); run(g, 30); for (const r of g.sim.list) assert.ok(r.bot.house.done);

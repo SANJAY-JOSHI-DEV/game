@@ -1,4 +1,5 @@
 // What to do next. Every need gets a score from how things stand; the highest wins, with a little chance so no two days are alike.
+import { prize, takeOver, due, visit } from './holding.js';
 import { PIECES } from '../build.js';
 import { grow, raid, walls, mendPiece, frontier } from './land.js';
 import { house, furnish, furniture, missing } from './build.js';
@@ -47,12 +48,14 @@ export function choose(b) {
   if (done && A > 700 && k.raid > 0 && ready('raid')) add(10 + 45 * k.raid, 'raid', raid, 150);
   if (done && r.inv.wood + r.inv.stone < 150 && ready('gather')) add(24, 'gather', function* (b2) { yield* gather(b2, 120, 90); }, 180);
   if (done && have(b, 'dirt') < 6 && ready('quarry')) add(40 + 12 * k.build, 'quarry', quarry, 90);
+  if (done && ready('take') && prize(b)) add(46 + 24 * k.raid, 'take', takeOver, 300);
+  if (done && ready('visit') && due(b)) add(36, 'visit', visit, 240);
   if (ready('explore')) add(14 + 18 * k.social, 'explore', explore, 300);
   if (done && ready('drive') && sim.cars.size) add(16, 'drive', drive, 150);
   add(12, 'rest', rest, 40);
   o.sort((p, q) => q.score - p.score); const t = o[0];
   // the same thing does not come straight back
-  b.cool.set(t.type, sim.time + ({ rest: 90, explore: 420, drive: 500, raid: 200, quarry: 600, forage: 45, grow: 20, tools: 25, walls: 15 }[t.type] || 8));
+  b.cool.set(t.type, sim.time + ({ rest: 90, explore: 420, drive: 500, raid: 200, quarry: 600, take: 240, visit: 300, forage: 45, grow: 20, tools: 25, walls: 15 }[t.type] || 8));
   return t;
 }
 export { PIECES, pause, walk, hold };
