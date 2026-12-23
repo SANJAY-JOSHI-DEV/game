@@ -32,3 +32,9 @@ test('hunger, the clock and bushes are kept in a save; a save without them start
   const { s, r } = world(); r.food = 7.5; s.sys.survive.shift = 600; const w = JSON.parse(JSON.stringify(s.save())), q = new Sim(w, { cars: false, wild: false }); assert.ok(Math.abs(q.get(r.id).food - 7.5) < .01); assert.equal(q.sys.survive.shift, 600); assert.equal(q.sys.survive.cells.size, s.sys.survive.cells.size);
   delete w.sys.survive; const o = new Sim(w, { cars: false, wild: false }).get(r.id); assert.equal(o.food, FULL); assert.equal(o.pack, true);
 });
+test('low things stand on the ground of a slope instead of vanishing in it', async () => {
+  const { Sim } = await import('../src/core/sim.js'); const s = new Sim(undefined, { cars: false, wild: false }), B = s.blocks; let spot = null;
+  for (let x = -300; x < 300 && !spot; x += 3) for (let z = -300; z < 300; z += 3) { const h = s.g.raw(x + .5, z + .5), y = Math.round(h); if (h > 1 && h - y > .35 && h - y < .5) { spot = [x, y, z, h - y]; break; } }
+  const [x, y, z, up] = spot; B.set(x, y, z, { t: 'campfire', o: 0, h: 0 }); const top = Math.max(...B.hitBoxes(B.get(x, y, z), x, y, z).map(q => q[4])); assert.ok(top > up + .2, `${top} over ${up}`); assert.equal(B.lift('planks', x, y, z), 0); assert.equal(B.lift('campfire', x, y + 1, z), 0);
+  const hit = B.ray([x + .5, y + up + 1.5, z - 1], [0, -Math.SQRT1_2 * 1, Math.SQRT1_2 * 1], 6); assert.ok(hit && hit.b.t === 'campfire');
+});

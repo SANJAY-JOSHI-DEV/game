@@ -48,6 +48,8 @@ export const PLAY = {
   horse: S('nature', [L('horse', 1)], { pri: 3, range: 60, rev: .12 }),
   stag: S('nature', [L('deer', 1, 0, .85)], { pri: 3, range: 60, rev: .15 }),
   hind: S('nature', [L('deer', .8, 0, 1.15)], { pri: 3, range: 60, rev: .15 }),
+  boar: S('nature', [L('cow', .8, 0, 2.1)], { pri: 3, range: 50, rev: .1 }),
+  bear: S('nature', [L('cow', 1.2, 0, .52)], { pri: 4, range: 70, rev: .2 }),
   fox: S('nature', [L('fox', .9)], { pri: 3, range: 60, rev: .15 }),
   owl: S('nature', [L('owl', .6)], { pri: 1, rev: .25 }),
   claim: S('ui', [L('claim', .6)], { pri: 3 }),

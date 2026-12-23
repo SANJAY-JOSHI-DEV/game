@@ -38,6 +38,8 @@ for (const t of KINDS) if (!LEGACY.has(t)) Object.defineProperty(BLOCKS, t, { va
 export const CH = 16, YMIN = -40, YMAX = 400;
 const fl = Math.floor;
 export const chunkKey = (x, z) => (fl(x / CH) + 2048) * 4096 + fl(z / CH) + 2048, cellKey = (x, y, z) => ((x & 15) * 16 + (z & 15)) * 512 + y - YMIN;
+/** Things so low that half a metre of earth hides them. */
+const LOW = new Set(['campfire', 'shroom', 'sprout', 'bed', 'bedh']);
 export class Blocks {
   constructor() { this.map = new Map(); this.count = new Map(); this.size = 0; }
   chunk(x, z) { return this.map.get(chunkKey(x, z)); }
@@ -56,7 +58,9 @@ export class Blocks {
     const o = [[.38, 0, .38, .62, 1.1, .62]]; FACE.forEach(([a, c]) => { if (this.joins(x + a, y, z + c)) o.push(a > 0 ? [.5, 0, .44, 1, 1.1, .56] : a < 0 ? [0, 0, .44, .5, 1.1, .56] : c > 0 ? [.44, 0, .5, .56, 1.1, 1] : [.44, 0, 0, .56, 1.1, .5]); }); return o;
   }
   /** Boxes that can be aimed at: also the things you walk through. */
-  hitBoxes(b, x, y, z) { const I = INFO[b.t]; return I.open ? SHAPE[I.shape][I.f] : this.boxes(b, x, y, z); }
+  hitBoxes(b, x, y, z) { const I = INFO[b.t], l = I.open ? SHAPE[I.shape][I.f] : this.boxes(b, x, y, z), up = this.lift(b.t, x, y, z); return up ? l.map(q => [q[0], q[1] + up, q[2], q[3], q[4] + up, q[5]]) : l; }
+  /** Cells sit on whole metres, the ground does not: a low thing would vanish in it, so it stands on the ground instead. */
+  lift(t, x, y, z) { if (!this.ground || !LOW.has(INFO[t].base)) return 0; const up = this.ground(x, z) - y; return up > .02 && up <= .52 ? up : 0; }
   /** Highest block top at or below `max` under a round footprint, or -Infinity. */
   top(x, z, max, r = .22) {
     let t = -Infinity; if (!this.size) return t;

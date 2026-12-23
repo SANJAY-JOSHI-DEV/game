@@ -96,7 +96,7 @@ export class Survive {
     const foot = I.base === 'bed' ? [x, y, z] : [x - fx, y, z - fz]; if (S.blocks.get(...foot)?.t !== 'bed' + I.f) return no('This bed is broken'); this.ready(r); r.bed = foot; r.holdBed = null; this.sent.delete(r.id);
     if (!this.night()) { S.emit({ type: 'bedset', id: r.id }); return yes({ bed: true }); }
     for (const p of S.players.values()) if (p !== r && p.sleep && p.bed && p.bed.join() === foot.join()) return no('Someone is sleeping here');
-    r.sleep = S.time || STEP; r.speed = 0; r.want.m = 0; r.emote = null; r.contest = null; r.air = false; r.climb = null; r.dir = r.pdir = Math.atan2(fx, fz); r.x = r.px = foot[0] + .5 + fx * .5; r.z = r.pz = foot[2] + .5 + fz * .5; r.y = r.py = foot[1] + .5; S.emit({ type: 'sleep', id: r.id, x: r2(r.x), y: r2(r.y), z: r2(r.z), dir: r2(r.dir) }); return yes({ sleep: true });
+    r.sleep = S.time || STEP; r.speed = 0; r.want.m = 0; r.emote = null; r.contest = null; r.air = false; r.climb = null; r.dir = r.pdir = Math.atan2(fx, fz); r.x = r.px = foot[0] + .5 + fx * .5; r.z = r.pz = foot[2] + .5 + fz * .5; r.y = r.py = foot[1] + .5 + S.blocks.lift('bed0', ...foot); S.emit({ type: 'sleep', id: r.id, x: r2(r.x), y: r2(r.y), z: r2(r.z), dir: r2(r.dir) }); return yes({ sleep: true });
   }
   /** The bed of a taken place: home to come back to, and sleep at night. */
   restAt(r, h) {
