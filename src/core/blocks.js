@@ -18,13 +18,14 @@ const facing = list => [0, 1, 2, 3].map(f => list.map(b => turn(b, f)));
 const SHAPE = {
   slab: facing([[0, 0, 0, 1, .5, 1]]), stairs: facing([[0, 0, 0, 1, .5, 1], [0, .5, 0, 1, 1, .5]]), chest: facing([[.06, 0, .06, .94, .86, .94]]),
   door: facing([[0, 0, .84, 1, 1, 1]]), doorx: facing([[0, 0, 0, .16, 1, 1]]), ladder: facing([[0, 0, 0, 1, 1, .12]]),
+  lantern: facing([[.26, 0, .26, .74, .6, .74], [.4, .6, .4, .6, .74, .6]]),
 };
 /** Kind id without its facing. */
 export const baseKind = t => /[0-3]$/.test(t) ? t.slice(0, -1) : t;
 export const faceOf = t => /[0-3]$/.test(t) ? +t.slice(-1) : 0;
 /** What a kind is: shape name (cube when absent), `open` = walked through, `see` = does not hide the faces behind it, light. */
 export const INFO = Object.fromEntries(KINDS.map(t => {
-  const b = baseKind(t), shape = { slab: 'slab', cslab: 'slab', stairs: 'stairs', cstairs: 'stairs', fence: 'fence', ladder: 'ladder', door: 'door', doorx: 'doorx', chest: 'chest' }[b];
+  const b = baseKind(t), shape = { slab: 'slab', cslab: 'slab', stairs: 'stairs', cstairs: 'stairs', fence: 'fence', ladder: 'ladder', door: 'door', doorx: 'doorx', chest: 'chest', lantern: 'lantern' }[b];
   return [t, { base: b, f: faceOf(t), shape, open: b === 'ladder' || b === 'doorx', see: !!shape || ['glass', 'lamp', 'leaves'].includes(b), light: b === 'lamp' || b === 'lantern' }];
 }));
 // The newer kinds are known to BLOCKS (name, and `stone` for the sound) but not listed by it, so they are never bought from the purse.

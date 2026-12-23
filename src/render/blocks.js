@@ -22,7 +22,7 @@ const shapes = new Map(), ARM = FACE.map(([a, c]) => [.38, .76].map(h => a > 0 ?
 export function shapeOf(t, x, y, z, joins) {
   const I = INFO[t], mask = I.shape === 'fence' ? FACE.reduce((m, [a, c], i) => joins?.(x + a, y, z + c) ? m | 1 << i : m, 0) : 0, key = t + mask; let out = shapes.get(key); if (out) return out;
   if (!I.shape) out = [[0, 0, 0, 1, 1, 1]]; else if (I.shape === 'ladder') out = rot(LADDER, I.f); else if (I.shape === 'door') out = rot([[0, 0, .84, 1, 1, 1]], I.f); else if (I.shape === 'doorx') out = rot([[0, 0, 0, .16, 1, 1]], I.f);
-  else if (I.shape === 'chest') out = rot([[.06, 0, .06, .94, .86, .94], [.43, .46, .94, .57, .68, .98]], I.f); else if (I.shape === 'slab') out = [[0, 0, 0, 1, .5, 1]]; else if (I.shape === 'stairs') out = rot([[0, 0, 0, 1, .5, 1], [0, .5, 0, 1, 1, .5]], I.f);
+  else if (I.shape === 'chest') out = rot([[.06, 0, .06, .94, .86, .94], [.43, .46, .94, .57, .68, .98]], I.f); else if (I.shape === 'lantern') out = [[.26, 0, .26, .74, .6, .74], [.4, .6, .4, .6, .74, .6]]; else if (I.shape === 'slab') out = [[0, 0, 0, 1, .5, 1]]; else if (I.shape === 'stairs') out = rot([[0, 0, 0, 1, .5, 1], [0, .5, 0, 1, 1, .5]], I.f);
   else out = [[.375, 0, .375, .625, 1.1, .625], ...ARM.flatMap((l, i) => mask & 1 << i ? l : [])];
   shapes.set(key, out); return out;
 }
@@ -37,6 +37,14 @@ class Buf {
       this.p.push(px, py, pz); this.n.push(n[0], n[1], n[2]); this.k.push((px * u[0] + py * u[1] + pz * u[2]) / s, -(px * v[0] + py * v[1] + pz * v[2]) / s, layer); this.a.push(ao ? ao[c] : 1);
     }
     if (ao && ao[0] + ao[2] < ao[1] + ao[3]) this.i.push(base + 1, base + 2, base + 3, base + 1, base + 3, base); else this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  /** Two slanted quads through a cell, a little bigger than it. */
+  sprays(x, y, z, layer, turn) {
+    for (const [dx, dz] of turn ? [[.66, .42], [-.42, .66]] : [[.42, .66], [-.66, .42]]) {
+      const base = this.p.length / 3, l = Math.hypot(dx, dz);
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(x + .5 + a * dx, y + .5 + b * .68, z + .5 + a * dz); this.n.push(-dz / l * .55, .83, dx / l * .55); this.k.push(a * .6 + .5 + turn * .37, -b * .6 + .5, layer); this.a.push(b < 0 ? .72 : 1); }
+      this.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
   }
   geometry() {
     if (!this.i.length) return null; const g = new THREE.BufferGeometry(), A = (a, T, n, norm) => new THREE.BufferAttribute(new T(a), n, norm);
@@ -53,6 +61,7 @@ export function meshChunk(B, k, ground) {
       for (const q of shapeOf(t, x, y, z, joins)) for (let f = 0; f < 6; f++) { const n = DIRS[f][0], axis = n[0] ? 0 : n[1] ? 1 : 2, edge = n[axis] > 0 ? q[axis + 3] === 1 : q[axis] === 0; if (edge && opaque(x + n[0], y + n[1], z + n[2])) continue; const layer = layerOf(t, f, upper), ao = f === 5 ? [.7, .7, .7, .7] : null; into.face(x, y, z, f, q, layer, LAYERS[NAMES[layer]][0], ao); }
       continue;
     }
+    if (t === 'leaves' && [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]].some(([a, c, d]) => !B.get(x + a, y + c, z + d))) out.leaves.sprays(x, y, z, layerOf(t, 0, false), (x + y + z) & 1);
     let drop = 0; if (ground && !B.get(x, y - 1, z)) { const h = [ground(x, z), ground(x + 1, z), ground(x, z + 1), ground(x + 1, z + 1)], lo = Math.min(...h); if (lo < y && Math.max(...h) > y - .6) drop = Math.min(1.1, y - lo + .05); }
     for (let f = 0; f < 6; f++) {
       const [n, u, v] = DIRS[f], nb = B.get(x + n[0], y + n[1], z + n[2]); if (nb && (!INFO[nb.t].see || nb.t === t && (t === 'glass' || t === 'leaves'))) continue;
@@ -62,21 +71,26 @@ export function meshChunk(B, k, ground) {
   }
   return out;
 }
-const toArray = list => { const d = new Uint8Array(S * S * 4 * list.length); list.forEach((c, k) => d.set(c.getContext('2d').getImageData(0, 0, S, S).data, k * S * S * 4)); const t = new THREE.DataArrayTexture(d, S, S, list.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
+/** `alpha`: an optional grey picture per layer packed into the fourth channel (never through a canvas, which would spoil the colours under it). */
+const toArray = (list, alpha) => { const d = new Uint8Array(S * S * 4 * list.length); list.forEach((c, k) => { d.set(c.getContext('2d').getImageData(0, 0, S, S).data, k * S * S * 4); if (alpha) { const a = alpha[k].getContext('2d').getImageData(0, 0, S, S).data; for (let i = 0; i < S * S; i++) d[k * S * S * 4 + i * 4 + 3] = a[i * 4]; } }); const t = new THREE.DataArrayTexture(d, S, S, list.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; };
 /** Physically lit material over the layer arrays. kind: 'solid' | 'leaves' | 'glass'. */
 function material(uni, kind) {
   const m = new THREE.MeshStandardMaterial({ roughness: .9 }); m.userData.uniforms = uni; if (kind === 'glass') { m.transparent = true; m.depthWrite = false; } if (kind === 'leaves') m.side = THREE.DoubleSide;
   return patch(m, {
-    key: 'blocks-' + kind, lamps: true, vertHead: 'attribute vec3 kuv; attribute float ao; varying vec3 vK; varying float vAo; varying vec3 vN0;', vert: 'vK=kuv; vAo=ao; vN0=normal;',
+    key: 'blocks-' + kind, lamps: false, vertHead: 'attribute vec3 kuv; attribute float ao; varying vec3 vK; varying float vAo; varying vec3 vN0;', vert: 'vK=kuv; vAo=ao; vN0=normal;',
     head: `varying vec3 vK,vN0; varying float vAo; uniform mediump sampler2DArray uBA,uBN; uniform vec4 uBM[${NAMES.length}]; uniform float uNight;`,
     // the block's edges are slightly worn and every block a touch different, so a wall still reads as separate blocks
     map: `int kl=int(vK.z+.5); vec4 bm=uBM[kl]; vec4 bt=texture(uBA,vec3(vK.xy,float(kl))); ${kind === 'leaves' ? 'if(bt.a<.45) discard;' : ''}
       vec3 an=abs(vN0); vec3 cellp=vW-vN0*.02; vec2 fp=an.x>.5?cellp.zy:an.y>.5?cellp.xz:cellp.xy; vec2 fe=fract(fp); vec2 ed=min(fe,1.-fe); float px=max(fwidth(fp.x),fwidth(fp.y)); float edge=(1.-smoothstep(.0,.028+px,min(ed.x,ed.y)))*clamp(1.-px*7.,0.,1.);
       vec3 cell=floor(cellp); float vary=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);
-      vec3 bc=bt.rgb*bt.rgb*(bt.rgb*.305+.695); bc*=(.93+.13*vary)*(1.-.34*edge)*mix(.34,1.,vAo); diffuseColor.rgb=bc; ${kind === 'glass' ? 'diffuseColor.a=max(bt.a,.14);' : ''}`,
-    rough: 'float roughnessFactor=bm.x*(1.-.3*uRain);', metal: 'float metalnessFactor=bm.y;',
-    normal: `{ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vK.xy),s1=dFdy(vK.xy); vec3 N=normal,a=cross(q1,N),b=cross(N,q0),T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float d=max(dot(T,T),dot(B,B)),sc=d==0.?0.:inversesqrt(d); vec2 xy=(texture(uBN,vec3(vK.xy,float(kl))).xy*2.-1.)*vec2(1.,-1.)*bm.w; normal=normalize(T*sc*xy.x+B*sc*xy.y+N); }`,
-    emissive: 'if(bm.z>0.) totalEmissiveRadiance+=diffuseColor.rgb*bm.z*(.35+2.6*uNight)*smoothstep(.05,.45,dot(bt.rgb,vec3(.33)));',
+      vec3 bc=bt.rgb*bt.rgb*(bt.rgb*.305+.695); float drift=texture2D(uNoise,cellp.xz*.061+cellp.y*.047).r; bc*=(.93+.13*vary)*(.86+.28*drift)*(1.-.34*edge)*mix(.34,1.,vAo); diffuseColor.rgb=bc; ${kind === 'glass' ? 'diffuseColor.a=max(bt.a,.14);' : ''}`,
+    rough: 'vec4 bn=texture(uBN,vec3(vK.xy,float(kl))); float roughnessFactor=clamp(bm.x*bn.a*1.992*(1.-.3*uRain),.04,1.);', metal: 'float metalnessFactor=bm.y;',
+    normal: `{ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vK.xy),s1=dFdy(vK.xy); vec3 N=normal,a=cross(q1,N),b=cross(N,q0),T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float d=max(dot(T,T),dot(B,B)),sc=d==0.?0.:inversesqrt(d); vec2 xy=(bn.xy*2.-1.)*vec2(1.,-1.)*bm.w; normal=normalize(T*sc*xy.x+B*sc*xy.y+N); }`,
+    // no reflection map: glass and polished metal take the sky's own colours. Lamp light saturates, so a room full of lamps glows without burning out.
+    emissive: `if(bm.z>0.) totalEmissiveRadiance+=diffuseColor.rgb*bm.z*(.3+1.5*uNight)*smoothstep(.05,.45,dot(bt.rgb,vec3(.33)));
+      { vec3 ll=lampLight(vW,normalize((vec4(normal,0.)*viewMatrix).xyz)); totalEmissiveRadiance+=diffuseColor.rgb*ll/(1.+ll*1.9)*(.45+.55*vAo); }
+      ${kind === 'leaves' ? '' : `if(bm.y>0.||bm.x<.2){ vec3 V=normalize(vW-cameraPosition),Nw=normalize((vec4(normal,0.)*viewMatrix).xyz),R=reflect(V,Nw); vec3 sky=R.y>0.?mix(uHor,uZen,sqrt(R.y)):mix(uHor,uAmbGnd,min(-R.y*3.,1.)); float fr=pow(1.-max(dot(-V,Nw),0.),3.);
+        ${kind === 'glass' ? 'totalEmissiveRadiance+=sky*(.12+.7*fr); diffuseColor.a=min(1.,diffuseColor.a+.45*fr);' : 'totalEmissiveRadiance+=diffuseColor.rgb*sky*bm.y*(.55+1.6*fr);'} }`}`,
     ao: 'reflectedLight.indirectDiffuse*=vAo; reflectedLight.indirectDiffuse+=diffuseColor.rgb*bm.y*.35*vAo;',
   });
 }
@@ -87,7 +101,7 @@ export class BlockView {
     this.line = bar(0x0a0a0c); this.line.add(bar(0xffffff)); this.line.visible = false; this.line.frustumCulled = this.line.children[0].frustumCulled = false; this.edgeKey = ''; scene.add(this.line);
     this.uni = { ...U, uOk: { value: 1 } }; this.ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.ShaderMaterial({ uniforms: this.uni, transparent: true, depthWrite: false, vertexShader: 'varying vec3 vN; void main(){ vN=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vN; uniform float uOk,uGl,uTime; void main(){ gl_FragColor=vec4(mix(vec3(1.,.14,.08),vec3(.75,.95,1.),uOk)*(.55+.45*abs(vN.y*.9+vN.x*.3))*uGl*(1.05+.2*sin(uTime*5.)),.26);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); this.ghost.visible = false; this.ghost.frustumCulled = false; scene.add(this.ghost);
     this.crackTex = cracks().map(c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }); this.crackMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); this.crackMesh.visible = false; this.crackMesh.renderOrder = 2; scene.add(this.crackMesh);
-    this.ready = atlas().then(a => { const uni = { uBA: { value: toArray(a.albedo) }, uBN: { value: toArray(a.normal) }, uBM: { value: NAMES.map(n => { const l = LAYERS[n]; return new THREE.Vector4(l[1], l[2], l[3], l[4]); }) }, uNight }; this.mats = { solid: material(uni, 'solid'), leaves: material(uni, 'leaves'), glass: material(uni, 'glass') }; this.drops = new Drops(scene, this.sim, this.mats.solid, Buf); }).catch(e => console.warn('Block textures could not be loaded', e));
+    this.ready = atlas().then(a => { const uni = { uBA: { value: toArray(a.albedo) }, uBN: { value: toArray(a.normal, a.rough) }, uBM: { value: NAMES.map(n => { const l = LAYERS[n]; return new THREE.Vector4(l[1], l[2], l[3], l[4]); }) }, uNight }; this.mats = { solid: material(uni, 'solid'), leaves: material(uni, 'leaves'), glass: material(uni, 'glass') }; this.drops = new Drops(scene, this.sim, this.mats.solid, Buf); }).catch(e => console.warn('Block textures could not be loaded', e));
   }
   /** One block changed: rebuild its column and, at the rim, the neighbours that share a face. */
   touch(x, z) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) this.dirty.add(chunkKey(x + a, z + b)); }

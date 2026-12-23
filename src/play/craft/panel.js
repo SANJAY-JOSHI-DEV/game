@@ -14,7 +14,7 @@ export class Panel {
   /** v gives: me(), craft(), send(order), say(text), closed(), online */
   constructor(root, v) {
     this.v = v; this.tab = 'bag'; this.pick = null; this.open = false; this.key = '';
-    this.el = h('div.csheet', { hidden: true, onclick: e => { if (e.target === this.el) this.close(); } }); root.append(this.el); this.drag = null;
+    this.el = h('div.csheet', { hidden: true, onclick: e => { if (e.target === this.el && this.outside) this.close(); this.outside = false; } }); root.append(this.el); this.el.addEventListener('pointerdown', e => { this.outside = e.target === this.el; }); this.drag = null;
     this.el.addEventListener('pointerdown', e => this.down(e)); this.el.addEventListener('pointermove', e => this.moved(e)); this.el.addEventListener('pointerup', e => this.up(e)); this.el.addEventListener('pointercancel', () => this.cancel());
   }
   show(tab) { this.tab = tab; this.pick = null; this.open = true; this.el.hidden = false; this.key = ''; this.render(); }

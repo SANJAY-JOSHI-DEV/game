@@ -28,7 +28,6 @@
 :root.crafting .mini{zoom:.74}
 #cLabel,#cName{position:absolute;left:50%;transform:translateX(-50%);margin:0;width:max-content;max-width:72vw;text-align:center;font-weight:700;font-size:calc(14px*var(--tx));pointer-events:none}
 #cLabel{top:calc(50% + 22px)}#cName{bottom:calc(var(--b) + var(--cslot) + 60px);opacity:0}#cName.show{animation:cname 1.6s ease-out}@keyframes cname{0%,70%{opacity:1}100%{opacity:0}}
-.centry{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:var(--hot);color:#1a1204;text-shadow:none}
 /* bag, crafting, chest and furnace */
 .csheet{position:fixed;inset:0;z-index:11;display:flex;align-items:flex-end;justify-content:center;background:rgba(6,8,10,.45);touch-action:none}
 .cpanel{display:flex;flex-direction:column;width:min(100vw,480px);max-height:min(80vh,640px);background:var(--sheet);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;padding:8px 8px calc(var(--b) + 2px)}
