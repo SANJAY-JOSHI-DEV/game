@@ -4,6 +4,8 @@ import sys,os,pickle,time,numpy as np
 from PIL import Image
 from mh import *;from people import SPEC,body;from garments import *;from surf import *;from feet import *;import bake as bk,face
 from mats import rgb
+from mathutils import Vector
+from cloth import loops,relax,clear,tree
 import fabric
 from fabric import LOOK,CLOTH,DENS,DYE
 def garments(D,sex,W,n):
@@ -36,9 +38,23 @@ def hems(o,G):
 def elbow(D):
     """Direction of the back of the elbow around the arm, in degrees as fabric.arm counts them."""
     a=unit(D.el-D.sh);u=unit(np.cross(a,[0,1.,0]));v=np.cross(a,u);b=np.array([.25,-.35,-1.]);return np.degrees(np.arctan2(b@v,b@u))
+def nearest(t,v): r=[t.find_nearest(Vector(x)) for x in v];return np.array([x[0] for x in r]),np.array([x[1] for x in r])
 def layers(D,g,sex):
     """The outer layer stays outside the inner one."""
-    q=g['vest' if sex=='male' else 'jacket'];s=g['shirt'];st=tree(s['v'],s['fs'][-1]);q['v']=clear(relax(clear(q['v'],st,.005,.04),q['fs'][-1],1,.5),st,.0040,.04)
+    for G in g.values():  # sewn edges run smooth, whatever the cloth beside them does
+        if 'tag' not in G: continue
+        f=G['fs'][-1];v=G['v'];hold=np.zeros(len(v),bool)
+        for l in loops(f):
+            l=l[:-1] if l[0]==l[-1] else l;kd=G['tag'][l].argmax(1);turn=(kd!=np.roll(kd,1))|(kd!=np.roll(kd,-1));p=v[l]
+            for _ in range(30): q=(np.roll(p,1,0)+np.roll(p,-1,0))/2;p=np.where(turn[:,None],p,p*.5+q*.5)
+            v[l]=p;hold[l]=1
+        G['v']=relax(v,f,4,.5,hold=hold)
+    q=g['vest' if sex=='male' else 'jacket'];s=g['shirt'];f=q['fs'][-1]
+    if sex=='male':  # the shirt ends under the vest; its edge must not press through
+        e=s['v'][:,1].min();m=S(e+.055,e+.015,s['v'][:,1])*(np.abs(s['v'][:,0])<D.sh[0]);p,n=nearest(D.skin,s['v']);s['v']=s['v']*(1-m[:,None])+(p+n*.0015)*m[:,None]
+    st=tree(s['v'],s['fs'][-1]);v=q['v']
+    for _ in range(3): v=clear(relax(v,f,2,.5,hold=q['tag'].max(1)>.5),D.skin,.010*D.k if sex=='male' else .008,.05);v=clear(v,st,.0045,.02)
+    q['v']=clear(relax(v,f,1,.4),st,.0035,.02)
 def orient(p,o):
     v,f,c=p.level(p.low);n=np.cross(v[f[:,2]]-v[f[:,0]],v[f[:,3]]-v[f[:,1]]);m=v[f].mean(1)
     if p.solid or p.name in('boot','boot_r'): s=np.sum(n*(m-v.mean(0)))

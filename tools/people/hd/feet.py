@@ -52,10 +52,10 @@ class Full(Outfit):
             p=np.stack([np.interp(t,O.t,O.P[:,i]) for i in(0,1,2)],1);cc=np.stack([p[:,0]*0+.004,p[:,0]*0,np.clip(p[:,2],-.055,.155)],1);d=p-cc;r=np.linalg.norm(d,axis=1);u=d/np.maximum(r,1e-6)[:,None];o=np.interp(q,ls_,pr[:,0]);y=np.interp(q,ls_,pr[:,1]);o=np.maximum(o,-r*.96);z=p[:,2];w=np.abs((t*O.len/.021)%1-.5);lug=S(.17,.12,w)*(y<.0195)*(q<.80);o=o-lug*.0065;y=np.where((q>.70),y+.006*S(.17,.12,w),y);arch=S(-.045,-.02,z)*S(.055,.02,z);y=np.where(y<.021,y+arch*.010*(y<.012),y);y=y+np.where(y>.022,.006*S(.10,.20,z)*(y-.022)/.03,0)+np.where(z>.16,.010*S(.16,.215,z)*(y<.05),0);x=p+u*o[:,None];return c0+(Sd*x[:,:1]+F*x[:,2:])*k+np.array([0,1.,0])*(y*k)[:,None]
         mk(solid(sweep('sole','sole',None,sole,30,8,True,(O.len*k,.105*k),flip=False,high=3)))
         # padded top, tongue, laces, eyelets
-        th=np.linspace(0,2*np.pi,40,endpoint=False);P=up(np.zeros(40)+.006,th,.0);N=unit((P-P.mean(0))*[1,0,1]);mk(tube('boottop','bootpad',Path(P,N,True),lambda t:.0078*k,seg=18,n=6,high=2,disp=lambda t,a:.0008*np.sin(t*2*np.pi*22)))
-        tt=np.linspace(-.05,.615,30);P=up(np.clip(tt,0,1),tt*0,.0012-.006*S(.56,.615,tt));P[tt<0]+=(np.array([0,1.,0])*(-tt[tt<0])*.50*k)[:,None]*1. if False else (-tt[tt<0])[:,None]*np.array([0,.55*k,0])+F*(-tt[tt<0])[:,None]*.10*k;N=[]
+        th=np.linspace(0,2*np.pi,40,endpoint=False);P=up(np.zeros(40)+.006,th,.0);N=unit((P-P.mean(0))*[1,0,1]);s.male or mk(tube('boottop','bootpad',Path(P,N,True),lambda t:.0078*k,seg=18,n=6,high=2,disp=lambda t,a:.0008*np.sin(t*2*np.pi*22)))
+        tt=np.linspace(.10 if s.male else -.05,.615,30);P=up(np.clip(tt,0,1),tt*0,.0012-.006*S(.56,.615,tt));P[tt<0]+=(np.array([0,1.,0])*(-tt[tt<0])*.50*k)[:,None]*1. if False else (-tt[tt<0])[:,None]*np.array([0,.55*k,0])+F*(-tt[tt<0])[:,None]*.10*k;N=[]
         a_=up(np.clip(tt,0,1),tt*0,.0);b_=up(np.clip(tt,0,1),tt*0,.01);N=unit(b_-a_);mk(ribbon('tongue','tongue',Path(P,N),.050*k,.005,seg=10,high=3))
-        hs=np.linspace(.05,.60,7);w=.335
+        hs=np.linspace(.20,.60,5) if s.male else np.linspace(.05,.60,7);w=.335
         def e(t,sg,o=.0045): return up(np.array([t]),np.array([sg*w*(1+.18*t)]),o)[0]
         for i,t in enumerate(hs):
             for sg in(1,-1):

@@ -11,6 +11,7 @@ LIMB={'clavicle':'Clavicle','shoulder01':'Clavicle','upperarm01':'UpperArm','upp
 def target_bone(n,have):
     b,_,s=n.partition('.');pre=s if s else ''
     if b in CORE: return CORE[b]
+    if b=='eye': return s+'Eye'
     if b.startswith('finger'): f,j=b[6:].split('-');return f"{s}Finger{int(f)-1}{['','1','2'][int(j)-1]}"
     for k,v in LIMB.items():
         if b.startswith(k): return s+v
@@ -32,6 +33,7 @@ def fit(H,names,par,R,P):
     I={n:i for i,n in enumerate(names)};J=P.copy();Q=[np.eye(3)]*len(names);hd=H.head
     for a,b in(('Spine','spine04'),('Spine1','spine03'),('Spine2','spine02'),('Neck','neck01'),('Head','neck03')): J[I[a]]=hd(b)
     for s in 'LR':
+        J[I[s+'Eye']]=hd('eye.'+s)
         for a,b in(('Clavicle','clavicle'),('UpperArm','upperarm01'),('Forearm','lowerarm01'),('Hand','wrist'),('Thigh','upperleg01'),('Calf','lowerleg01'),('Foot','foot'),('Toe0','toe2-1')): J[I[s+a]]=hd(f'{b}.{s}')
         for f in range(5):
             for k,c in enumerate(('','1','2')): J[I[f'{s}Finger{f}{c}']]=hd(f'finger{f+1}-{k+1}.{s}')

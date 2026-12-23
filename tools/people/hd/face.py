@@ -13,7 +13,7 @@ def base(c,o):
     a=skinphoto(o.spec['skin']);h,w=a.shape[:2];u,v=c.ex[...,0],c.ex[...,1];x=np.clip(u*w-.5,0,w-1.01);y=np.clip((1-v)*h-.5,0,h-1.01);x0=x.astype(int);y0=y.astype(int);fx=(x-x0)[...,None];fy=(y-y0)[...,None];q=(a[y0,x0]*(1-fx)+a[y0,x0+1]*fx)*(1-fy)+(a[y0+1,x0]*(1-fx)+a[y0+1,x0+1]*fx)*fy
     p=Paint(c,rgb(200,150,120),.52);p.col=q.astype(np.float32);return p
 def P_skin(c,o):
-    p=base(c,o);tan=TONE[o.male];l=p.col.mean(-1,keepdims=True);p.col=p.col*.55+(l/.70*tan)*.45;p.col*=(1+.05*noise(c.P*40,151)+.05*noise(c.P*160,152))[...,None];p.h+=noise(c.P*620,153,2)*.00006;p.tint(rgb(178,112,94),S(.0,.7,noise(c.P*26,154))*.09);p.r+=.05*noise(c.P*70,156);return p
+    p=base(c,o);tan=TONE[o.male];l=p.col.mean(-1,keepdims=True);p.col=p.col*.22+(np.clip(l/.70,.82,1.12)*tan)*.30+tan*.48;p.col*=(1+.025*noise(c.P*40,151)+.02*noise(c.P*160,152))[...,None];p.h+=noise(c.P*620,153,2)*.00006;p.tint(rgb(178,112,94),S(.0,.7,noise(c.P*26,154))*.09);p.r+=.05*noise(c.P*70,156);return p
 HAIR=rgb(38,27,21)
 TONE={True:rgb(186,134,104),False:rgb(204,154,126)}
 def hairline(P,E,male):

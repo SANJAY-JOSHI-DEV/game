@@ -116,8 +116,8 @@ class Wear(Full):
         w,h,d=sz;n=unit(np.asarray(n)*[1,.25,1]);o,R=frame(p,n);c=o+R[:,2]*d*.44;s.add(sbox('beltpouch','pouch',(c,R),(w,h,d),(4,3,2),5,.12,back=False),rigid=(sk,p));s.tab(c+R[:,2]*d*.60+R[:,1]*h*.22+R[:,0]*w*.30,R[:,2],sk,.018)
     def legs(s):
         k=s.k;kn=s.D.kn[1];P=s.pants
-        if s.male: p,n=s.legpoint(80,.745*k,1);s.pocket(frame(p,n),(.112*k,.150*k),'thighpocket',P,.008,.62,name='thighpocket')
-        else: p,n=s.legpoint(84,.735*k,1);s.pocket(frame(p,n),(.080*k,.150*k),'thighpocket',P,.0035,.72,name='thighpocket')
+        if s.male: p,n=s.legpoint(68,.745*k,1);s.pocket(frame(p,n),(.100*k,.146*k),'thighpocket',P,.008,.62,name='thighpocket')
+        else: p,n=s.legpoint(72,.735*k,1);s.pocket(frame(p,n),(.080*k,.150*k),'thighpocket',P,.0035,.72,name='thighpocket')
     # ---- the pack
     def pack(s):
         s.packing=True;k=s.k;D=s.D;male=s.male;h=(.440 if male else .415)*k;w=(.280 if male else .262)*k;dp=(.150 if male else .142)*k;yc=D.sh[1]-(.158 if male else .168)*k;T=s.jk;z=min(T.around(np.pi+a,yc+b)[0][2] for a in(-.25,0,.25) for b in(-.1,0,.1));a=.075;ca,sa=np.cos(a),np.sin(a);R=np.array([[-1,0,0],[0,1,0],[0,0,-1.]]).T@np.array([[1,0,0],[0,ca,sa],[0,-sa,ca]]);r=(T,np.array([0,yc,z]));o=np.array([0,yc,z-dp/2-.004]);X,Y,Z=R.T;s.packat=(o,R,w,h,dp,r);s.packz=z
