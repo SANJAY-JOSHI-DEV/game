@@ -19,7 +19,19 @@ TONE={True:rgb(186,134,104),False:rgb(204,154,126)}
 def hairline(P,E,male):
     """> 0 inside the hair, metres above the hairline. E: eye height."""
     az=np.abs(np.arctan2(P[...,0],P[...,2]-.035))*180/np.pi
-    y=np.interp(az,[0,20,42,58,70,78,88,100,125,180],[.070,.071,.058,.042,.018,-.008,-.014,-.030,-.062,-.080] if male else [.061,.060,.046,.026,.006,-.014,-.022,-.026,-.050,-.064]);return P[...,1]-E-y
+    y=np.interp(az,[0,20,40,52,62,72,80,88,100,125,180],[.065,.0655,.061,.049,.028,.003,-.018,-.020,-.034,-.060,-.074] if male else [.061,.060,.050,.030,.010,-.012,-.022,-.026,-.050,-.064,-.064]);return P[...,1]-E-y
+def topmask(P,E,k):
+    """1 where the man's hair is long, 0 on the short sides."""
+    x=np.abs(P[...,0]);y=P[...,1]-E;z=P[...,2];return S(.050,.072,y+.012*S(.0,-.08,z)-.006)*S(.071,.056,x)*S(-.085,-.055,z)
+BROW={True:[[.0140,.0170],[.022,.0195],[.036,.0222],[.047,.0212],[.056,.0162]],False:[[.0155,.0200],[.024,.0230],[.037,.0262],[.047,.0246],[.0555,.0190]]}
+_e={}
+def earmask(P,H):
+    from scipy.spatial import cKDTree;from mh import target
+    q=np.zeros(len(H.v),bool)
+    for sd in 'lr': i,d=target(f'ears/{sd}-ear-scale-incr');q[i[np.linalg.norm(d,axis=1)>.0025]]=1
+    for sg in(1,-1):
+        m=q&(H.v[:,0]*sg>0);x=H.v[m,0]*sg;c=np.median(H.v[m][x>np.percentile(x,80)],0);d=(H.v-c)/[1,.034,.021];q[m&((d[:,1]**2+d[:,2]**2)>1)]=0
+    b=np.unique(H.B.f[H.body_faces()]);b=b[(H.v[b,1]>H.head('neck01')[1]-.05)];a=b[q[b]];o=b[~q[b]];X=P.reshape(-1,3);return S(-.0015,.002,cKDTree(H.v[o]).query(X,workers=4)[0]-cKDTree(H.v[a]).query(X,workers=4)[0]).reshape(P.shape[:-1])
 def strokes(u,v,seed,fu=40,fv=260):
     """Fine parallel hairs: long along u, thin across v (both metres)."""
     return noise(np.stack([u*fu,v*fv*4,u*0+seed],-1),seed,2)
@@ -36,15 +48,18 @@ def P_face(c,o):
     p.tint(rgb(70,34,30),np.exp(-((y-mo[1]-.0055+.0018*np.cos(x/.008))/.0011)**2)*S(.026,.018,x)*fr*.55)
     p.tint(TONE[male]*(1.02 if male else 1.04),blob((E[0]-.002,E[1]+.0160),(.027,.0125),.72))  # the photograph has dark upper lids, which look tired
     # brows
-    bl=np.array([[.0135,.0195],[.022,.0218],[.036,.0240],[.046,.0226],[.055,.0180]]) if male else np.array([[.0145,.0205],[.024,.0232],[.037,.0262],[.047,.0243],[.0555,.0190]])
-    d,s,L=line(np.stack([x,y-E[1]],-1),bl);th=np.interp(s/L,[0,.15,.55,1],[.0048,.0060,.0046,.0014] if male else [.0030,.0038,.0030,.0010]);sg=(y-E[1])-np.interp(x,bl[:,0],bl[:,1]);st=strokes(s+sg*.55,sg-s*.38,171,150,420);m=S(1.45,.25,d/th)*fr*S(.004,.0,-(s-.0));p.tint(HAIR,np.clip(m*(.92+.9*st),0,1)*(.90 if male else .78));p.h+=m*st*.0002
+    bl=np.array(BROW[male])
+    d,s,L=line(np.stack([x,y-E[1]],-1),bl);th=np.interp(s/L,[0,.15,.55,1],[.0048,.0060,.0046,.0014] if male else [.0030,.0038,.0030,.0010]);sg=(y-E[1])-np.interp(x,bl[:,0],bl[:,1]);st=strokes(s+sg*.55,sg-s*.38,171,150,420);m=S(1.45,.25,d/th)*fr*S(.004,.0,-(s-.0));p.tint(HAIR,np.clip(m*(.92+.9*st),0,1)*(.62 if male else .50));p.h+=m*st*.0001
     # beard: dots everywhere it grows, denser on chin and lip
     if male:
-        cheek=np.interp(x,[0,.02,.035,.05,.062,.075,.09],[nt[1]-.012,nt[1]-.013,mo[1]+.004,mo[1]+.004,mo[1]+.016,E[1]-.030,E[1]-.020]);low=np.interp(x,[0,.05,.09],[chin[1]-.030,chin[1]-.020,chin[1]+.02]);b=S(.004,-.012,y-cheek+.004*noise(P*60,172))*S(-.02,.012,y-low)*S(-.02,.02,z-.012);gote=np.clip(np.exp(-((x)/.017)**2)*S(.0,.006,chin[1]+.034-y)+np.exp(-((y-mo[1]-.0155)/.0055)**2)*S(.030,.022,x)+np.exp(-((x-.029)/.006)**2)*S(.012,-.01,np.abs(y-mo[1]+.008)-.012),0,1)*fr;b=np.clip(b*(.62+.38*gote),0,1)*(1-lp)
+        cheek=np.interp(x,[0,.02,.035,.05,.062,.075,.09],[nt[1]-.012,nt[1]-.013,mo[1]+.004,mo[1]+.004,mo[1]+.016,E[1]-.030,E[1]-.020]);low=np.interp(x,[0,.05,.09],[chin[1]-.030,chin[1]-.020,chin[1]+.02]);b=S(.004,-.012,y-cheek+.004*noise(P*60,172))*S(-.02,.012,y-low)*S(-.012,.022,z-.022);gote=np.clip(np.exp(-((x)/.017)**2)*S(.0,.006,chin[1]+.034-y)+np.exp(-((y-mo[1]-.0155)/.0055)**2)*S(.030,.022,x)+np.exp(-((x-.029)/.006)**2)*S(.012,-.01,np.abs(y-mo[1]+.008)-.012),0,1)*fr;b=np.clip(b*(.62+.38*gote),0,1)*(1-lp)
         dots=S(.05,.60,noise(P*1700,173,1)+.25*noise(P*300,174));hairs=S(.05,.45,strokes(y,P[...,0]*1.+y*.12,175,90,300));p.tint(rgb(104,78,66),b*.34);p.tint(rgb(44,32,26),np.clip(b*(dots*.50+hairs*.20),0,.62));p.h+=b*dots*.00012;p.r+=b*.12
     else: p.tint(rgb(120,76,62),blob((E[0]+.004,E[1]+.0085),(.021,.0045),.16))
     # hair roots on the scalp
-    e=hairline(P,E[1],male)+(.006 if male else .010)*noise(P*70,183);t=S(-.004 if male else -.009,.011,e);p.tint(HAIR*1.15,np.clip(t*(.93+.12*strokes(y,P[...,0],184,30,150)),0,1));p.r+=(.92-p.r)*t;c.ao=c.ao*(1-.72*np.clip(t,0,1))  # the hair above keeps the light off
-    if male: sb=S(.004,-.0,np.abs(x-.078)-.010)*S(E[1]-.050,E[1]-.030,y)*S(E[1]+.01,E[1]-.01,y);
+    ear=earmask(P,H);e=hairline(P,E[1],male)
+    if male:  # shaved sides: density grows with height above the line, every hair is a dot
+        tp=topmask(P,E[1],k);grow=np.clip(S(-.001,.062,e+.004*noise(P*60,183))**.8*.80+tp*.6,0,1);sharp=S(-.002,.0025,e+.0015*noise(P*160,185));dots=S(-.25,.55,noise(P*1300,186,1)+.35*strokes(y,P[...,2],184,60,260));t=np.clip(sharp*(.16+.84*grow)*(.55+.45*dots+tp*.4),0,.97)*(1-ear)
+        p.tint(rgb(92,70,60),sharp*(1-ear)*.35*(1-tp));p.tint(HAIR*1.1,t);p.h+=dots*sharp*(1-ear)*.00018*(1-tp);p.r+=(.80-p.r)*t*.7;c.ao=c.ao*(1-.55*tp)
+    else: t=S(-.005,.010,e+.006*noise(P*70,183)+.004*strokes(y,P[...,0],184,40,170))*(1-ear);p.tint(rgb(62,41,29),np.clip(t*(.92+.12*strokes(y,P[...,0],184,30,150)),0,.97));p.r+=(.85-p.r)*t;c.ao=c.ao*(1-.55*S(.002,.02,e)*(1-ear))
     p.r=np.clip(p.r+.05-.06*np.exp(-(x/.014)**2)*S(.05,.0,np.abs(y-nt[1]-.02))*fr+.07*pores,.3,.9);c.ao=1-(1-c.ao)*(1-.45*blob((E[0],E[1]+.006),(.030,.020),1.));return p
 MAT=dict(face=P_face,skin=P_skin)

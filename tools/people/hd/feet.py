@@ -27,7 +27,7 @@ class Full(Outfit):
     def boots(s):
         k=s.k*(1. if s.male else .95);D=s.D;an=D.an;v=D.H.v[np.unique(D.H.B.f[D.H.body_faces()])];ft=v[(v[:,1]<.09*s.k)&(v[:,0]>0)];toe=ft[ft[:,2]>ft[:,2].max()-.05].mean(0);F=unit((toe-an)*[1,0,1]);Sd=np.cross([0,1.,0],F);f0=(ft-an)@F;off=(f0.max()+f0.min())/2-.056*k;ls=((ft-an)@Sd);c0=np.array([an[0],0,an[2]])+F*off
         # f, y, tilt, half width, front/up, back/down
-        T=np.array([[-.020,.330,0,.061,.066,.062],[-.022,.295,0,.058,.062,.058],[-.024,.250,0,.055,.060,.055],[-.024,.200,0,.054,.059,.053],[-.024,.150,4,.050,.060,.052],[-.020,.118,12,.048,.071,.066],[-.012,.094,30,.049,.080,.088],[.004,.076,44,.050,.077,.112],[.042,.060,70,.052,.060,.07],[.082,.052,83,.055,.047,.05],[.120,.047,90,.057,.040,.05],[.155,.043,90,.055,.037,.04],[.182,.040,90,.046,.032,.03],[.199,.036,90,.028,.022,.02],[.207,.033,90,.004,.004,.01]])
+        T=np.array([[-.020,.196,0,.057,.064,.059],[-.022,.182,0,.055,.062,.057],[-.023,.168,1,.053,.061,.055],[-.024,.154,2,.051,.060,.053],[-.024,.139,5,.049,.061,.053],[-.020,.116,12,.048,.071,.066],[-.012,.094,30,.049,.080,.088],[.004,.076,44,.050,.077,.112],[.042,.060,70,.052,.060,.07],[.082,.052,83,.055,.047,.05],[.120,.047,90,.057,.040,.05],[.155,.043,90,.055,.037,.04],[.182,.040,90,.046,.032,.03],[.199,.036,90,.028,.022,.02],[.207,.033,90,.004,.004,.01]])
         t0=np.linspace(0,1,len(T));P0=np.stack([T[:,0]+T[:,4]*np.cos(T[:,2]*np.pi/180),T[:,1]+T[:,4]*np.sin(T[:,2]*np.pi/180)],1);Pb=np.stack([T[:,0]-T[:,5]*np.cos(T[:,2]*np.pi/180),np.maximum(T[:,1]-T[:,5]*np.sin(T[:,2]*np.pi/180),.028)],1);sg_=lambda P: np.linalg.norm(np.diff(P,axis=0),axis=1);l=np.concatenate([[0],np.cumsum(np.maximum(sg_(P0),sg_(Pb)*.9))]);lt=l/l[-1]
         from scipy.interpolate import PchipInterpolator as Pc
         I=[Pc(t0,T[:,i]) for i in range(6)]
@@ -55,7 +55,7 @@ class Full(Outfit):
         th=np.linspace(0,2*np.pi,40,endpoint=False);P=up(np.zeros(40)+.006,th,.0);N=unit((P-P.mean(0))*[1,0,1]);mk(tube('boottop','bootpad',Path(P,N,True),lambda t:.0078*k,seg=18,n=6,high=2,disp=lambda t,a:.0008*np.sin(t*2*np.pi*22)))
         tt=np.linspace(-.05,.615,30);P=up(np.clip(tt,0,1),tt*0,.0012-.006*S(.56,.615,tt));P[tt<0]+=(np.array([0,1.,0])*(-tt[tt<0])*.50*k)[:,None]*1. if False else (-tt[tt<0])[:,None]*np.array([0,.55*k,0])+F*(-tt[tt<0])[:,None]*.10*k;N=[]
         a_=up(np.clip(tt,0,1),tt*0,.0);b_=up(np.clip(tt,0,1),tt*0,.01);N=unit(b_-a_);mk(ribbon('tongue','tongue',Path(P,N),.050*k,.005,seg=10,high=3))
-        hs=np.linspace(.03,.60,9);w=.335
+        hs=np.linspace(.05,.60,7);w=.335
         def e(t,sg,o=.0045): return up(np.array([t]),np.array([sg*w*(1+.18*t)]),o)[0]
         for i,t in enumerate(hs):
             for sg in(1,-1):
@@ -76,10 +76,9 @@ class Full(Outfit):
         def piece(m,name,mat,**kw): fs=F[m];uu=U[m];vv,ff,_=compact(v,fs);return Quad(name,mat,vv,ff,per(fs,uu,metric(fs,uu)),**kw)
         mc=U.mean(1);inner=((mc[:,0]<.165)&(mc[:,1]>.50)&(mc[:,1]<.68))|((mc[:,0]>.74)&(mc[:,1]<.145)|((mc[:,0]>.25)&(mc[:,0]<.45)&(mc[:,1]<.40)&(mc[:,1]>.16)&(c[:,1]>D.neck[1])))
         tt,_=D.armpos(c);arm=D.H.W[F].mean(1)[:,[i for i,n in enumerate(nm) if any(x in n for x in('upperarm','lowerarm','wrist','finger','metacarpal'))]].sum(1)>.5
-        isl=mc[:,0]>.63;headm=isl&(mc[:,1]>.14)&(c[:,1]>D.neck[1]-.12)&~inner;low=(.115 if s.male else .23)*k;chest=~isl&~inner&~arm&(c[:,1]>D.neck[1]-low)&(np.abs(c[:,0])<.125*k)&(c[:,1]<D.neck[1]+.2)&((c[:,2]>-.03)|(c[:,1]>D.neck[1]-.06))
+        isl=mc[:,0]>.63;headm=isl&(mc[:,1]>.14)&(c[:,1]>D.neck[1]-.12)&~inner;low=(.075 if s.male else .135)*k;chest=~isl&~inner&~arm&(c[:,1]>D.neck[1]-low)&(np.abs(c[:,0])<.125*k)&(c[:,1]<D.neck[1]+.2)&((c[:,2]>-.03)|(c[:,1]>D.neck[1]-.06))
         s.headp=s.add(piece(headm,'head','face',high=2,dens=2.5,sheet=0),sk=s.skin);s.add(piece(chest,'chest','skin',high=2,dens=1.0,sheet=0),sk=s.skin)
-        if not s.male: y0=s.D.hip-.0*k;y1=s.D.hip+.21*k;s.add(piece(~isl&~arm&(c[:,1]>y0)&(c[:,1]<y1),'belly','skin',high=2,dens=.9,sheet=0),sk=s.skin)
-        L=c[:,0]>0;fg=lambda *n: W[F].mean(1)[:,[nm.index(x+'.L') for x in n]].sum(1);tips=fg(*['finger%d-%d'%(i,j) for i in range(2,6) for j in(2,3)],'finger1-3',);s.arml=piece(arm&L&(tt>.93)&(tt<1.95),'arm','skin',high=2,dens=1.0,sheet=0);s.add(s.arml,sk=s.skin);s.add(mirror(s.arml,'arm'),sk=s.skin)
+        L=c[:,0]>0;fg=lambda *n: W[F].mean(1)[:,[nm.index(x+'.L') for x in n]].sum(1);tips=fg(*['finger%d-%d'%(i,j) for i in range(2,6) for j in(2,3)],'finger1-3',);s.arml=piece(arm&L&(tt>(1.72 if s.male else 1.42))&(tt<1.95),'arm','skin',high=2,dens=1.0,sheet=0);s.add(s.arml,sk=s.skin);s.add(mirror(s.arml,'arm'),sk=s.skin)
         hand=arm&L&(tt>=1.9);t2=fg(*['finger%d-%d'%(i,j) for i in range(2,6) for j in(2,3)],'finger1-2','finger1-3');fin=piece(hand&(t2>.12),'fingers','skin',high=2,dens=1.35,sheet=0);s.add(fin,sk=s.skin);s.add(mirror(fin,'fingers'),sk=s.skin)
         gm=hand&(tips+fg('finger1-2')*0<.50);fs=F[gm];vv,ff,ui=compact(v,fs);nn=normals(v,F)[ui];Lp=loops(ff);op=np.zeros(len(vv),bool)
         gl=Quad('glove','glove',vv+nn*.0020,ff,per(fs,U[gm],metric(fs,U[gm])),high=2,dens=1.0);s.add(gl,sk=s.skin);s.add(mirror(gl,'glove'),sk=s.skin);gv=gl.level(0)[0]
@@ -93,8 +92,3 @@ class Full(Outfit):
             A=frame(p,up,unit(bb-a));q=decal('knuckle%d'%i,'gloverim',A,(.0165*k,.024*k),lambda x,m:G.cast(x,m,.03,.012),(3,3),lambda a,b:.0035*np.clip((1-a**4)*(1-b**4),0,1)**.5+.0006,rounded(.5),lift=.0008,high=3,share='knuckle');s.add(q,sk=s.skin);s.add(mirror(q,'knuckle'),sk=s.skin)
     def eyes(s):
         H=s.D.H;m=H.fit('eyes/low-poly');c=m.v[m.f].mean(1);k=(c[:,0]>0);v,f,_=compact(m.v,m.f[k]);o=np.array([v[:,0].min()+v[:,0].max(),v[:,1].min()+v[:,1].max(),0])/2;o[2]=v[:,2].max();r=(v[:,0].max()-v[:,0].min())/2;s.eyeo=o;s.eyer=r;fc=v[f].mean(1);fr=fc[:,2]>o[2]-r*1.15;v,f,_=compact(v,f[fr]);u=v[f]-o;c=np.concatenate([u[...,:2],u[...,:2],np.full(u.shape[:2]+(2,),r)],-1);p=Quad('eye','eye',v,f,c,high=2,low=1,dens=2.4,sheet=0);s.add(p,sk=s.skin);s.add(mirror(p,'eye'),sk=s.skin)
-def dress(D,g,sex):
-    o=Full(D,g,sex);o.skins();o.eyes();o.boots();o.jacket();o.belt();o.hips();o.legs();o.pack();o.straps();o.badges();o.wrists()
-    if o.male: o.scarf();o.hood()
-    else: o.necklace();o.hood()
-    return o

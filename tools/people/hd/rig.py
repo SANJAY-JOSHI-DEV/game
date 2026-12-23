@@ -4,7 +4,7 @@ import sys,json,struct,os,pickle,numpy as np
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
 from PIL import Image
 from glb import Glb
-from mh import *;from people import SPEC;from garments import unit
+from mh import *;from people import SPEC,body;from garments import unit
 from scipy.spatial.transform import Rotation as Ro
 CORE={'root':'Pelvis','pelvis':'Pelvis','spine05':'Pelvis','spine04':'Spine','spine03':'Spine1','spine02':'Spine2','spine01':'Spine2','breast':'Spine2','neck01':'Neck','neck02':'Neck'}
 LIMB={'clavicle':'Clavicle','shoulder01':'Clavicle','upperarm01':'UpperArm','upperarm02':'UpperArm','lowerarm01':'Forearm','lowerarm02':'Forearm','wrist':'Hand','metacarpal':'Hand','upperleg01':'Thigh','upperleg02':'Thigh','lowerleg01':'Calf','lowerleg02':'Calf','foot':'Foot','toe':'Toe0'}
@@ -55,7 +55,7 @@ def blink(H):
         for w,g in((up,turn*.86),(lo,-turn*.14)): t=np.radians(g)*np.clip(w*1.25,0,1);d=v-c;y=d[:,1]*np.cos(t)-d[:,2]*np.sin(t);z=d[:,1]*np.sin(t)+d[:,2]*np.cos(t);m=w>0;v[m,1]=(c[1]+y)[m];v[m,2]=(c[2]+z+.0006*np.clip(w,0,1))[m]
     return v
 def write(n,W,moves,out,cq=86,nq=86):
-    s=SPEC[n];H=Human(s['t'],s['h']);names,par,R0,P0=skeleton(moves);R,P=fit(H,names,par,R0,P0);names=list(names);par=list(par);R=list(R);P=list(P);I={k:i for i,k in enumerate(names)};nb0=len(names);z=np.load(f'{W}/{n}.npz');h=np.load(f'{W}/{n}_hair.npz');M=np.zeros((len(H.wn),nb0),np.float32)
+    s=SPEC[n];H=body(n);names,par,R0,P0=skeleton(moves);R,P=fit(H,names,par,R0,P0);names=list(names);par=list(par);R=list(R);P=list(P);I={k:i for i,k in enumerate(names)};nb0=len(names);z=np.load(f'{W}/{n}.npz');h=np.load(f'{W}/{n}_hair.npz');M=np.zeros((len(H.wn),nb0),np.float32)
     for j,w in enumerate(H.wn): M[j,I[target_bone(w,I)]]=1
     tail=len(h['bones'])>0
     if tail:
