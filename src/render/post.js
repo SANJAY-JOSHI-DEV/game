@@ -1,5 +1,6 @@
 // HDR scene target -> bloom mip chain -> filmic grade. Low quality skips all of this.
 import * as THREE from 'three';
+import { finished, covered } from '../app/gpu.js';
 const VS = 'varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
 export class Post {
   constructor(renderer) {
@@ -38,9 +39,9 @@ export class Post {
     return this.fmt = ok ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : old;
   }
   dispose() { this.rt?.depthTexture?.dispose(); for (const k of ['rt', 'l', 'a1', 'a2', 'fx']) { this[k]?.dispose(); this[k] = null; } this.b.forEach(x => x.dispose()); this.b = []; }
-  pass(m, target) { this.tri.material = m; this.r.setRenderTarget(target); this.r.render(this.sc, this.cam); }
+  pass(m, target) { this.tri.material = m; this.r.setRenderTarget(target); if (target && m !== this.upm) covered(this.r); this.r.render(this.sc, this.cam); }
   render(scene, camera, exposure, focus = 6, dt = .016) {
-    const r = this.r, O = this.o; r.setRenderTarget(this.rt); r.clear(); r.render(scene, camera); const ac = r.autoClear, sa = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false; let s = this.rt; const nf = [camera.near, camera.far], E = (u, t) => u.value.set(1 / t.width, 1 / t.height);
+    const r = this.r, O = this.o; r.setRenderTarget(this.rt); r.render(scene, camera); /* clears by itself, after the shadow map: clearing before it would send an empty picture through memory */ finished(r, this.rt, !!this.rt.depthTexture); const ac = r.autoClear, sa = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false; let s = this.rt; const nf = [camera.near, camera.far], E = (u, t) => u.value.set(1 / t.width, 1 / t.height);
     this.cv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); if (this.first) { this.pv.copy(this.cv); this.first = false; }
     if (this.a1) { const u = this.ssao.uniforms; u.d.value = this.rt.depthTexture; u.nf.value.set(...nf); u.tn.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]); E(u.e, this.a1); this.pass(this.ssao, this.a1); const v = this.aob.uniforms; v.t.value = this.a1.texture; E(v.e, this.a1); this.pass(this.aob, this.a2); }
     if (this.l) { const u = this.lens.uniforms; u.t.value = this.rt.texture; u.d.value = this.rt.depthTexture; u.nf.value.set(...nf); E(u.e, this.rt); u.foc.value = focus; u.dof.value = O.dof ? 1 : 0; u.mb.value = O.mb * Math.min(1.5, .016 / Math.max(dt, .004)); u.M.value.copy(this.cv).invert().premultiply(this.pv); this.pass(this.lens, this.l); s = this.l; }

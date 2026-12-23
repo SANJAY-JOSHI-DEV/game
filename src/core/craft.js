@@ -7,6 +7,7 @@ import { holdAt } from './holds.js';
 import { segDist } from './build.js';
 import { WEAPONS } from './combat/data.js';
 import { ITEMS, RECIPES, FOOD, SMELT, SMELT_TIME, FUEL, has, stackOf, placed, rule, breakTime, dropOf, matches } from './craft/items.js';
+import { PARTS, layout, cost } from './craft/parts.js';
 import { BAG, HOTBAR, BOX, empty, tidy, add, count, take, useOne, wear, move } from './craft/bag.js';
 import { lootSpots, lootFor } from './craft/loot.js';
 
@@ -20,7 +21,7 @@ export const container = t => { const b = INFO[t]?.base; return b === 'chest' ? 
 
 export class Craft {
   constructor(sim) {
-    this.sim = sim; this.remote = false; this.solo = false; this.boxes = new Map(); this.drops = new Map(); this.nextDrop = 1; this.seeded = false; this.spots = lootSpots(sim); this.wrap();
+    this.sim = sim; this.remote = false; this.solo = false; this.boxes = new Map(); this.lastPart = new Map(); this.drops = new Map(); this.nextDrop = 1; this.seeded = false; this.spots = lootSpots(sim); this.wrap();
   }
   /** Ladders and flying change how a body moves; the old block orders must know about bag blocks. */
   wrap() {
@@ -51,7 +52,7 @@ export class Craft {
   touched(r) { this.bagOf(r).v++; }
   // ---- orders
   orders = {
-    c_place: (r, c) => this.place(r, c), c_dig: (r, c) => this.dig(r, c), c_hole: (r, c) => this.hole(r, c), c_chop: (r, c) => this.chop(r, c), c_use: (r, c) => this.use(r, c),
+    c_place: (r, c) => this.place(r, c), c_part: (r, c) => this.part(r, c), c_undo: r => this.undoPart(r), c_dig: (r, c) => this.dig(r, c), c_hole: (r, c) => this.hole(r, c), c_chop: (r, c) => this.chop(r, c), c_use: (r, c) => this.use(r, c),
     c_close: r => { r.box = null; this.touched(r); return yes(); }, c_move: (r, c) => this.moveItems(r, c.a, c.b, c.n), c_quick: (r, c) => this.quick(r, c.a), c_drop: (r, c) => this.throwItem(r, c.i, c.n),
     c_craft: (r, c) => this.make(r, c.r, c.n), c_mode: (r, c) => this.mode(r, !!c.on), c_give: (r, c) => this.give(r, c.k, c.i), c_fly: (r, c) => this.fly(r, !!c.on), c_rise: (r, c) => { r.rise = c.v > 0 ? 1 : c.v < 0 ? -1 : 0; return yes(); },
   };
@@ -77,6 +78,37 @@ export class Craft {
     if (r.cool > this.sim.time) return no('Busy'); const p = this.placeWhy(r, c); if (p.why) return no(p.why); const b = this.bagOf(r); r.cool = this.sim.time + .14;
     if (!b.creative) useOne(b.s, c.i); for (const [x, y, z, t] of p.cells) { this.sim.blocks.set(x, y, z, { t, o: r.id, h: 0, ...(b.creative ? {} : { i: 1 }) }); this.sim.emit({ type: 'block', id: r.id, x, y, z, b: t }); }
     this.sim.count(r, 'blocks'); this.touched(r); return yes();
+  }
+  // ---- ready parts
+  /** Why this part cannot go up here, or { cells, need }. `c` = the aimed cell and the facing. */
+  partWhy(r, c) {
+    const S = this.sim, { x, y, z, p } = c; if (typeof p !== 'string' || !Object.hasOwn(PARTS, p)) return { why: 'Pick a part first' }; if (![x, y, z].every(Number.isInteger) || !Number.isInteger(c.f)) return { why: 'Bad block' };
+    // the aimed cell follows every rule of a single block: reach, own land, resting on something
+    const first = this.plan(r, { x, y, z, b: 'dirt' }); if (first && first !== 'There is already a block') return { why: first };
+    const cells = []; let skipped = null; for (const q of layout(p, x, y, z, c.f)) { const why = this.plan(r, { x: q[0], y: q[1], z: q[2], b: 'dirt' }, true); if (!why) cells.push(q); else if (why === 'There is already a block' || why === 'That is inside the ground') skipped = why; else return { why }; }
+    // a door needs both its cells
+    const full = cells.filter(q => q[3] !== 'door' || cells.some(o => o !== q && o[3] === 'door' && o[0] === q[0] && o[2] === q[2] && Math.abs(o[1] - q[1]) === 1));
+    if (!full.some(q => !q[5])) return { why: skipped || 'No room here' }; return { cells: full, need: cost(full) };
+  }
+  /** What is still missing from the bag for this: { item: count }. */
+  lacking(r, need) { const b = this.bagOf(r), out = {}; if (b.creative) return out; for (const [k, n] of Object.entries(need)) { const short = n - count(b.s, k); if (short > 0) out[k] = short; } return out; }
+  part(r, c) {
+    const S = this.sim; if (r.cool > S.time) return no('Busy'); const p = this.partWhy(r, c); if (p.why) return no(p.why); const b = this.bagOf(r), short = Object.entries(this.lacking(r, p.need));
+    if (short.length) return no(`You need ${short.map(([k, n]) => `${n} more ${(ITEMS[k]?.name || k.slice(1)).toLowerCase()}`).join(' and ')}`);
+    const spent = {}; if (!b.creative) for (const [k, n] of Object.entries(p.need)) { let left = n; for (let i = b.s.length - 1; i >= 0 && left; i--) { const s = b.s[i]; if (!s || !matches(k, s[0])) continue; const q = Math.min(left, s[1]); spent[s[0]] = (spent[s[0]] || 0) + q; s[1] -= q; left -= q; if (!s[1]) b.s[i] = null; } }
+    const set = []; for (const [x, y, z, item, f] of p.cells) { const t = placed(item, f); S.blocks.set(x, y, z, { t, o: r.id, h: 0, ...(b.creative ? {} : { i: 1 }) }); S.emit({ type: 'block', id: r.id, x, y, z, b: t }); set.push([x, y, z, t]); }
+    p.cells.forEach((q, i) => { set[i][4] = q[5] ? null : q[3] === 'planks' ? '#planks' : q[3]; });
+    r.cool = S.time + .6; this.lastPart.set(r.id, { set, spent }); S.sys.survive.toil(r); S.count(r, 'blocks'); this.touched(r); return yes({ n: set.length });
+  }
+  /** Takes down the last part again: what still stands goes, and its share of the material comes back. */
+  undoPart(r) {
+    const S = this.sim, last = this.lastPart.get(r.id); if (!last) return no('Nothing to undo'); if (r.car || r.ko) return no('Not now'); if (r.cool > S.time) return no('Busy');
+    const stands = last.set.filter(([x, y, z, t]) => { const q = S.blocks.get(x, y, z); return q && q.t === t && q.o === r.id; }); if (stands.some(([x, y, z]) => this.boxes.has(`${x},${y},${z}`))) return no('Empty it first');
+    // only what was paid for the cells still standing: a block broken off already gave itself back
+    const bag = this.bagOf(r), pool = { ...last.spent }, got = {}; for (const q of stands) { const k = q[4] && Object.keys(pool).find(n => pool[n] > 0 && matches(q[4], n)); if (k) { pool[k]--; got[k] = (got[k] || 0) + 1; } }
+    const back = Object.entries(got), probe = bag.s.map(s => s && [...s]); for (const [k, n] of back) if (n && add(probe, k, n)) return no('Your bag is full');
+    for (const [k, n] of back) if (n) add(bag.s, k, n); for (const [x, y, z, t] of stands) { S.blocks.del(x, y, z); S.emit({ type: 'mine', id: r.id, x, y, z, b: 'planks', k: t, done: true }); }
+    this.lastPart.delete(r.id); r.cool = S.time + .6; this.touched(r); return yes({ n: stands.length });
   }
   // ---- breaking
   near(r, x, y, z) { return Math.hypot(x + .5 - r.x, y + .5 - r.y - 1.4, z + .5 - r.z) <= REACH_BLOCK; }
