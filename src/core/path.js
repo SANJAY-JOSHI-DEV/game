@@ -44,6 +44,8 @@ const cross = (ax, az, bx, bz, l) => { const f = (px, pz, qx, qz, rx, rz) => (qx
 export function footing(sim, r, x, z, y, up = 1.6) {
   if (!inWorld(x, z) || !sim.dry(x, z)) return null; const Y = sim.floorAt(x, z, y + up); if (Y - y > up || y - Y > 2.6) return null;
   if (sim.carGap(x, z, { y: Y }) < 0) return null;
+  // nobody steps down into a deep hole; whoever stands in one may still walk about in it
+  if (y - Y > 1.1 && sim.g.holes.floor(x, z) !== null) return null;
   if (sim.clearance(x, z, r, Y + .56, Y + 1.72) >= -.02) return Y;
   const d = sim.blocks.get(Math.floor(x), Math.floor(Y + .6), Math.floor(z)); return d && INFO[d.t].base === 'door' && sim.friend(d.o, r.id) ? Y : null;
 }

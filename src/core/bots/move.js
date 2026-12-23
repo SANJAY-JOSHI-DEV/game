@@ -1,4 +1,5 @@
 // How a bot gets from here to there on foot: far path, near path, jumping up edges, opening its doors, noticing that it is stuck and getting out.
+import { holdAt } from '../holds.js';
 import { wrap, STEP, CLIMB } from '../sim.js';
 import { Nav, nearSearch, footing } from '../path.js';
 import { INFO } from '../blocks.js';
@@ -53,6 +54,8 @@ export class Walker {
     else if (n === 2 || n === 5) { const q = this.path && this.path.length > 1 ? this.path[1] : [x, z], d = dist(r, q[0], q[1]), k = Math.min(1, 24 / d); this.far = false; this.job = nearSearch(sim, r, r.x + (q[0] - r.x) * k, r.z + (q[1] - r.z) * k); this.path = null; }
     else if (n === 3) { this.side = 1; this.turn = (this.bot.rnd() < .5 ? 1 : -1) * (1.4 + this.bot.rnd()); }
     else if (n === 4) this.dig(ang);
+    // caught inside one of the ready-made places: leave by its door
+    else if (n === 6 && holdAt(r.x, r.z)) { const [dx, dz] = holdAt(r.x, r.z).door; this.tight = true; this.far = false; this.job = nearSearch(sim, r, dx, dz); this.path = null; }
     else if (n === 6) { this.side = 1.2; this.turn = 3.14; }
   }
   /** Own block in the way or round the body: take it away. */

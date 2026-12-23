@@ -1,4 +1,5 @@
 // Everything between work: sleeping at night, a look round, visiting places and village chests, a drive, and following someone.
+import { HOLDS, toWorld as holdWorld } from '../holds.js';
 import { wrap } from '../sim.js';
 import { PLACES } from '../world.js';
 import { walk, pause, face, stop, spotBy, dist } from './move.js';
@@ -23,12 +24,13 @@ export function* rest(b) {
 }
 /** A walk to a known place; a village chest there may be opened. */
 export function* explore(b) {
-  const { r, sim } = b; b.say = 'Exploring'; const near = PLACES.filter(p => { const d = dist(r, p.x, p.z); return d > 30 && d < 260 && !p.top; });
+  const { r, sim } = b; b.say = 'Exploring'; const near = [...PLACES, ...HOLDS].filter(p => { const d = dist(r, p.x, p.z); return d > 30 && d < 260 && !p.top; });
   if (!near.length) { const a = b.rnd() * 6.283; yield* walk(b, r.home.x + Math.sin(a) * 55, r.home.z + Math.cos(a) * 55, 4, 'jog', 60); yield* pause(b, 2, [r.x + Math.sin(a) * 9, r.z + Math.cos(a) * 9]); return; }
   const p = near[Math.floor(b.rnd() * near.length)], chest = sim.sys.craft.spots.find(s => Math.hypot(s.x - p.x, s.z - p.z) < 25);
   if (chest && sim.sys.craft.boxes.get(`${chest.x},${chest.y},${chest.z}`)?.s.some(Boolean)) {
     const q = spotBy(sim, r, chest.x + .5, chest.z + .5, 1.6); if (q && (yield* walk(b, q[0], q[1], .9, 'jog', 140)) && b.cmd('c_use', { x: chest.x, y: chest.y, z: chest.z }).ok) { yield* pause(b, 1.2, [chest.x + .5, chest.z + .5]); for (let n = 0; n < 4; n++) { const B = sim.sys.craft.open(r); const i = B?.s.findIndex(Boolean) ?? -1; if (i < 0 || !b.cmd('c_quick', { a: ['c', i] }).ok) break; yield* pause(b, .7); } b.cmd('c_close'); }
-  } else yield* walk(b, p.x + 4, p.z + 4, 6, 'jog', 140);
+  } else if (p.door) { const [x, z] = holdWorld(p.id, 0, p.r + 3); yield* walk(b, x, z, 6, 'jog', 140); } // a look from outside: the rooms are tight
+  else yield* walk(b, p.x + 4, p.z + 4, 6, 'jog', 140);
   yield* pause(b, 2.5, [p.x, p.z]); yield* walk(b, r.home.x, r.home.z, 12, 'jog', 140);
 }
 /** A public car near by: drive some way, get out again. */

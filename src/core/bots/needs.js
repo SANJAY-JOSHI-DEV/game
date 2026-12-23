@@ -3,7 +3,7 @@ import { PIECES } from '../build.js';
 import { grow, raid, walls, mendPiece, frontier } from './land.js';
 import { house, furnish, furniture, missing } from './build.js';
 import { sleep, rest, explore, drive, night } from './life.js';
-import { gather, obtain, mineOre, smelt, have, bag, hold, craft } from './gather.js';
+import { gather, obtain, mineOre, smelt, have, bag, hold, craft, quarry } from './gather.js';
 import { ammo } from './fight.js';
 import { larder, forage, cook, wantsBed, makeBed } from './survive.js';
 import { pause, walk } from './move.js';
@@ -33,7 +33,7 @@ export function choose(b) {
   if (food < 30 && ready('forage')) add(food < 14 ? 100 : 62, 'forage', forage, 200);
   if (have(b, 'meat_raw') > 1 && b.furnaceAt() && ready('cook')) add(58, 'cook', cook, 90);
   if (wantsBed(b) && ready('bed')) add(66, 'bed', makeBed, 90);
-  if (night(sim)) add(done ? 95 : 55, 'sleep', sleep, 1500);
+  if (night(sim)) add(done ? 95 : 88, 'sleep', sleep, 1500);
   if (A < 850 && ready('grow')) add(80, 'grow', grow, 90);
   if (!done && ready('house')) add(70, 'house', house, 420);
   if (done) {
@@ -46,12 +46,13 @@ export function choose(b) {
   if (A < k.land && ready('grow') && frontier(b)) add(18 + 30 * k.grow * (1 - A / k.land), 'grow', grow, 90);
   if (done && A > 700 && k.raid > 0 && ready('raid')) add(10 + 45 * k.raid, 'raid', raid, 150);
   if (done && r.inv.wood + r.inv.stone < 150 && ready('gather')) add(24, 'gather', function* (b2) { yield* gather(b2, 120, 90); }, 180);
+  if (done && have(b, 'dirt') < 6 && ready('quarry')) add(40 + 12 * k.build, 'quarry', quarry, 90);
   if (ready('explore')) add(14 + 18 * k.social, 'explore', explore, 300);
   if (done && ready('drive') && sim.cars.size) add(16, 'drive', drive, 150);
   add(12, 'rest', rest, 40);
   o.sort((p, q) => q.score - p.score); const t = o[0];
   // the same thing does not come straight back
-  b.cool.set(t.type, sim.time + ({ rest: 90, explore: 420, drive: 500, raid: 200, forage: 45, grow: 20, tools: 25, walls: 15 }[t.type] || 8));
+  b.cool.set(t.type, sim.time + ({ rest: 90, explore: 420, drive: 500, raid: 200, quarry: 600, forage: 45, grow: 20, tools: 25, walls: 15 }[t.type] || 8));
   return t;
 }
 export { PIECES, pause, walk, hold };

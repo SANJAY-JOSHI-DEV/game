@@ -74,3 +74,15 @@ export function* smelt(b, at, what = 'raw_iron', say = 'Smelting iron') {
   face(b.r, x + .5, z + .5, 1); yield* pause(b, raw * SMELT_TIME + 1); if (!b.cmd('c_use', { x, y, z }).ok) return false; if (box()?.s[2]) b.cmd('c_quick', { a: ['c', 2] }); b.cmd('c_close'); return true;
 }
 export { stackOf };
+/** A shallow pit on the own land: one cube deep, so nobody falls in for good. It gives earth, gravel and cobble. */
+export function* quarry(b) {
+  const { r, sim } = b, h = b.house, a0 = b.rnd() * 6.283, n = 6; let got = 0, seen = 0; b.say = 'Digging';
+  for (let R = 9; R < 26 && got < n; R += 1.5) for (let k = 0; k < 12 && got < n; k++) {
+    const a = a0 + k / 12 * 6.283, x = Math.floor((h?.x ?? r.home.x) + Math.sin(a) * R), z = Math.floor((h?.z ?? r.home.z) + Math.cos(a) * R), y = sim.g.holes.level(x, z) - 1;
+    if (++seen % 4 === 0) yield;
+    if (!sim.canEdit(r.id, x + .5, z + .5) || !sim.g.holes.solid(x, y, z) || (b.bad.get(`g${x},${z}`) ?? 0) > sim.time) continue; b.bad.set(`g${x},${z}`, sim.time + 900);
+    const p = spotBy(sim, r, x + .5, z + .5, 1.5); if (!p || !(yield* walk(b, p[0], p[1], .7, 'walk', 20))) continue; stop(r); face(r, x + .5, z + .5, 1);
+    for (let t = 0; t < 120; t++) { const i = Math.max(0, hold(b, have(b, 'pick_iron') ? 'pick_iron' : 'pick_stone')); const q = b.cmd('c_hole', { x, y, z, i }); if (q.done) { got++; break; } if (!q.ok && q.why !== 'Busy') break; for (let w = 0; w < 6; w++) yield; }
+    yield* pause(b, .5); yield* collect(b, x + .5, z + .5, 3);
+  }
+}

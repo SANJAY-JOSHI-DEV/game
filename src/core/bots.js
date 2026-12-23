@@ -9,7 +9,7 @@ import { Social } from './bots/social.js';
 import { Walker, stop, face } from './bots/move.js';
 import { choose } from './bots/needs.js';
 import { fight, defend, disarm } from './bots/fight.js';
-import { follow } from './bots/life.js';
+import { follow, night } from './bots/life.js';
 import { nibble } from './bots/survive.js';
 import { DESIGNS } from './bots/designs.js';
 export const BOT_NAMES = ['Rowan', 'Isla', 'Kestrel', 'Bram', 'Juniper', 'Orin', 'Sable', 'Wren', 'Tamsin', 'Flint', 'Maren', 'Aldo'];
@@ -29,7 +29,7 @@ export class Bot {
   /** Leaves off the current task and puts hands, weapon and feet back to rest. */
   drop() {
     const g = this.goal; this.goal = null; this.walker.reset(); this.asleep = false; const r = this.r; if (!r) return; stop(r); r.want.th = r.want.st = 0; r.miss = 0;
-    if (g?.type === 'fight') disarm(this); if (r.box) this.cmd('c_close'); if (r.emote === 'sit') this.cmd('emote', { e: null });
+    if (g?.type === 'fight' || g?.type === 'retreat') disarm(this); if (r.box) this.cmd('c_close'); if (r.emote === 'sit') this.cmd('emote', { e: null });
   }
   follow(who) { this.set('follow', follow, 150, { who }); }
   // ---- fighting: only against someone who hit them or keeps taking their land, and only for a while
@@ -48,10 +48,12 @@ export class Bot {
     const al = r.alarm, g = this.goal, pri = URGENT[g?.type] || 0;
     if (al && sim.time - al.t < 14 && pri < 7 && Math.hypot(al.x - r.x, al.z - r.z) < 260) { this.set('defend', defend, 45); }
     else if (g?.type === 'sleep' && al && sim.time - al.t < 3) this.drop();
+    // nightfall: whatever can wait is left for the morning
+    else if (g && !pri && !['sleep', 'forage', 'rest'].includes(g.type) && sim.time > (this.dusk || 0) && night(sim)) { this.dusk = sim.time + 500; this.drop(); }
     else if (r.car && g?.type !== 'drive') { r.want.th = 0; this.cmd('exit'); }
   }
   step(r, sim) {
-    this.r = r; this.sim = sim; this.now = sim.time; if (!this.asleep) this.chatter(r, sim); this.interrupt(r, sim); if (URGENT[this.goal?.type] !== 9) nibble(this);
+    this.r = r; this.sim = sim; this.now = sim.time; if (!this.asleep) this.chatter(r, sim); this.interrupt(r, sim); if (this.goal?.type !== 'fight') nibble(this);
     if (!this.goal) this.walker.door = null;
     if (this.wait > 0) { this.wait -= STEP; stop(r); return; } const urgent = this.goal && URGENT[this.goal.type] >= 7;
     if (r.busy > 0 && !urgent) return;

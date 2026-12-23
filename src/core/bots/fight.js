@@ -21,10 +21,10 @@ export function* cover(b, foe) {
 function sideStep(b, ang, m) { const { r, sim } = b, x = r.x + Math.sin(ang) * 1.2, z = r.z + Math.cos(ang) * 1.2; if (footing(sim, r, x, z, r.y, .6) === null) return false; r.want.a = wrap(ang); r.want.m = m; r.want.s = false; return true; }
 export function disarm(b) { const p = sure(b); if (p.aim) b.cmd('aim', { f: null }); if (p.w) b.cmd('weapon', { w: null }); stop(b.r); b.foe = null; b.r.alarm = null; }
 export function* fight(b, g) {
-  const { r, sim } = b, C = sim.sys.combat; b.say = 'Fighting'; const skill = b.skill; let seen = false, seeAt = 0, next = 0, strafe = b.rnd() < .5 ? 1 : -1, turnAt = 0, last = null, lostAt = sim.time, wasHp = sure(b).hp;
+  const { r, sim } = b, C = sim.sys.combat; b.say = 'Fighting'; const skill = b.skill; let seen = false, seeAt = 0, next = 0, strafe = b.rnd() < .5 ? 1 : -1, turnAt = 0, last = sim.get(g.who) ? [sim.get(g.who).x, sim.get(g.who).z] : null, lostAt = sim.time, wasHp = sure(b).hp;
   while (true) {
     const p = sim.get(g.who), q = sure(b); if (!p?.online || p.ko || sim.time > g.until || C.of(p).safe > sim.time || sim.friend(p.id, r.id)) break; const d = Math.hypot(p.x - r.x, p.z - r.z), a = Math.atan2(p.x - r.x, p.z - r.z); if (d > 80) break;
-    if (q.hp < 24 + (1 - skill) * 14) { yield* retreat(b, p); return; }
+    if (q.hp < 24 + (1 - skill) * 14) { g.type = 'retreat'; yield* retreat(b, p); return; }
     if (sim.tick % 6 === r.id % 6) { const now = d < 60 && sees(sim, r, p); if (now && !seen) seeAt = sim.time + .85 - .6 * skill + b.rnd() * .3; seen = now; if (seen) { last = [p.x, p.z]; lostAt = sim.time; } }
     // a dive now and then when shot at
     if (q.hp < wasHp && d > 6 && b.rnd() < skill * .35) { b.cmd('roll', { a: a + strafe * 1.57 }); } wasHp = q.hp;

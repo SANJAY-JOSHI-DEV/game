@@ -1,4 +1,5 @@
 // A bot's own house: finding ground for it on its land, putting it up block by block from gathered material, furnishing and mending it.
+import { holdAt } from '../holds.js';
 import { BLOCKS, FACE } from '../blocks.js';
 import { segDist } from '../build.js';
 import { DESIGNS, toWorld } from './designs.js';
@@ -27,7 +28,7 @@ function judge(b, d, x, z, rot) {
   }
   const y = Math.ceil(hi - .27), [cx, cz] = [x + .5, z + .5], R = Math.hypot(D.w, D.d) / 2 + 1;
   if (Math.abs(r.home.x - cx) < D.w / 2 + 1 && Math.abs(r.home.z - cz) < D.d / 2 + 1) return null;
-  for (const [i, j] of pts) { if (sim.g.onDeck(i + .5, j + .5)) return null; for (const [l] of sim.segs(i + .5, j + .5)) if (segDist(i + .5, j + .5, l[0], l[1], l[2], l[3]) < l[4] + .9) return null; for (let q = -1; q < 5; q++) if (sim.blocks.get(i, y + q, j)) return null; }
+  for (const [i, j] of pts) { if (sim.g.onDeck(i + .5, j + .5) || holdAt(i + .5, j + .5, 3) || sim.g.holes.near(i + .5, j + .5, 1)) return null; for (const [l] of sim.segs(i + .5, j + .5)) if (segDist(i + .5, j + .5, l[0], l[1], l[2], l[3]) < l[4] + .9) return null; for (let q = -1; q < 5; q++) if (sim.blocks.get(i, y + q, j)) return null; }
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of sim.stat.get(sim.sk(cx + i * 4, cz + j * 4)) || []) if (Math.hypot(o.x - cx, o.z - cz) < R + o.r) return null;
   const trees = []; const X = pts.map(p => p[0]), Z = pts.map(p => p[1]), x0 = Math.min(...X), x1 = Math.max(...X) + 1, z0 = Math.min(...Z), z1 = Math.max(...Z) + 1;
   for (const o of sim.near(cx, cz, R + 1)) if (o.x > x0 - o.r - .7 && o.x < x1 + o.r + .7 && o.z > z0 - o.r - .7 && o.z < z1 + o.r + .7) { const w = sim.land.get(o.x, o.z); if (w && w !== r.id) return null; trees.push(o); }

@@ -23,7 +23,7 @@ function report({ minutes = 20, bots = 7 } = {}) {
     for (const r of list) if (r.want.m > .3) T.get(r.id).want++;
     if (i % 30 === 29) for (const r of list) { const t = T.get(r.id), moved = Math.hypot(r.x - t.x, r.z - t.z); t.sec++; if (moved < .25 && t.want > 20 && !r.ko) t.stuck++; if (moved < .3 && s.time - t.did > 4 && !(r.busy > 0) && !r.ko && !r.car && !r.sleep && !r.bot.asleep && s.time - t.last > 5) t.idle++; t.x = r.x; t.z = r.z; t.want = 0; }
   }
-  const rows = list.map(r => { const t = T.get(r.id); return { name: r.name, kind: r.bot.persona.id, land: s.land.areaOf(r.id), blocks: s.blocks.count.get(r.id) || 0, walls: r.score.built, house: r.bot.house?.done ? r.bot.house.d : '-', eaten: t.eaten, food: Math.round(r.food), fights: t.fights, 'stuck s': t.stuck, 'stuck %': +(t.stuck / t.sec * 100).toFixed(1), 'idle %': +(t.idle / t.sec * 100).toFixed(1) }; });
+  const rows = list.map(r => { const t = T.get(r.id); return { name: r.name, kind: r.bot.persona.id, land: s.land.areaOf(r.id), blocks: s.blocks.count.get(r.id) || 0, walls: r.score.built, house: r.bot.house?.done ? r.bot.house.d : '-', eaten: t.eaten, dug: r.score.dug || 0, food: Math.round(r.food), fights: t.fights, 'stuck s': t.stuck, 'stuck %': +(t.stuck / t.sec * 100).toFixed(1), 'idle %': +(t.idle / t.sec * 100).toFixed(1) }; });
   const mean = k => rows.reduce((a, r) => a + r[k], 0) / rows.length;
   return { h, rows, cpu: { mean: cpu / N, worst, over }, stuck: mean('stuck %'), idle: mean('idle %') };
 }
@@ -51,14 +51,14 @@ test('a shot bot fights back, not every bullet finds its mark, and badly hurt it
   const h = new Host({ bots: 1, cars: false }), j = h.join('a', { name: 'Asha' }), s = h.sim, a = s.get(j.id), b = s.list.find(r => r.bot), c = s.sys.combat; run(h, 2);
   const [x, z] = open(s, 14); put(s, a, x, z); put(s, b, x, z + 14); b.bot.drop(); s.command(a.id, { t: 'weapon', w: 'pistol' }); run(h, .5); s.command(a.id, { t: 'attack', a: 0, p: 0, id: b.id });
   let shots = 0, hits = 0; const ev = run(h, 14, () => { c.of(a).hp = 100; c.of(b).hp = 90; c.of(a).safe = 0; }); for (const e of ev) { if (e.type === 'shot' && e.id === b.id) shots++; if (e.type === 'hurt' && e.by === b.id) hits++; }
-  assert.ok(shots >= 3, `${shots} shots`); assert.ok(hits >= 1 && hits < shots, `${hits} of ${shots}`); assert.equal(b.bot.goal.type, 'fight');
+  assert.ok(shots >= 3, `${shots} shots ${b.bot.goal?.type} ${b.bot.say} ${JSON.stringify(c.of(b))} d ${Math.hypot(a.x-b.x,a.z-b.z)} ${ev.filter(e=>e.id===b.id).map(e=>e.type).join()}`); assert.ok(hits >= 1 && hits < shots, `${hits} of ${shots}`); assert.equal(b.bot.goal.type, 'fight');
   c.of(b).hp = 15; run(h, 1); assert.equal(b.bot.goal.type, 'retreat'); const d = Math.hypot(a.x - b.x, a.z - b.z); run(h, 8, () => { c.of(a).hp = 100; }); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > d + 5 || !sees(s, a, b), 'got away');
 });
 test('a newcomer is left alone for ten minutes', () => {
   const h = new Host({ bots: 2, cars: false }), j = h.join('a', { name: 'Asha' }), s = h.sim, a = s.get(j.id), b = s.list.find(r => r.bot); run(h, 2); assert.ok(isNew(b.bot, a)); b.bot.about(a.id).first = s.time - 601; assert.ok(!isNew(b.bot, a));
 });
 test('at night bots lie down or sit and in the morning they get up', () => {
-  const h = new Host({ bots: 4, cars: false }), s = h.sim; run(h, 30); s.sys.survive.shift += ((22 - s.hour() + 24) % 24) * 120; run(h, 200); assert.ok(s.list.filter(r => r.bot.asleep).length >= 3, s.list.map(r => r.bot.say).join());
+  const h = new Host({ bots: 4, cars: false }), s = h.sim; run(h, 30); for (const r of s.list) assert.ok(r.bot); s.sys.survive.shift += ((22 - s.hour() + 24) % 24) * 120; run(h, 200); assert.ok(s.list.filter(r => r.bot.asleep).length >= 3, s.list.map(r => r.bot.say + ' ' + r.bot.goal?.type + ' ' + Math.round(Math.hypot(r.x - r.home.x, r.z - r.home.z))).join());
   s.sys.survive.shift += ((7 - s.hour() + 24) % 24) * 120; run(h, 5); assert.equal(s.list.filter(r => r.bot.asleep).length, 0);
 });
 test('the same world twice gives the same bots', () => { const go = () => { const h = new Host({ bots: 4, token: () => 't' }); run(h, 120); return h.sim.list.map(r => [r.x, r.z, r.bot.n, h.sim.land.areaOf(r.id)]); }; assert.deepEqual(go(), go()); });
