@@ -1,8 +1,9 @@
 // Game systems that plug into the simulation. Each has orders, step(), net(r)/take(d, me), save()/restore(s).
 import { Combat } from './combat.js';
 import { Craft } from './craft.js';
+import { Survive } from './survive.js';
 export class Systems {
-  constructor(sim) { this.combat = new Combat(sim); this.craft = new Craft(sim); this.all = Object.entries({ combat: this.combat, craft: this.craft }); }
+  constructor(sim) { this.combat = new Combat(sim); this.craft = new Craft(sim); this.survive = new Survive(sim); this.all = Object.entries({ combat: this.combat, craft: this.craft, survive: this.survive }); }
   set remote(v) { for (const [, s] of this.all) s.remote = v; }
   order(r, c) { for (const [, s] of this.all) if (Object.hasOwn(s.orders, c.t)) return s.orders[c.t](r, c); return null; }
   step() { for (const [, s] of this.all) s.step(); }

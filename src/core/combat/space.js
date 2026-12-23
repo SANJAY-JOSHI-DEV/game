@@ -15,7 +15,7 @@ export function free(sim, x, y, z, dx, dy, dz, max) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = sim.stat.get(sim.sk(X + i * 4, Z + j * 4)); if (l) for (const o of l) end = Math.min(end, disc(x, y, z, dx, dy, dz, o, o.r, end, g.raw(o.x, o.z) + (TALL[o.kind] ?? LOW))); }
   }
   for (let t = 0; t <= end * flat + 12; t += 24) { const X = x + dx / flat * t, Z = z + dz / flat * t; for (const o of sim.near(X, Z, 13)) end = Math.min(end, disc(x, y, z, dx, dy, dz, o, o.r, end, o.kind.startsWith('rock') ? o.y + o.scale * .9 : o.y + 9)); }
-  if (sim.blocks.size) { const h = sim.blocks.ray([x, y, z], [dx, dy, dz], end); if (h) end = Math.min(end, h.d); } return end;
+  if (sim.blocks.size) { const h = sim.blocks.ray([x, y, z], [dx, dy, dz], end, true); if (h) end = Math.min(end, h.d); } return end;
 }
 function disc(x, y, z, dx, dy, dz, o, r, end, top) { const a = dx * dx + dz * dz, bx = o.x - x, bz = o.z - z, t = (bx * dx + bz * dz) / a; if (t < 0 || t > end + r) return end; const d2 = (bx - dx * t) ** 2 + (bz - dz * t) ** 2; if (d2 > r * r) return end; const u = t - Math.sqrt((r * r - d2) / a); return u >= 0 && u < end && y + dy * u < top ? u : end; }
 /** Can someone standing at a (eye height ya above the feet) see b? */

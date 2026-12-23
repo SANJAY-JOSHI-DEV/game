@@ -1,0 +1,14 @@
+# Orders of the simulation
+
+Sent with `sim.command(id, order)`; the answer is `{ ok, why }`. Bots use exactly these.
+
+| order | fields | does |
+|---|---|---|
+| `c_eat` | `i` bag slot, or -1 for the best food | hold: send again about every 0.1 s until `done` (1.2 s) |
+| `forage` | | picks the nearest ripe bush or mushrooms within 2.2 m |
+| `c_use` | `x y z` | door, chest, furnace, campfire, bed (home; sleep at night), ripe plant |
+| `wake` | | gets up from bed (moving also wakes) |
+| `pack` | `on` | takes the backpack off (slots 9..35 stay with it) or puts your own back on |
+
+Hunger: `r.food` 0..20, `r.weak` (no sprint). Food items: `berries`, `mushroom`, `meat_raw`, `meat_cooked`.
+Recipes (`c_craft`): `campfire`, `bed`, `string`, `sinew`, `bow`, `arrows`. Clock: `sim.hour()` 0..24.
