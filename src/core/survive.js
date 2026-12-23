@@ -102,7 +102,7 @@ export class Survive {
   restAt(r, h) {
     const S = this.sim, [x, z] = h.bed, y = S.floorAt(x, z, h.y + 3); this.ready(r); r.bed = [fl(x), Math.round(y), fl(z)]; r.holdBed = h.id; this.sent.delete(r.id);
     if (!this.night()) { S.emit({ type: 'bedset', id: r.id }); return yes({ bed: true }); }
-    r.sleep = S.time || STEP; r.speed = 0; r.want.m = 0; r.emote = null; r.contest = null; r.air = false; r.climb = null; r.x = r.px = x; r.z = r.pz = z; r.y = r.py = y + .5; S.emit({ type: 'sleep', id: r.id, x: r2(r.x), y: r2(r.y), z: r2(r.z), dir: r2(r.dir) }); return yes({ sleep: true });
+    r.sleep = S.time || STEP; r.speed = 0; r.want.m = 0; r.emote = null; r.contest = null; r.air = false; r.climb = null; r.dir = r.pdir = Math.atan2(-Math.sin(h.yaw), -Math.cos(h.yaw)); /* the pillow lies at the back wall */ r.x = r.px = x; r.z = r.pz = z; r.y = r.py = y + .5; S.emit({ type: 'sleep', id: r.id, x: r2(r.x), y: r2(r.y), z: r2(r.z), dir: r2(r.dir) }); return yes({ sleep: true });
   }
   /** A free place to stand beside a bed. */
   beside(r, bed) {
