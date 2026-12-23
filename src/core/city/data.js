@@ -22,5 +22,3 @@ export const ROLE = { walker: { hp: 60, run: 5.3, walk: 1.35 }, officer: { hp: 1
 export const ST = ['walk', 'idle', 'flee', 'down', 'fight', 'hands'];
 /** Wanted level: heat adds up from crimes and cools down while the police cannot see you. */
 export const CRIME = { shot: .5, hit: 1, down: 1, steal: 1, police: 1.5, ram: .6 }, STARS = 5, LOSE = [0, 9, 11, 13, 15, 18], OFFICERS = [0, 2, 3, 4, 5, 6], PATROL = [0, 1, 1, 2, 2, 3], ARREST = { time: 1.6, r: 1.7, fine: 40 };
-/** Two people a player can be; everyone else in the cast lives in the city. */
-export const CLIPS = ['punchA', 'punchB', 'kick', 'bat', 'shoot'];

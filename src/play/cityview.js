@@ -1,6 +1,6 @@
 // Draws city life and owns its buttons: weapons, traffic, walkers, police, missions. The simulation decides; this file shows and asks.
 import * as THREE from 'three';
-import { WEAPONS, KEYS, KICK, HP, ROLL, KO } from '../core/city/data.js';
+import { WEAPONS, KEYS, KICK, ROLL } from '../core/city/data.js';
 import { free } from '../core/city/space.js';
 import { starsOf } from '../core/city/law.js';
 import { JOBS, START_R } from '../core/city/jobs.js';
@@ -47,7 +47,7 @@ export class CityView {
     if (!this.on) return; const { sim, me, ui, view, cam } = this.c, own = e.id === me?.id, b = this.crowd.body(e.id), who = sim.get(e.id) || sim.sys.city.folk.get(e.id), at = own ? null : e; if (!me) return;
     if (e.type === 'swing') { const w = e.k === 3 ? 'bat' : 'fists'; b?.play(e.k === 3 ? (this.bat ^= 1) ? 'batA' : 'batB' : ['jab', 'cross', 'kick'][e.k], { hit: e.k === 2 ? KICK.hit : WEAPONS[w].hit }); this.noise('swing', e.k === 3 ? .8 : .5, at); }
     if (e.type === 'shot') { const w = KEYS[e.w]; if (b) { b.kick = 1; b.hot = Math.max(b.hot, 2.5); } const g = b?.muzzle?.(V); this.fx.shot(g && b.root.visible ? g : V.set(e.x, e.y - .1, e.z), e, w === 'rifle'); this.noise(LOUD[w] || 'pistol', 1, at && { x: e.x, z: e.z }); if (own) cam.shake = Math.max(cam.shake, w === 'rifle' ? .10 : .16); if (e.h === 1 || e.h === 3) this.noise(e.h === 3 ? 'metal' : 'dirt', .5, { x: e.X, z: e.Z }); }
-    if (e.type === 'reload') { b?.play(KEYS.includes('rifle') && b.tool === 'rifle' ? 'rifleLoad' : 'gunLoad', { time: e.t }); this.noise('reload', .7, at); } if (e.type === 'roll') { b?.play('roll', { time: ROLL.time + .12 }); this.noise('roll', .6, at); }
+    if (e.type === 'reload') { b?.play(b?.tool === 'rifle' ? 'rifleLoad' : 'gunLoad', { time: e.t }); this.noise('reload', .7, at); } if (e.type === 'roll') { b?.play('roll', { time: ROLL.time + .12 }); this.noise('roll', .6, at); }
     if (e.type === 'hurt') { this.hits.set(e.id, { t: sim.time, k: e.hp / e.max }); b?.play(e.w === 'pistol' || e.w === 'rifle' || Math.random() < .5 ? 'hitChest' : 'hitHead'); if (b && e.out) b.hard = e.w === 'bat' || e.w === null; this.fx.thump(e.x, e.y, e.z, e.a, e.w === 'bat' ? 1.6 : 1); this.noise(e.w === 'pistol' || e.w === 'rifle' ? 'body' : e.w === 'bat' ? 'thud' : 'punch', .9, at); if (e.by === me.id) this.hud.hit(e.out); if (own) { this.hud.hurt(e.n, e.by ? e.a + Math.PI : null); cam.shake = Math.max(cam.shake, .3); this.noise('ouch', .5); this.lastBy = sim.get(e.by)?.name || (sim.sys.city.folk.get(e.by)?.role === 'officer' ? 'The police' : sim.sys.city.folk.get(e.by) ? 'A raider' : ''); } }
     if (e.type === 'down') { this.noise('fall', .8, at); if (own) { this.fire = this.aim = false; this.why = e.why; this.by = e.why === 'busted' ? '' : this.lastBy; if (ui.sheetName) ui.close(); this.noise('out', .8); } else if (e.by === me.id && sim.get(e.id)) ui.say(`${sim.get(e.id).name} is knocked out`, 1800); }
     if (e.type === 'back' && b) { b.down && b.fall(false); b.play('rise', { time: 1.25 }); if (own) { cam.first = true; cam.yaw = me.dir; ui.say('You are home and protected for a while', 2600); } } if (e.type === 'spared' && e.by === me.id && !(sim.time - (this.sp || -9) < 2)) { this.sp = sim.time; ui.say(`${sim.get(e.id)?.name || 'This player'} is protected for a moment`, 1500); }
@@ -58,7 +58,7 @@ export class CityView {
   gain(n) { const g = this.c.ui.el.gain; g.textContent = `+$${n}`; g.classList.add('on'); clearTimeout(this.gt); this.gt = setTimeout(() => g.classList.remove('on'), 900); this.noise('cash', .6); }
   /** Every frame while playing; k blends the last two simulation steps. */
   frame(dt, k) {
-    if (!this.on) return; const c = this.c, { sim, me, cam, view, ui, K, S, sound } = c, C = sim.sys.city, p = this.p, t = sim.time, H = this.hud, can = this.can, w = can ? p.w : null, W = WEAPONS[w], gun = !!W?.mag, b = c.bodies.get(me.id); if (!can) this.fire = false; if (!gun) this.aim = false; if (w && S.hold) S.hold = false;
+    if (!this.on) return; const c = this.c, { sim, me, cam, view, ui, K, S, sound } = c, p = this.p, t = sim.time, H = this.hud, can = this.can, w = can ? p.w : null, W = WEAPONS[w], gun = !!W?.mag, b = c.bodies.get(me.id); if (!can) this.fire = false; if (!gun) this.aim = false; if (w && S.hold) S.hold = false;
     // Who the cross rests on, a gentle pull towards them, and the body turned the same way.
     if (gun) { if ((this.lt = (this.lt || 0) - dt) < 0) { this.lt = .08; this.lock = this.target(W); } } else this.lock = null; const v = this.lock; if (v && (this.aim || this.fire)) { const dx = v.x - cam.pos.x, dz = v.z - cam.pos.z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - cam.yaw), q = -Math.atan2(v.y + 1.25 - cam.pos.y, d) - cam.pitch, r = 1 - Math.exp(-dt * (cam.idle < .12 ? 1.4 : this.aim ? 5 : 3)); if (Math.abs(a) < .5) { cam.yaw = wrap(cam.yaw + a * r); cam.pitch = clamp(cam.pitch + q * r, -.42, 1.25); } }
     const hot = gun && (this.aim || this.fire); let f = null; if (gun && this.aim) { f = v ? Math.atan2(v.x - me.x, v.z - me.z) : cam.yaw; } if (this.sent > 0) this.sent -= dt; if ((f === null) !== (this.sentF === null) || f !== null && this.sent <= 0 && Math.abs(wrap(f - this.sentF)) > .015) { c.send({ t: 'aim', f: f === null ? null : Math.round(f * 1000) / 1000 }); this.sent = .1; this.sentF = f; } if (f !== null && me.dir !== undefined) p.face = f;
@@ -83,4 +83,3 @@ export class CityView {
     if (code === 'KeyZ') { this.aim = !this.aim; return true; } if (code === 'KeyR') { this.c.send({ t: 'reload' }); return true; } if (code === 'KeyN') { this.roll(); return true; } return false;
   }
 }
-export { HP, KO };
