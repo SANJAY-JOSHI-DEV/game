@@ -43,3 +43,38 @@ test('bots find the flag, cars and animals stay out, saves keep working', () => 
   const t = new Sim(JSON.parse(JSON.stringify(s.save()))); assert.equal(t.players.size, 1); assert.ok([...s.wild.all].every(c => !holdAt(c.x, c.z) || s.clearance(c.x, c.z) > -.1));
 });
 test('plans use known furniture that stands inside or on the ground', () => { for (const [id, P] of Object.entries(PLANS)) { assert.ok(P.things.some(t => t[0] === 'bed' || t[0] === 'bunk') && P.things.some(t => t[0] === 'chest'), id); for (const [k, u, v] of P.things) { assert.ok(THINGS[k], `${id} ${k}`); assert.ok(base(P, u, v) >= 0); } } });
+
+// ---- taking places over
+import { STEP as DT } from '../src/core/sim.js';
+import { LIMIT, TAKE } from '../src/core/take.js';
+import { HOLDS as ALL, holdAt as placeAt } from '../src/core/holds.js';
+const world = () => { const s = new Sim(undefined, { cars: false, wild: false }), a = s.add({ name: 'Asha', x: 10, z: 24 }), b = s.add({ name: 'Ben', x: 40, z: 24 }); s.step(); return { s, a, b }; };
+const stand = (s, r, p) => { const y = s.g.at(p[0], p[1]); Object.assign(r, { x: p[0], z: p[1], y, px: p[0], pz: p[1], py: y, vy: 0, air: false }); };
+const holdOn = (s, r, id, sec) => { let q; for (let i = 0; i < sec / DT; i++) { if (i % 3 === 0 && !q?.done) q = s.command(r.id, { t: 'hold_take', id }); s.step(); if (q && !q.ok) return q; } return q; };
+
+test('holding the flag for eight seconds takes a free place with its land; letting go starts again', () => {
+  const { s, a } = world(), h = ALL.find(q => q.id === 'mill');
+  assert.equal(s.command(a.id, { t: 'hold_take', id: h.id }).why, 'Stand at the flag'); stand(s, a, h.flag);
+  for (const bad of ['nope', 5, null, '__proto__']) assert.equal(s.command(a.id, { t: 'hold_take', id: bad }).ok, false);
+  assert.ok(!holdOn(s, a, h.id, TAKE - 1).done); for (let i = 0; i < 40; i++) s.step(); assert.ok(!holdOn(s, a, h.id, 2).done, 'started again');
+  for (let i = 0; i < 40; i++) s.step(); assert.ok(holdOn(s, a, h.id, TAKE + .5).done); assert.equal(s.sys.holds.owner(h.id), a.id);
+  assert.ok(s.land.areaOf(a.id) > 900, `${s.land.areaOf(a.id)}`); assert.equal(s.land.get(h.x - 8, h.z + 6), a.id);
+});
+test('the owner at home stops a rival; an away owner protects it; an open one is taken with a warning; four is the limit', () => {
+  const { s, a, b } = world(), h = ALL.find(q => q.id === 'mine'); stand(s, a, h.flag); holdOn(s, a, h.id, TAKE + .5);
+  stand(s, b, h.flag); stand(s, a, [h.flag[0] + 6, h.flag[1]]); let q = holdOn(s, b, h.id, TAKE + 1); assert.ok(q.blocked && !q.done); assert.ok(s.sys.holds.owner(h.id) === a.id);
+  s.setOnline(a.id, false); for (let i = 0; i < 40; i++) s.step(); assert.match(holdOn(s, b, h.id, 1).why, /away/);
+  s.setOnline(a.id, true); stand(s, a, [h.x + 300, h.z]); s.drain(); for (let i = 0; i < 40; i++) s.step(); assert.ok(holdOn(s, b, h.id, TAKE + .5).done); assert.ok(s.drain().some(e => e.type === 'alarm' && e.id === a.id && e.why === 'hold')); assert.equal(s.sys.holds.owner(h.id), b.id); assert.equal(s.land.get(h.x, h.z), b.id);
+  for (const p of ALL.filter(x => x.id !== h.id).slice(0, LIMIT - 1)) s.sys.holds.give(p, b); const last = ALL.filter(x => x.id !== h.id)[LIMIT]; stand(s, b, last.flag); assert.match(s.command(b.id, { t: 'hold_take', id: last.id }).why, /at most/);
+});
+test('a place pays a little to its owner who visits, up to a limit; chest and bed are the owner\'s; all is saved', () => {
+  const { s, a, b } = world(), h = ALL.find(q => q.id === 'mill'); s.sys.holds.give(h, a); const bag = s.sys.craft.bagOf(a); const berries = () => bag.s.reduce((n, v) => n + (v?.[0] === 'berries' ? v[1] : 0), 0);
+  for (let i = 0; i < 30 * 130; i++) s.step(); const n = s.sys.holds.stock(h.id); assert.ok(n >= 2 && n <= 24, `${n}`); assert.equal(berries(), 0); stand(s, a, h.flag); for (let i = 0; i < 30; i++) s.step(); assert.equal(berries(), n); assert.equal(s.sys.holds.stock(h.id), 0);
+  stand(s, a, h.chest); assert.ok(s.command(a.id, { t: 'hold_chest', id: h.id }).ok); assert.ok(s.command(a.id, { t: 'c_quick', a: ['b', 0] }).ok); assert.ok(s.sys.craft.boxes.get(`hold:${h.id}`).s.some(v => v?.[0] === 'berries'));
+  stand(s, b, h.chest); assert.equal(s.command(b.id, { t: 'hold_chest', id: h.id }).ok, false); assert.equal(s.command(b.id, { t: 'hold_bed', id: h.id }).ok, false);
+  stand(s, a, h.bed); assert.ok(s.command(a.id, { t: 'hold_bed', id: h.id }).ok); assert.equal(a.holdBed, h.id);
+  const q = new Sim(JSON.parse(JSON.stringify(s.save())), { cars: false, wild: false }); assert.equal(q.sys.holds.owner(h.id), a.id); assert.equal(q.get(a.id).holdBed, h.id); assert.ok(q.sys.craft.boxes.get(`hold:${h.id}`).s.some(Boolean));
+});
+test('walking does not claim the land of a place that nobody has taken', () => {
+  const { s, a } = world(), h = ALL.find(q => q.id === 'mill'); stand(s, a, [h.x + h.r - 2, h.z]); for (let i = 0; i < 90; i++) { s.input(a.id, { a: -Math.PI / 2, m: 1 }); s.step(); } assert.ok(placeAt(a.x, a.z)); assert.equal(s.land.get(a.x, a.z), 0);
+});
