@@ -64,7 +64,7 @@ def table(M,w=.75,d=.42,h=.78,dish=True):
         rod(M,[(-.3,h,.1),(-.3,h+.05,.1)],[.05,.10],WARM,(.9,.8,.7),10);rod(M,[(.25,h,-.12),(.25,h+.11,-.12)],.042,RUST,(.9,.9,.9),8);rod(M,[(.02,h,-.05),(.02,h+.1,-.05)],[.022,.02],CLOTH,(1.6,1.5,1.2),6);box(M,(.42,h+.02,.12),(.2,.04,.26),CLOTH,(.35,.2,.15))
 def desk(M):
     table(M,.7,.35,.78,False)
-    if Q[0]==0: box(M,(-.3,.81,0),(.32,.05,.24),CLOTH,(.3,.4,.3));box(M,(-.28,.85,.01),(.28,.04,.22),CLOTH,(.55,.3,.2));face(M,(.0,.785,-.18),(1,0,0),(0,0,-1),.0001,.0001,PLAIN,(.8,.75,.6));M.push(.25,.783,.02,.2);face(M,(-.2,0,.14),(1,0,0),(0,0,-1),.42,.28,PLAIN,(.62,.55,.40));M.pop();lantern(M,(.55,.78,-.15))
+    if Q[0]==0: box(M,(-.3,.81,0),(.32,.05,.24),CLOTH,(.3,.4,.3));box(M,(-.28,.85,.01),(.28,.04,.22),CLOTH,(.55,.3,.2));face(M,(.0,.785,-.18),(1,0,0),(0,0,-1),.0001,.0001,PLAIN,(.8,.75,.6));M.push(.25,.783,.02,.2);face(M,(-.2,0,.11),(1,0,0),(0,0,-1),.30,.21,PLAIN,(.42,.35,.22));M.pop();lantern(M,(.55,.78,-.15))
 def bench(M):
     planks(M,.7,.17,.46,2);
     for x in(-.5,.5): beam(M,(x,0,-.12),(x,.43,-.08),.06,.06,WARM,jit(NEW),(1,0,0));beam(M,(x,0,.12),(x,.43,.08),.06,.06,WARM,jit(NEW),(1,0,0))
@@ -229,10 +229,10 @@ def cabbage(M,c,r,g):
 def stalk(M,c,h,g,tomato=False):
     if Q[0]>1: return
     c=np.asarray(c,float)
-    for i in range(7 if Q[0]==0 else 3): a=i*2.2+c[0]*9;y=h*(.18+.72*i/7);tuft_leaf(M,c+UP*y,a,h*.34*(1.2-.6*i/7),jit(g,.2))
-    rod(M,[c,c+UP*h],.012,PLAIN,np.array(g)*.8,4,False)
+    for i in range(9 if Q[0]==0 else 3): a=i*2.2+c[0]*9;y=h*(.18+.72*i/7);tuft_leaf(M,c+UP*y,a,h*.34*(1.2-.6*i/7),jit(g,.2))
+    rod(M,[c,c+UP*h],.007,PLAIN,np.array(g)*.8,4,False)
     if tomato and Q[0]==0:
-        for i in range(3): p=c+UP*h*rnd(.35,.8)+[rnd(-.1,.1),0,rnd(-.1,.1)];rod(M,[p,p+UP*.03,p+UP*.06],[.02,.034,.018],PLAIN,(.62,.05,.02),6,end=PLAIN)
+        for i in range(3): p=c+UP*h*rnd(.35,.8)+[rnd(-.1,.1),0,rnd(-.1,.1)];rod(M,[p,p+UP*.03,p+UP*.06],[.016,.028,.014],PLAIN,jit((.50,.07,.02) if rnd()<.75 else (.45,.26,.03),.2),7,end=PLAIN)
 def tuft_leaf(M,p,a,l,g): d=np.array([cos(a),0,sin(a)]);w=np.array([-d[2],0,d[0]])*l*.13;m=p+d*l*.5+UP*l*.28;q=p+d*l+UP*l*.02;M.add([p,m-w,m+w,q],unit(UP-d*.2),[(0,0)]*4,PLAIN,[g*.5,g,g,g*1.2],[[0,1,2],[1,3,2],[0,2,1],[1,2,3]],[0,.15,.15,.3])
 LEAF=(.10,.20,.045)
 def planter(M):
@@ -357,4 +357,37 @@ def sheet(C,c,X,w,h,tint,sway=.55):
     for j in range(m):
         for i in range(n): k=j*(n+1)+i;F+=[[k,k+n+1,k+n+2],[k,k+n+2,k+1]]
     C.add(P,N,U,CLOTH,T,F,S)
+def wallthings(M,W,H,y,busy,n=3):
+    """Small things on the inner side of a wall, where neither opening nor tall furniture is. busy(x) = taken."""
+    if Q[0]: return
+    x=.45;k=int(rnd(0,6))
+    while x<W.L-.45 and n:
+        if any(abs(x-h[0])<h[1]/2+.42 for h in H) or busy(x): x+=.25;continue
+        c=lambda a,b,d=.03: W.at(x+a,y+b,d);k+=1;n-=1;q=k%6
+        if q==0:   # pegs with coat, rope and hat
+            beam(M,c(-.32,1.72),c(.32,1.72),.03,.09,WARM,jit(NEW));[rod(M,[c(a,1.72,.04),c(a,1.75,.12)],.012,WARM,NEW,5) for a in(-.24,0,.24)]
+            P=[c(-.13,1.70,.07),c(-.07,1.75,.12),c(.0,1.70,.13),c(.05,1.4,.13),c(.09,.85,.12),c(-.09,.82,.14),c(-.24,.86,.11),c(-.2,1.35,.13),c(-.38,.86+.5,.05),c(-.30,1.62,.06)];cushion(M,(0,0,0),(.001,.001,.001),(1,1,1),n=1) if 0 else M.add([c(-.24,1.7,.10),c(-.37,1.55,.05),c(-.42,1.02,.05),c(-.34,1.0,.09),c(-.32,1.3,.10),c(-.34,.78,.06),c(-.13,.76,.12),c(-.12,1.3,.13),c(-.08,1.02,.07),c(-.03,1.5,.07)],W.N,[(0,0),(.4,.4),(.5,1.9),(.2,2.),(.2,1.1),(.3,2.6),(.9,2.6),(.9,1.1),(1.1,1.9),(1.2,.4)],CLOTH,[(.42,.33,.20)]+[(.32,.25,.15)]*9,[[0,1,4],[1,2,3],[1,3,4],[0,4,7],[4,5,6],[4,6,7],[0,7,9],[7,8,9]])
+            [rod(M,[c(.24+cos(t)*.11,1.55+sin(t)*.2,.07+.012*j) for t in np.linspace(0,6.28,13)],.011,CLOTH,(.95,.8,.55),4,False) for j in range(3)]
+        elif q==1:   # pans and ladle over a rail
+            rod(M,[c(-.38,1.78,.05),c(.38,1.78,.05)],.01,RUST,IRON,5)
+            for a,r in((-.27,.13),(.03,.10),(.27,.075)): rod(M,[c(a,1.77,.05),c(a,1.6,.05)],.009,RUST,IRON,4);M.push(0,0,0);p=c(a,1.6-r,.03);rod(M,[p,p+W.N*.045],[r*.85,r],RUST,(.55,.55,.58) if a else (1.3,.75,.4),12,end=RUST);M.pop()
+        elif q==2:   # shelf with jars
+            beam(M,c(-.4,1.5,.09),c(.4,1.5,.09),.17,.03,WARM,jit(NEW));[beam(M,c(a,1.32,.02),c(a,1.48,.14),.03,.03,WARM,NEW,W.S) for a in(-.3,.3)]
+            for i in range(6): a=-.33+i*.13;r=rnd(.035,.05);h=rnd(.09,.18);rod(M,[c(a,1.515,.09),c(a,1.515+h,.09)],[r,r*.85],[RUST,CLOTH,WARM][i%3],jit([(.9,.95,1.),(.75,.5,.3),(.8,.7,.6)][i%3],.2),8,end=WARM)
+        elif q==3:   # herbs hung up to dry
+            rod(M,[c(-.42,1.95,.06),c(.42,1.95,.06)],.008,CLOTH,(.9,.75,.5),4)
+            for a in(-.32,-.1,.12,.33):
+                rod(M,[c(a,1.95,.06),c(a,1.86,.06)],.006,CLOTH,(.9,.75,.5),3,False);g=jit([(.16,.20,.07),(.30,.22,.09),(.24,.13,.18)][int(rnd(0,3))],.2)
+                for _ in range(11): t=rnd(-.075,.075);z=rnd(.03,.12);l=rnd(.16,.3);M.add([c(a-.008,1.88,.06),c(a+.008,1.88,.06),c(a+t+.02,1.88-l,z),c(a+t-.02,1.88-l*.9,z)],W.N,[(0,0)]*4,PLAIN,[g*.6,g*.6,g,g*1.2],[[0,1,2],[0,2,3]],.02)
+        elif q==4:   # painted landscape in a frame
+            for a,b,l,v in((0,1.42,.62,0),(0,1.86,.62,0),(-.29,1.64,.44,1),(.29,1.64,.44,1)): beam(M,c(a-(0 if v else l/2),b-(l/2 if v else 0),.02),c(a+(0 if v else l/2),b+(l/2 if v else 0),.02),.03,.045,WARM,(1.1,.8,.5),W.S if v else UP)
+            for y0,y1,col in((1.44,1.56,(.10,.15,.05)),(1.56,1.62,(.16,.24,.27)),(1.62,1.84,(.45,.50,.52))): face(M,c(-.27,y0,.015),W.S,UP,.54,y1-y0,PLAIN,col)
+            M.add([c(-.22,1.6,.017),c(.12,1.6,.017),c(-.05,1.77,.017),c(.0,1.6,.018),c(.26,1.6,.018),c(.14,1.71,.018)],W.N,[(0,0)]*6,PLAIN,[(.22,.25,.28)]*2+[(.6,.62,.64)]+[(.16,.2,.18)]*3,[[0,1,2],[3,4,5]])
+        else:   # broom and shovel leaning
+            rod(M,[c(-.12,.05,.22),c(-.08,1.35,.03)],.013,WARM,NEW,6);[M.add([c(-.12+a,.32,.19),c(-.12+a+.02,.32,.19),c(-.12+a*2.2,.01,.24)],W.N,[(0,0),(.1,0),(0,.3)],THATCH,jit((1.9,1.4,.7),.2),[[0,1,2],[0,2,1]]) for a in np.linspace(-.055,.045,9)]
+            rod(M,[c(.14,.25,.17),c(.12,1.2,.03)],.014,WARM,NEW,6);board(M,c(.14,.15,.2),W.S,UP,.19,.27,RUST,(.8,.85,.9),t=.01)
+        x+=1.25
+def basket(M):
+    for y,r in((0,.17),(.07,.19),(.14,.205),(.21,.215)): rod(M,[(0,y,0),(0,y+.066,0)],[r,r+.012],WARM,jit((1.2,.85,.5),.1),12,y==0)
+    if Q[0]==0: [rod(M,[(rnd(-.09,.09),rnd(.1,.2),rnd(-.1,.1)),(rnd(-.16,.16),rnd(.38,.5),rnd(-.12,.12))],.04,BARK,jit((1,.92,.85),.2),6,wob=.1) for _ in range(6)]
 KIT=dict(bed=bed,bunk=bunk,chest=chest,table=table,desk=desk,bench=bench,stool=stool,stove=stove,hearth=hearth,shelf=shelf,crate=crate,barrel=barrel,sacks=sacks,woodpile=logpile,well=well,boat=boat,trough=trough,block=block,rack=rack,hide=hide,millstone=millstone,planter=planter,bed2=bed2,barrow=barrow,board=infoboard,mast=mast,firepit=firepit,rocks=rocks,hay=hay,signpost=signpost,lamp=lamp,scarecrow=scarecrow,tools=tools,sawhorse=sawhorse,tank=tank,generator=generator,compost=compost,net=net,beehive=beehive,rug=rug,oar=lambda M:oar(M))
