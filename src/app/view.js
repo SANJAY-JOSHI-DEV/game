@@ -58,6 +58,20 @@ export class View {
   built(s, pad) { this.structs.mark(s); this.touch(pad || this.box(s)); }
   /** Fraction of nearby land that is ready to be shown. */
   prepare(x, z) { this.terrain.update(x, z); this.win.update(x, z); this.trees.update({ x, y: 0, z }, 6); return (this.win.ready ? .5 : 0) + (this.terrain.pending.size ? 0 : .5); }
+  /** Builds every shader behind the start screen, also those needed only later: the ground with holes, smoothing, things out of sight. */
+  async warm() {
+    await this.blocks.ready; const r = this.renderer, was = r.getRenderTarget(), B = this.terrain.batch, P = this.post, wait = []; r.setRenderTarget(P.rt);
+    try {
+      wait.push(r.compileAsync(this.scene, this.camera)); if (B) { const m = B.material; B.material = m === this.terrain.mat ? this.terrain.holed : this.terrain.mat; wait.push(r.compileAsync(B, this.camera, this.scene)); B.material = m; }
+      if (this.blocks.mats) { const G = new THREE.Group(), g = this.blocks.sample(); for (const k in this.blocks.mats) { const q = new THREE.Mesh(g, this.blocks.mats[k]); q.receiveShadow = true; G.add(q); } wait.push(r.compileAsync(G, this.camera, this.scene)); }
+      const m = P.tri.material; for (const [k, t] of [['down', P.rt], ['upm', P.rt], ['fin', P.rt], ['fin', null], ['fxaa', null]]) { P.tri.material = P[k]; r.setRenderTarget(t); wait.push(r.compileAsync(P.sc, P.cam)); } P.tri.material = m;
+    } finally { r.setRenderTarget(was); }
+    // textures too: whatever is behind the camera now would otherwise be sent in the very frame somebody turns around
+    const T = new Set(), add = t => { if (t?.isTexture && !t.isRenderTargetTexture && !t.isDepthTexture && t.image) T.add(t); };
+    this.scene.traverse(o => { for (const m of Array.isArray(o.material) ? o.material : o.material ? [o.material] : []) { for (const k in m) add(m[k]); for (const k in m.userData.uniforms) add(m.userData.uniforms[k].value); } });
+    let t0 = performance.now(); for (const t of T) { r.initTexture(t); if (performance.now() - t0 > 30) { await new Promise(ok => setTimeout(ok)); t0 = performance.now(); } }
+    await Promise.race([Promise.allSettled(wait), new Promise(ok => setTimeout(ok, 8000))]); // a slow device goes on and builds the rest in play
+  }
   // ---- frame
   frame(dt, me, focus) {
     const c = this.camera, v = this.s.now, cam = c.position; c.getWorldDirection(this.dir); const R = v.shadowDist || 30; this.foc.set(me.x + this.dir.x * R * .5, me.y, me.z + this.dir.z * R * .5); this.sky.update(dt, this.foc); this.pulses.update(dt); if (this.tk++ % 10 === 0) this.terrain.update(cam.x, cam.z); this.win.update(cam.x, cam.z); this.structs.update(dt, cam, this.sky.night); this.holds.frame(dt, c); this.structs.light(me, this.sky.night, this.blocks.lamps); this.blocks.update(cam, v.view * v.env); this.rubble.update(dt); this.loose.update(cam); this.border.update(dt, cam, this.dir, this.fx, v.calm ? 0 : v.parts, id => colorOf(this.sim.get(id))?.glow); this.trees.animate(dt); c.updateMatrixWorld(); const fr = this.fr.setFromProjectionMatrix(this.pv.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), fast = dt < .0145, mirror = this.water.plan(c, fast); this.trees.update(cam, 2); this.trees.cull(fr, mirror); this.props.update(cam, v.view * v.env, false); this.props.cull(fr, mirror); this.grass.update(cam, this.dir, fr); this.flora.update(cam, this.dir, fr); this.water.mist(this.fx, cam, dt, v.parts); this.rain.update(cam, this.sky.rain > 0, Math.min(1, v.parts)); this.fx.flush();
