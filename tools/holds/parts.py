@@ -1,11 +1,11 @@
 """Modular parts for the ready-made houses, as plain arrays: boards with soft edges, beams, round logs, field stones, shingles, pantiles, sheets,
 windows, doors, stairs. Game space: x = right, y = up, z = front, metres. Three detail levels: Q[0] = 0 near, 1 from 35 m, 2 far.
-Every corner carries: uv, layer (0-9 the game's kit sheets, 16-24 the sheets of textures.py, 30 plain, 32 glass, 40 flag), tint, sway in the wind, use."""
+Every corner carries: uv, layer (0-9 the game's kit sheets, 16-28 the sheets of textures.py, 30 plain, 32 glass, 40 flag), tint, sway in the wind, use."""
 import numpy as np
 from math import sin,cos,pi,hypot,atan2,ceil,floor
 Q=[0];RNG=[np.random.default_rng(1)]
-SLATE,BLOCK,PLASTER,PLANKV,PLANKH,TILE,SHINGLE,THATCH,COBBLE,BARK=range(10);WOOD,WARM,PAINT,ROCK,SHEET,RUST,CLOTH,MOSS,END=range(16,25);PLAIN,GLASS,FLAG=30,32,40
-SCALE={SLATE:2.4,BLOCK:2.4,PLASTER:2.4,PLANKV:2.2,PLANKH:2.2,TILE:2.6,SHINGLE:2.6,THATCH:2.,COBBLE:2.4,BARK:1.1,WOOD:1.15,WARM:1.2,PAINT:1.3,ROCK:1.5,SHEET:1.6,RUST:.9,CLOTH:.35,MOSS:1.6,END:1.,PLAIN:1.,GLASS:1.,FLAG:1.}
+SLATE,BLOCK,PLASTER,PLANKV,PLANKH,TILE,SHINGLE,THATCH,COBBLE,BARK=range(10);WOOD,WARM,PAINT,ROCK,SHEET,RUST,CLOTH,MOSS,END,RUBBLE,SHAKE,OLDP,LIME=range(16,29);PLAIN,GLASS,FLAG=30,32,40
+SCALE={SLATE:2.4,BLOCK:2.4,PLASTER:2.4,PLANKV:2.2,PLANKH:2.2,TILE:2.6,SHINGLE:2.6,THATCH:2.,COBBLE:2.4,BARK:1.1,WOOD:1.15,WARM:1.2,PAINT:1.3,ROCK:1.5,SHEET:1.6,RUST:.9,CLOTH:.35,MOSS:1.6,END:1.,RUBBLE:1.9,SHAKE:1.6,OLDP:1.7,LIME:2.6,PLAIN:1.,GLASS:1.,FLAG:1.}
 def rnd(a=0.,b=1.): return RNG[0].uniform(a,b)
 def jit(c,k=.12): g=rnd(1-k,1+k);return np.asarray(c,float)*g*np.array([1+rnd(-.025,.025),1,1+rnd(-.035,.035)])
 unit=lambda a: np.asarray(a,float)/max(np.linalg.norm(a),1e-9)

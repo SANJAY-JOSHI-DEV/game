@@ -46,7 +46,7 @@ export const PLANS = {
   cabin: plan((P, put) => {
     room(P, -4, -3, 4, 3, { f: .4, h: 2.6, t: .15, look: 'log', front: [door(-1.2), win(1.9, 1.5)], back: [win(-1.2, 1.2), win(2.2, 1)], left: [win(.4, 1.2)] });
     P.floors.push({ u0: -4, v0: 3, u1: 4, v1: 5.3, y: .4, look: 'planks' }); rail(P, .1, 5.2, 4, 5.2, .4, .95); rail(P, -4, 5.2, -2.6, 5.2, .4, .95); rail(P, 3.95, 3, 3.95, 5.2, .4, .95); rail(P, -3.95, 3, -3.95, 5.2, .4, .95);
-    P.roofs.push(gable(-4.7, -3.7, 4.7, 3.7, 2.75, 5.2)); P.roofs.push(shed(-4.6, 3.2, 4.6, 5.75, 2.35, 3.2, 'v0'));
+    P.roofs.push(gable(-4.95, -3.9, 4.95, 3.9, 2.72, 5.9)); P.roofs.push(shed(-4.7, 3.5, 4.7, 5.85, 2.4, 3.02, 'v0'), gable(-3.05, 3.3, .5, 6.1, 2.75, 3.95, 'v')); P.smoke = [3.5, 7.2, -.6];
     put('bed', -3.3, -1.75, 0); put('chest', -3.3, .1, Q); put('hearth', 3.45, -.6, -Q); put('table', 1.1, .9); put('bench', 1.1, .2); put('stool', 2.3, 1.1); put('shelf', .5, -2.65); put('rug', .3, -1); put('bench', 2.4, 3.5, Math.PI, .4);
     put('woodpile', -4.75, -.8, Q); put('boat', 4.6, 9.6, .7); put('block', -5.6, 3.2); put('line', 6.2, -2.5, Q); put('barrel', 4.5, 2.6); P.door = [-1.2, 3]; P.flag = [6, 5.6];
   }),
@@ -59,15 +59,16 @@ export const PLANS = {
     P.crops = [-14.2, 4.4, -2.6, 12.6]; P.fences.push([-15, 3.6, -1.8, 3.6, [-3.4, 1.6]], [-15, 3.6, -15, 13.4], [-15, 13.4, -1.8, 13.4], [-1.8, 3.6, -1.8, 13.4]); P.door = [-7.5, -.8]; P.flag = [2.4, 5]; P.path = [[-7.5, 1.4, -7.2, 2.5], [-7.2, 2.5, 1, 4.2], [1, 4.2, 1.6, 13], [1, 4.2, 8.5, 0], [8.5, 0, 8.5, -1.2], [1, 4.2, 2.4, 5]];
   }),
   lodge: plan((P, put) => {
-    const f = .5; P.rooms.push({ u0: -4.6, v0: -4.5, u1: 4.6, v1: 3.4, y: f, h: 7, look: 'frame' }); P.floors.push({ u0: -4.6, v0: -4.5, u1: 4.6, v1: 3.4, y: f, look: 'planks' }, { u0: -4.9, v0: 3.4, u1: 4.9, v1: 6.4, y: f, look: 'planks' });
-    P.walls.push(wall(-3.9, 3.4, 3.9, 3.4, 0, 3.1, .1, [[3.9, 1.6, f, f + 2.3], [1.55, 1.7, f + .35, f + 2.3], [6.25, 1.7, f + .35, f + 2.3]], 'frame'), wall(-3.9, -4.5, 3.9, -4.5, 0, 3.1, .1, [[3.9, 1.6, f + 1, f + 2.2]], 'frame'), wall(-3.75, -4.5, -3.75, 3.4, 0, 2, .12, [], 'none'), wall(3.75, -4.5, 3.75, 3.4, 0, 2, .12, [], 'none'));
-    for (const s of [-1, 1]) P.walls.push(wall(s * 4.7, -5, s * 4.7, 3.2, 0, 1.2, .15, [], 'none')); for (const s of [-1, 1]) skirt(P, s * 4.9, 3.4, s * 4.9, 6.4, .45); rail(P, -4.85, 3.4, -4.85, 6.35, f); rail(P, 4.85, 3.4, 4.85, 6.35, f); rail(P, -4.85, 6.35, -1.2, 6.35, f); rail(P, 1.2, 6.35, 4.85, 6.35, f);
-    P.roofs.push(gable(-5.2, -5.2, 5.2, 4.3, .15, 7.9, 'v', 'shingle')); put('bed', -2.6, -3.3, 0); put('chest', -1.2, -4.1); put('hearth', 2.7, -2.2, -Q); put('table', 1.4, 1.2); put('bench', 1.4, 1.95); put('bench', 1.4, .45); put('shelf', .9, -4.2); put('rug', .2, -1.2); put('bench', -3, 3.8, Math.PI, f); put('barrel', -4.2, 5.8, 0, f);
-    put('woodpile', 5.6, -1.6, Q); put('firepit', 1.5, 9.4); put('bench', 1.5, 11.2, Math.PI); put('block', 6, 2.6); put('lamp', -2, 7.4); P.door = [0, 3.4]; P.flag = [-5.4, 8.2];
+    room(P, -4.6, -4.5, 4.6, 3.4, { f: .5, h: 3.9, t: .15, look: 'log', front: [door(0, 1.5, 2.2), win(-2.75, 1.4), win(2.75, 1.4)], back: [win(-1.9, 1.2), win(1.6, 1.2)], left: [win(-1.9, 1.2), win(1.3, 1.2)], right: [win(1.3, 1.2)] });
+    P.floors.push({ u0: -4.9, v0: 3.4, u1: 4.9, v1: 6.2, y: .5, look: 'planks' }); for (const s of [-1, 1]) { skirt(P, s * 4.9, 3.4, s * 4.9, 6.2, .45); rail(P, s * 4.85, 3.4, s * 4.85, 6.15, .5); rail(P, s * 4.85, 6.15, s * 1.2, 6.15, .5); }
+    P.roofs.push(gable(-5.95, -5.4, 5.95, 5.6, 3.6, 7.6, 'v'), shed(-4.75, 3.5, 4.75, 4.85, 3.35, 3.35, 'v1', 'balcony')); P.smoke = [3.98, 8.7, -1.6];
+    put('bed', -3.6, -3.3, 0); put('chest', -3.9, -.4, Q); put('hearth', 3.95, -1.6, -Q); put('table', 1.2, .9); put('bench', 1.2, 1.65); put('bench', 1.2, .15); put('shelf', -.2, -4.15); put('rug', .6, -1.6); put('bench', -3.2, 3.85, Math.PI, .5); put('barrel', 4.3, 3.95, 0, .5);
+    put('woodpile', 5.2, -1.8, Q); put('firepit', 1.5, 9.4); put('bench', 1.5, 11.2, Math.PI); put('block', 6.6, 2.6); put('lamp', -2, 7.4); P.door = [0, 3.4]; P.flag = [-5.4, 8.2];
   }),
   tower: plan((P, put) => {
     const g = 1.8, up = 5.5; P.rock = [-4.7, -4.7, 4.7, 4.7, g]; P.floors.push({ u0: -4.9, v0: -4.9, u1: 4.9, v1: 4.9, y: g, look: 'none' }, ramp(-1, 4.6, 1, 8.2, g, 0, 'v', false));
     for (const s of [-1, 1]) { P.walls.push(wall(s * 4.8, -4.8, s * 4.8, 4.8, 0, g - .1, .1, [], 'none'), wall(s * 1.05, 4.8, s * 4.8, 4.8, 0, g - .1, .1, [], 'none'), wall(s * 1.05, 4.6, s * 1.05, 6.4, 0, 1, .05, [], 'none')); } P.walls.push(wall(-4.8, -4.8, 4.8, -4.8, 0, g - .1, .1, [], 'none'));
+    P.walls.push(wall(-6, -3.12, -6, -3.12, 0, 1, .32, [], 'none'), wall(-5.95, -.96, -5.95, -.96, 0, 1, .28, [], 'none'));   // the two high boulders
     room(P, -2.3, -2.3, 2.3, 2.3, { f: g + .12, h: 3.2, t: .22, look: 'stone', front: [door(-.7, 1.3)], back: [win(0, .5, 1.2, 2.1)], left: [win(0, .5, 1.2, 2.1)] });
     P.floors.push(ramp(2.6, -2.6, 3.75, 2.4, 4.1, g, 'v'), { u0: 2.6, v0: -3.75, u1: 3.75, v1: -2.6, y: 4.1, up: true, look: 'planks' }, ramp(-.4, -3.75, 2.6, -2.6, up, 4.1, 'u'), { u0: -2.9, v0: -3.75, u1: -.4, v1: -2.6, y: up, up: true, look: 'planks' }, { u0: -2.9, v0: -2.6, u1: 2.6, v1: 2.9, y: up, up: true, look: 'planks' });
     P.walls.push(wall(3.2, -2.6, 3.2, 0, g, 2.85, .5, [], 'none'), wall(-2.6, -3.2, 2.6, -3.2, g, 3.8, .3, [], 'none')); rail(P, 3.75, -3.75, 3.75, -2.4, 4.1); rail(P, 3.75, -2.4, 3.75, .4, 3.6); rail(P, 3.75, .4, 3.75, 2, 2.4, .8); rail(P, 1, -3.75, 3.75, -3.75, 4.1); rail(P, -2.9, -3.75, 1, -3.75, up - .3, 1.2);
@@ -77,8 +78,8 @@ export const PLANS = {
   }),
   mill: plan((P, put) => {
     room(P, -4, -3, 3.4, 3, { f: .5, h: 2.7, t: .22, look: 'stone', front: [door(-2.2), win(1.2, 1)], back: [win(-2.2, 1), win(1.4, .9)], left: [win(0, 1.1)] });
-    P.upper = { u0: -4.15, v0: -3.15, u1: 3.55, v1: 3.15, y: 3.2, h: 2.1, look: 'plank' }; P.roofs.push(gable(-4.7, -3.8, 4.1, 3.8, 5.05, 8, 'u', 'shingle')); P.wheel = { u: 4.75, v: -.2, y: -.15, R: 2.5, w: 1.1 };
-    skirt(P, -3.1, 3.1, -1.2, 3.1, .3); P.floors.push({ u0: -3.2, v0: 3, u1: -1.2, v1: 3.9, y: .28, look: 'slab' }); put('bed', -3.3, -1.7, 0); put('chest', -1.9, -2.5); put('millstone', 1.7, 0); put('sacks', .4, -2.4); put('sacks', 2.6, 2.2, .3); put('table', -.9, 1.2, Q); put('stool', -1.8, 1.4); put('shelf', -3.65, 1.3, Q); put('sacks', -3.2, 4.2, .1); put('barrel', -.3, 3.7); put('cart', -5.3, 1.6, .4); put('woodpile', -4.9, -1.6, Q); put('lamp', -4.4, 4.6); P.walls.push(wall(4.75, -2.5, 4.75, 2.1, -2, 2.2, .5, [], 'none')); P.door = [-2.2, 3]; P.flag = [-5.4, 5.6];
+    P.upper = { u0: -4.35, v0: -3.35, u1: 3.55, v1: 3.35, y: 3.2, h: 2.4, look: 'timber' }; P.roofs.push(gable(-5.2, -4.25, 4.15, 4.25, 4.9, 8.5)); P.smoke = [2.84, 9.6, -1.9]; P.wheel = { u: 4.75, v: -.2, y: -.15, R: 2.5, w: 1.1 };
+    skirt(P, -3.1, 3.1, -1.2, 3.1, .3); P.floors.push({ u0: -3.2, v0: 3, u1: -1.2, v1: 3.9, y: .28, look: 'slab' }); put('bed', -3.3, -1.7, 0); put('chest', -1.9, -2.5); put('millstone', 1.5, .5); put('hearth', 2.78, -1.9, -Q); put('sacks', -.3, -2.4); put('sacks', 2.6, 2.2, .3); put('table', -.9, 1.2, Q); put('stool', -1.8, 1.4); put('shelf', -3.65, 1.3, Q); put('sacks', -3.2, 4.2, .1); put('barrel', -.3, 3.7); put('cart', -5.3, 1.6, .4); put('woodpile', -4.9, -1.6, Q); put('lamp', -4.4, 4.6); P.walls.push(wall(4.75, -2.5, 4.75, 2.1, -2, 2.2, .5, [], 'none')); P.door = [-2.2, 3]; P.flag = [-5.4, 5.6];
   }),
   mine: plan((P, put) => {
     room(P, 3, -3, 7.6, .8, { f: .35, h: 2.3, look: 'plank', front: [door(4.2, 1.3), win(6.4, .9)], back: [win(5.3, 1)], right: [win(-1.1, .8)] }); P.roofs.push(shed(2.5, -3.6, 8.1, 1.7, 2.45, 3.5, 'v1', 'sheet'));
