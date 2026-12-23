@@ -1,0 +1,14 @@
+// Game systems that plug into the simulation. Each has orders, step(), net(r)/take(d, me), save()/restore(s).
+import { City } from './city.js';
+import { Craft } from './craft.js';
+export class Systems {
+  constructor(sim) { this.city = new City(sim); this.craft = new Craft(sim); this.all = Object.entries({ city: this.city, craft: this.craft }); }
+  set remote(v) { for (const [, s] of this.all) s.remote = v; }
+  order(r, c) { for (const [, s] of this.all) if (Object.hasOwn(s.orders, c.t)) return s.orders[c.t](r, c); return null; }
+  step() { for (const [, s] of this.all) s.step(); }
+  net(r) { const o = {}; for (const [k, s] of this.all) { const d = s.net(r); if (d !== null) o[k] = d; } return Object.keys(o).length ? o : undefined; }
+  take(o, me) { for (const [k, s] of this.all) if (o && o[k] !== undefined) s.take(o[k], me); }
+  save() { const o = {}; for (const [k, s] of this.all) o[k] = s.save(); return o; }
+  share() { const o = {}; for (const [k, s] of this.all) o[k] = s.share(); return o; }
+  restore(o) { for (const [k, s] of this.all) if (o?.[k]) s.restore(o[k]); }
+}

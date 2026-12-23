@@ -11,6 +11,7 @@ import { GOALS } from './goals.js';
 import { newBall, roll } from './ball.js';
 import { newCar, drive, stance, room, CAR } from './car.js';
 import { Wild } from './wild.js';
+import { Systems } from './systems.js';
 import { PIECES, badShape, cost, lines, maxHp, segDist, centre, perimeter, surface, freehand } from './build.js';
 export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.4 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, CLIMB = 2.5, STEPUP = .55, LEDGE = .62, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, LOOSE = { time: 1.25, back: 420, reach: 1.7 }, MAX_PIECES = 160;
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
@@ -27,7 +28,7 @@ export class Sim {
     this.g = new Ground(); this.land = new Land(); this.players = new Map(); this.builds = new Map(); this.gone = new Map(); this.time = 0; this.nextId = 1; this.nextBuild = 1; this.events = []; this.seg = new Map(); this.stat = new Map(); this.tick = 0; this.blocks = new Blocks(); this.cars = new Map(); this.nextCar = 1;
     const L = landmarks(); this.fixed = L.pieces; for (const s of L.pieces) this.index(s);
     for (const p of L.props) { if (p.seg) this.line(p.seg, p); const c = Math.cos(p.yaw), n = Math.sin(p.yaw); for (const [x, z, r] of p.c) { const o = { x: p.x + x * c + z * n, z: p.z - x * n + z * c, r: r * (p.s || 1), kind: p.kind }; const k = this.sk(o.x, o.z); (this.stat.get(k) || this.stat.set(k, []).get(k)).push(o); } }
-    if (save) this.restore(save); if (this.withCars && !this.cars.size) this.park(); this.kickOff(); if (wild) this.wild = new Wild(this);
+    this.sys = new Systems(this); if (save) this.restore(save); if (this.withCars && !this.cars.size) this.park(); this.kickOff(); if (wild) this.wild = new Wild(this);
   }
   // ---- collision
   sk(x, z) { return (Math.floor(x / 4) + 1024) * 4096 + Math.floor(z / 4) + 1024; }
@@ -117,7 +118,7 @@ export class Sim {
   input(id, i) { const r = this.get(id); if (!r || !i) return; r.want.a = wrap(num(i.a, -1e3, 1e3)); r.want.m = num(i.m, 0, 1); r.want.s = !!i.s; r.want.c = !!i.c; r.want.th = num(i.th, -1, 1); r.want.st = num(i.st, -1, 1); }
   command(id, c) {
     const r = this.get(id); if (!r || !r.online || !c || typeof c !== 'object') return no('Not in this world');
-    const f = typeof c.t === 'string' && Object.hasOwn(ORDERS, c.t) && ORDERS[c.t]; return f ? this[f](r, c) : no('Unknown command');
+    const f = typeof c.t === 'string' && Object.hasOwn(ORDERS, c.t) && ORDERS[c.t]; return f ? this[f](r, c) : typeof c.t === 'string' && this.sys.order(r, c) || no('Unknown command');
   }
   /** Spoken words: anyone in earshot hears them; bots think about an answer. */
   cmdSay(r, c) { const text = tidy(c.text); if (!text) return no('Write something first'); if (r.said > this.time) return no('One message at a time'); r.said = this.time + .9; this.emit({ type: 'chat', id: r.id, text, x: r.x, z: r.z }); if (!r.bot) for (const p of this.players.values()) if (p.bot && p.online) { const d = Math.hypot(p.x - r.x, p.z - r.z), called = text.toLowerCase().includes(p.name.toLowerCase()); if (c.to === p.id ? d < HEAR * 2 : called ? d < 60 : d < HEAR && !c.to) p.bot.hear(this, p, r, text, d - (called ? 100 : 0)); } return yes(); }
@@ -196,7 +197,7 @@ export class Sim {
   guard1(x, z, o) { const p = this.get(o); return !!p && Math.hypot(x - p.home.x, z - p.home.z) < HOME_R; }
   // ---- step
   step() {
-    this.time += STEP; this.tick++; this.stepCars(); this.wild?.step(); this.stepBalls(); if (this.tick % 15 === 0) for (const r of this.players.values()) if (r.online && !r.bot) this.checkGoal(r); this.shove(); for (const r of this.players.values()) {
+    this.time += STEP; this.tick++; this.stepCars(); this.wild?.step(); this.sys.step(); this.stepBalls(); if (this.tick % 15 === 0) for (const r of this.players.values()) if (r.online && !r.bot) this.checkGoal(r); this.shove(); for (const r of this.players.values()) {
       if (!r.online || r.car) continue; r.px = r.x; r.pz = r.z; r.py = r.y; r.pdir = r.dir; if (r.bot) r.bot.step(r, this); if (r.busy > 0) { r.busy -= STEP; if (r.act && (r.act.t -= STEP) <= 0) this.strike(r); }
       this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
     }
@@ -244,11 +245,12 @@ export class Sim {
     if (this.clearance(x, z) < .6) return false; let t = 0; for (const o of this.near(x, z, 10)) if (o) t++; return t < 7;
   }
   // ---- persistence
-  save() { return { v: 2, time: this.time, nextId: this.nextId, nextBuild: this.nextBuild, land: this.land.save(), edits: this.g.save(), blocks: this.blocks.save(), nextCar: this.nextCar, cars: [...this.cars.values()].map(c => ({ id: c.id, x: c.x, z: c.z, y: c.y, dir: c.dir, tint: c.tint, owner: c.owner })), gone: [...this.gone], builds: [...this.builds.values()].map(({ id, owner, kind, pts, closed, levels, tone, hp }) => ({ id, owner, kind, pts: pts.map(p => p.map(v => Math.round(v * 100) / 100)), closed, levels, tone, hp: Math.round(hp) })), players: this.list.map(r => ({ id: r.id, name: r.name, bot: r.bot ? r.bot.save() : null, color: r.color, look: r.look, x: r.x, z: r.z, y: r.y, dir: r.dir, home: r.home, inv: r.inv, allow: r.allow, tool: r.tool, score: r.score, goal: r.goal })) }; }
+  save() { return { v: 2, sys: this.sys.save(), time: this.time, nextId: this.nextId, nextBuild: this.nextBuild, land: this.land.save(), edits: this.g.save(), blocks: this.blocks.save(), nextCar: this.nextCar, cars: [...this.cars.values()].map(c => ({ id: c.id, x: c.x, z: c.z, y: c.y, dir: c.dir, tint: c.tint, owner: c.owner })), gone: [...this.gone], builds: [...this.builds.values()].map(({ id, owner, kind, pts, closed, levels, tone, hp }) => ({ id, owner, kind, pts: pts.map(p => p.map(v => Math.round(v * 100) / 100)), closed, levels, tone, hp: Math.round(hp) })), players: this.list.map(r => ({ id: r.id, name: r.name, bot: r.bot ? r.bot.save() : null, color: r.color, look: r.look, x: r.x, z: r.z, y: r.y, dir: r.dir, home: r.home, inv: r.inv, allow: r.allow, tool: r.tool, score: r.score, goal: r.goal })) }; }
   restore(s) {
     if (!s || s.v !== 2) throw new Error('Unknown save version'); this.time = num(s.time, 0, 1e12); this.nextId = s.nextId; this.nextBuild = s.nextBuild; this.land.restore(s.land); this.g.restore(s.edits); this.blocks.restore(s.blocks); this.nextCar = s.nextCar || 1; if (this.withCars) for (const c of s.cars || []) this.cars.set(c.id, Object.assign(newCar(c.id, c.x, c.z, c.dir, c.tint, c.owner), { y: c.y, py: c.y })); this.gone = new Map(s.gone);
     for (const p of s.players) { const r = { px: p.x, pz: p.z, pdir: p.dir, yaw: 0, speed: 0, vy: 0, air: false, car: null, cool: 0, said: 0, goal: 0, emote: null, want: { a: 0, m: 0, s: false }, busy: 0, act: null, online: false, left: this.time, contest: null, lcx: p.x, lcz: p.z, ...p, look: cleanLook(p.look), bot: null, botState: p.bot }; r.y ??= this.g.at(r.x, r.z); const low = this.g.raw(r.x, r.z); if (r.y < low - .3) r.y = low; r.py = r.y; this.players.set(p.id, r); }
     for (const b of s.builds) { if (badShape(b)) continue; b.max = maxHp(b); this.builds.set(b.id, b); this.index(b); } if (this.withCars && !s.cars?.length) { this.park(); for (const r of this.players.values()) if (!r.botState) this.gift(r); }
+    this.sys.restore(s.sys);
   }
 }
 const clean = n => String(n).replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Player';
