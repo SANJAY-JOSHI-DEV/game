@@ -62,3 +62,4 @@
   #hud:not(.editing) #notes:has(>#card:not([hidden])){left:calc(var(--l) + 222px*var(--s));right:calc(var(--r) + 130px);top:calc(var(--t) + 60px)}
   #notes:has(>#card:not([hidden]))>#msg:not(.on){display:none!important}}
 @media (orientation:portrait) and (max-height:600px){#take{right:calc(60px*var(--s))}:root.left #take{right:auto;left:calc(60px*var(--s))}}
+@media (orientation:portrait) and (max-height:600px){#hud:not(.editing) #notes{top:calc(var(--t) + 174px*var(--s));gap:2px}#notes #hint,#notes #prompt{font-size:calc(12px*var(--tx));-webkit-line-clamp:2;line-height:1.15}#notes #msg{font-size:calc(17px*var(--tx))}}
