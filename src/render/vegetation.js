@@ -23,12 +23,13 @@ class Patches {
   get mesh() { return this.l.length ? this.group : null; }
   height(i, j) { const k = i * 65536 + j; let h = this.hs.get(k); if (h === undefined) { if (this.hs.size > 6000) this.hs.clear(); h = this.ground.raw((i + .5) * this.S, (j + .5) * this.S); this.hs.set(k, h); } return h; }
   update(cam, dir, fr) {
-    if (!this.l.length) return; const S = this.S, R = this.uni.uC.value.z, c = this.uni.uC.value, rad = S * .71 + 1.6, n = Math.ceil(R / S) + 1, cx = Math.floor(cam.x / S), cz = Math.floor(cam.z / S), hit = this.hit ||= []; c.x = cam.x; c.y = cam.z; hit.length = 0;
-    for (let i = cx - n; i <= cx + n; i++) for (let j = cz - n; j <= cz + n; j++) { const x = (i + .5) * S, z = (j + .5) * S, d = Math.hypot(x - cam.x, z - cam.z); if (d > R + S * .71) continue; ball.center.set(x, this.height(i, j) + .4, z); ball.radius = rad; if (!fr.intersectsSphere(ball)) continue; hit.push([d, i, j]); }
-    hit.sort(near1); const cnt = this.l.map(() => 0); for (const [d, i, j] of hit) { let q = 0; while (q < this.l.length - 1 && d > this.l[q].end) q++; const L = this.l[q]; if (cnt[q] >= L.max) continue; const o = cnt[q]++ * 4, A = L.a.array, h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0; A[o] = i * S; A[o + 1] = j * S; A[o + 2] = h % 8; A[o + 3] = (h >>> 5) % 997 / 997; }
-    this.l.forEach((L, q) => { L.g.instanceCount = cnt[q]; L.m.visible = cnt[q] > 0; if (cnt[q]) { L.a.clearUpdateRanges(); L.a.addUpdateRange(0, cnt[q] * 4); L.a.needsUpdate = true; } });
+    if (!this.l.length) return; const S = this.S, R = this.uni.uC.value.z, c = this.uni.uC.value, rad = S * .71 + 1.6, n = Math.ceil(R / S) + 1, cx = Math.floor(cam.x / S), cz = Math.floor(cam.z / S), hit = this.hit ||= [], pool = this.pool ||= []; c.x = cam.x; c.y = cam.z; hit.length = 0;
+    for (let i = cx - n; i <= cx + n; i++) for (let j = cz - n; j <= cz + n; j++) { const x = (i + .5) * S, z = (j + .5) * S, dx = x - cam.x, dz = z - cam.z, d = Math.sqrt(dx * dx + dz * dz); if (d > R + S * .71) continue; ball.center.set(x, this.height(i, j) + .4, z); ball.radius = rad; if (!fr.intersectsSphere(ball)) continue; const e = pool[hit.length] ||= [.5, 0, 0]; e[0] = d; e[1] = i; e[2] = j; hit.push(e); }
+    hit.sort(near1); const cnt = this.cnt ||= []; for (let q = 0; q < this.l.length; q++) cnt[q] = 0; for (let e = 0; e < hit.length; e++) { const d = hit[e][0], i = hit[e][1], j = hit[e][2]; let q = 0; while (q < this.l.length - 1 && d > this.l[q].end) q++; const L = this.l[q]; if (cnt[q] >= L.max) continue; const o = cnt[q]++ * 4, A = L.a.array, h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0; A[o] = i * S; A[o + 1] = j * S; A[o + 2] = h % 8; A[o + 3] = (h >>> 5) % 997 / 997; }
+    for (let q = 0; q < this.l.length; q++) { const L = this.l[q]; L.g.instanceCount = cnt[q]; L.m.visible = cnt[q] > 0; if (cnt[q]) { L.a.clearUpdateRanges(); L.a.addUpdateRange(0, cnt[q] * 4); L.a.needsUpdate = true; } }
   }
-  dispose() { for (const L of this.l) { this.group.remove(L.m); L.g.dispose(); } this.l[0]?.m.material.dispose(); this.l = []; }
+  /** The material stays: making it again would build its shader again in the middle of play. */
+  dispose() { for (const L of this.l) { this.group.remove(L.m); L.g.dispose(); } this.l = []; }
 }
 const ball = new THREE.Sphere(), near1 = (a, b) => a[0] - b[0];
 /** Turns and mirrors a patch so that neighbours never look alike: cell = corner x, corner z, one of 8 turns, a random number. */
@@ -43,9 +44,9 @@ export class Grass extends Patches {
       const x = r() * S, z = r() * S, big = r(), n = big < .4 ? 1 : 3 + Math.round(big * 12), H = .74 + big * .34; for (let i = 0; i < n && B.length < N; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (.03 + .13 * big), y = r() * 6.283; B.push([x + Math.cos(a) * d, z + Math.sin(a) * d, n > 1 ? a + (r() - .5) * 1.6 : y, .20 + r() * r() * .75, H * (.62 + r() * .52), r()]); }
     }
     for (let i = B.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[B[i], B[j]] = [B[j], B[i]]; }
-    const r0 = Math.min(5.8, R * .2), r1 = Math.min(18, R * .55), f1 = .25, f2 = .10; this.uni.uLod = { value: new THREE.Vector4(r0 - 3.2, r1 - 3.2, f1, f2) };
-    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.uni.uHole = uHole; m.userData.uniforms = this.uni;
-    patch(m, {
+    const r0 = Math.min(5.8, R * .2), r1 = Math.min(18, R * .55), f1 = .25, f2 = .10; (this.uni.uLod ||= { value: new THREE.Vector4() }).value.set(r0 - 3.2, r1 - 3.2, f1, f2);
+    const m = this.mat || new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.uni.uHole = uHole; m.userData.uniforms = this.uni;
+    if (!this.mat) patch(this.mat = m, {
       key: 'grass3', vertHead: `attribute vec4 cell; attribute vec4 blade; attribute vec2 wild; uniform vec4 uC,uLod; varying vec4 vG; varying vec3 vB; varying vec2 vL; varying vec3 vGn; varying vec3 vGc; ${VHEAD} ${CELL_GLSL(S)} ${HOLE_GLSL}`,
       vert: /* glsl */`
         vec2 root=turn(blade.xy); float dd=distance(root,uC.xy),t=position.y; vec4 cv=fieldC(root); cv.a*=1.-.92*smoothstep(.25,.75,worn(cv.r,root));
@@ -82,11 +83,12 @@ export class Grass extends Patches {
 /** Ferns, flowers, bushes, tall and dry grass, ivy, dead twigs: cards from one atlas. */
 export class Flora extends Patches {
   constructor(scene, map, ground) { super(scene, ground, 8, 3); this.map = map; }
-  set(count, R, a2c) {
+  set(count, R) {
     this.dispose(); if (!count) return; const S = 8, N = Math.max(1, Math.round(count * S * S / (4 * R * R))); this.uni.uC.value.z = R;
     const r = rng(501), P = Array.from({ length: N }, () => [r(), r(), r(), r()]), mk = cards => { const pos = [], uv = [], of = [], idx = []; for (const p of P) for (let q = 0; q < cards; q++) { const a = q * (cards > 2 ? 2.094 : 1.571) + .3, c = Math.cos(a), s = Math.sin(a), k = pos.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { const o = -.12 + y * .22; pos.push(c * x * .5 - s * o, y, s * x * .5 + c * o); uv.push(x * .5 + .5, y); of.push(...p); } idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('off', new THREE.Float32BufferAttribute(of, 4)); g.setIndex(idx); return g; };
-    const m = new THREE.MeshLambertMaterial({ map: this.map, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: a2c }); m.userData.uniforms = this.uni;
-    patch(m, {
+    // alpha to coverage stays on without multisampling as well: the edge is cut at the same place, and one shader serves both
+    const m = this.mat || new THREE.MeshLambertMaterial({ map: this.map, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: true }); m.userData.uniforms = this.uni;
+    if (!this.mat) patch(this.mat = m, {
       key: 'flora2', vertHead: `const vec2 SZ[8]=vec2[8](vec2(1.25,.66),vec2(.80,.64),vec2(1.35,1.65),vec2(1.05,.72),vec2(.66,.52),vec2(1.0,.70),vec2(.62,.30),vec2(.62,.46)); attribute vec4 cell; attribute vec4 off; uniform vec4 uC; varying vec3 vF; varying vec3 vP2; varying float vNy; ${VHEAD} ${CELL_GLSL(S)}`,
       vert: /* glsl */`
         vec2 w=turn(off.xy*${S}.); vec2 od=fract(off.zw+vec2(cell.w,cell.w*7.77)); float clump=texture2D(uNoise,w*.017+.21).b,sel=texture2D(uNoise,w*.0061+.63).r; vec4 cv=fieldC(w); float dd=length((w-uC.xy)/uC.z);
@@ -149,7 +151,7 @@ export class Trees {
   constructor(scene, renderer, sim, geo, tex) {
     this.scene = scene; this.sim = sim; this.geo = geo; this.last = new THREE.Vector2(1e9, 0); this.lodScale = 1; this.view = 400; this.density = 1; this.tiles = new Map(); this.c = [1e9, 1e9]; this.want = []; this.fallers = []; /** ids from forage() that have been picked: bushes stand without berries, mushrooms are gone. Change it, then call refresh(). */ this.picked = new Set();
     const vh = `attribute vec4 color; varying float vA,vP,vI,vNy,vGu; ${VHEAD}`, common = 'vA=color.g; vP=color.b; vI=fract(IM[3].x*.137+IM[3].z*.071);';
-    this.leaf = patch(new THREE.MeshLambertMaterial({ map: tex.leaf, side: THREE.DoubleSide, alphaTest: .42 }), {
+    this.leaf = patch(new THREE.MeshLambertMaterial({ map: tex.leaf, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: true }), {
       key: 'leaf2', vertHead: vh, vert: SWAY(true) + common + '{ vec3 cr=normalize(vec3(position.x,(position.y-5.)*.7+1.2,position.z)+1e-4); vNormal=normalize(normalMatrix*(mat3(IM)*normalize(mix(normal,cr,.35)))); } vNy=normal.y;', head: 'uniform sampler2D uLN; varying float vA,vP,vI,vNy,vGu; float far; vec4 leafN;',
       map: '{ vec4 t=texture2D(map,vMapUv,-.8); vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))-.8); vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fa=abs(dot(fn,normalize(vViewPosition))); far=smoothstep(.5,2.4,mip); leafN=texture2D(uNoise,(abs(dFdx(vW.x))>abs(dFdx(vW.z))?vW.xy:vW.zy+.5)*.62,-.8); t.a*=(1.+mip*.26)*smoothstep(.10,.42,fa)*mix(1.,.70+.45*leafN.g,far); diffuseColor*=t; diffuseColor.rgb*=mix(1.,.55+.95*leafN.r*(.55+.9*leafN.b),far)*mix(.60,1.12,vA); }\n{ float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); float sp=texture2D(uNoise,vW.xz*.045+vW.y*.05).r; diffuseColor.rgb=mix(vec3(l)*vec3(1.06,1.,.72),diffuseColor.rgb,.74)*mix(vec3(.84,.92,.90),vec3(1.22,1.08,.80),vI*.65+sp*.35)*(.76+.48*vP)*(1.+.30*smoothstep(.35,1.,vGu)); }',
       normal: 'normal=normalize(normalize(vNormal)+vec3((texture2D(uLN,vMapUv).xy*2.-1.)*1.1*(1.-far)+(vec2(leafN.g,leafN.a)-.5)*1.8*far,.10));', ao: LEAF_LIGHT('mix(.20,1.,vA)', '2.1'),
@@ -193,7 +195,7 @@ export class Trees {
     r.setRenderTarget(old); r.setClearColor(cc, ca); r.autoClear = ac;
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); const n = this.max = 14000;
     this.ia = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.ib = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.setAttribute('ia', this.ia); g.setAttribute('ib', this.ib);
-    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.alphaTest = .38; m.userData.uniforms = { uIA: { value: this.rtA.texture }, uIN: { value: this.rtN.texture }, uDim: { value: this.dim }, uCam: this.uCam = { value: new THREE.Vector3() } };
+    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.alphaTest = .38; m.alphaToCoverage = true; m.userData.uniforms = { uIA: { value: this.rtA.texture }, uIN: { value: this.rtN.texture }, uDim: { value: this.dim }, uCam: this.uCam = { value: new THREE.Vector3() } };
     patch(m, {
       key: 'impostor', vertHead: VHEAD + `\nattribute vec4 ia; attribute vec2 ib; uniform vec2 uDim[${NK}]; uniform vec3 uCam; varying vec2 vI; varying vec4 vR; varying float vNy;`,
       vert: `int kd=int(ib.x+.5); vec2 to=normalize(uCam.xz-ia.xz); vec3 rt=vec3(to.y,0.,-to.x); vec2 sz=uDim[kd]*ia.w; transformed=ia.xyz+rt*position.x*sz.x+vec3(0.,position.y*sz.y,0.); float an=atan(to.x,to.y)-ib.y; float v=mod(floor(-an/1.5708+.5),4.); vI=(vec2(v,ib.x)+vec2(position.x*.5+.5,position.y)*.98+.01)/vec2(4.,${NK}.); vR=vec4(to,fract(ia.x*.137+ia.z*.071),ib.x); vNy=.5; float fd=smoothstep(uTreeFar,uTreeFar*.86,distance(ia.xz,uCam.xz)); transformed.y-=(1.-fd)*sz.y; transformed.xz+=uWind.xy*position.y*position.y*(.75*gustAt(ia.xz-uWind.xy*2.)+.10*sin(uTime*1.4+vR.z*40.));`,
@@ -204,7 +206,7 @@ export class Trees {
     });
     this.impMat = m; this.imp = new THREE.Mesh(g, m); this.imp.frustumCulled = false; this.imp.renderOrder = 2; this.scene.add(this.imp);
   }
-  setQuality({ a2c, treeShadow, lod, view, density }) { this.leaf.alphaToCoverage = this.imp.material.alphaToCoverage = a2c; this.leaf.needsUpdate = this.imp.material.needsUpdate = true; this.lodScale = lod; this.density = density; if (view !== this.view) { this.view = view; this.c = [1e9, 1e9]; } U.uTreeFar.value = view; this.last.x = 1e9; this.shadows = treeShadow; if (!treeShadow) for (const k of ['cb', 'cl', 'cr', 'cw']) this.many[k].m.visible = false; }
+  setQuality({ treeShadow, lod, view, density }) { this.lodScale = lod; this.density = density; if (view !== this.view) { this.view = view; this.c = [1e9, 1e9]; } U.uTreeFar.value = view; this.last.x = 1e9; this.shadows = treeShadow; if (!treeShadow) for (const k of ['cb', 'cl', 'cr', 'cw']) this.many[k].m.visible = false; }
   refresh() { this.last.x = 1e9; }
   mat(it) { return new THREE.Matrix4().compose(new THREE.Vector3(it.x, it.y - (it.kind[0] === 'r' ? .12 * it.scale : .05), it.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(it.lie ? 1.45 : 0, it.yaw, it.tilt || 0, 'YXZ')), new THREE.Vector3(it.scale, it.scale, it.scale)); }
   /** An entry for something that lies around. Its shapes are `<kind>0` near and, where there is one, `<kind>1` further off. */
@@ -229,10 +231,10 @@ export class Trees {
   update(cam, budget = 2) {
     this.uCam.value.copy(cam); this.stream(cam.x, cam.z, budget); if (Math.hypot(cam.x - this.last.x, cam.z - this.last.y) < 1.5) return; this.last.set(cam.x, cam.z);
     const s = this.lodScale, d0 = 16 * s, d1 = 70 * s, V = this.view, gone = this.sim.gone, C = this.cand, A = this.ia.array, B = this.ib.array; let q = 0, full = 0; C.length = 0; const T = [...this.tiles].map(([k, l]) => { const i = Math.floor(k / 8192) - 4096, j = k - (i + 4096) * 8192 - 4096; return [Math.hypot((i + .5) * TILE - cam.x, (j + .5) * TILE - cam.z), l]; }).sort(near1);
-    for (const [td, l] of T) { if (td > V + TILE) break; for (const o of l) {
-      const t = o.t, d = Math.hypot(t.x - cam.x, t.z - cam.z); if (d > V) continue; if (o.wild) { if (d > o.R * (o.big ? 1 : Math.min(1.2, .4 + .6 * s)) || (o.id && gone.size && gone.has(o.id))) continue; o.d = d; o.k = d < (o.big ? 45 : 14) * s ? o.k0 : o.k1; C.push(o); continue; } if (gone.size && gone.has(t.id)) continue;
+    for (let e = 0; e < T.length; e++) { if (T[e][0] > V + TILE) break; const l = T[e][1]; for (let n = 0; n < l.length; n++) {
+      const o = l[n], t = o.t, dx = t.x - cam.x, dz = t.z - cam.z, d = Math.sqrt(dx * dx + dz * dz); if (d > V) continue; if (o.wild) { if (d > o.R * (o.big ? 1 : Math.min(1.2, .4 + .6 * s)) || (o.id && gone.size && gone.has(o.id))) continue; o.d = d; o.k = d < (o.big ? 45 : 14) * s ? o.k0 : o.k1; C.push(o); continue; } if (gone.size && gone.has(t.id)) continue;
       if (o.rock) { if (d < Math.min(260, 60 + 110 * t.scale)) { o.d = d; o.k = t.kind + (d < 26 * s ? 0 : 1); o.r = 2.2 * t.scale; o.h = 0; C.push(o); } continue; }
-      if (d < d1) { const v = this.dim[o.kind]; o.d = d; o.l = d < d0 ? 0 : 1; o.k = o.l ? o.k1 : o.k0; o.h = v.y * .5 * t.scale; o.r = Math.hypot(v.x, v.y * .5) * t.scale + .5; C.push(o); continue; }
+      if (d < d1) { const v = this.dim[o.kind]; o.d = d; o.l = d < d0 ? 0 : 1; o.k = o.l ? o.k1 : o.k0; o.h = v.y * .5 * t.scale; o.r = Math.sqrt(v.x * v.x + v.y * v.y * .25) * t.scale + .5; C.push(o); continue; }
       if (d > 130 && o.f > this.density) continue; if (q < this.max) { A[q * 4] = t.x; A[q * 4 + 1] = t.y - .1; A[q * 4 + 2] = t.z; A[q * 4 + 3] = t.scale; B[q * 2] = o.kind; B[q * 2 + 1] = t.yaw; q++; }
     } }
     C.sort((a, b) => a.d - b.d); if (C.length > this.cap) C.length = this.cap; const X = this.many.nb; for (let i = 0; i < C.length; i++) C[i].m.toArray(X.mats, i * 16); X.m._matricesTexture.needsUpdate = true;
@@ -244,6 +246,6 @@ export class Trees {
   }
   /** Before the shadow map is drawn: every tree whose shadow can fall into the square around `f` with half size R. */
   shade(f, R, sun) {
-    if (!this.shadows) return; const { cb, cl, cr, cw } = this.many, C = this.cand; cb.begin(); cl.begin(); cr.begin(); cw.begin(); for (let q = 0; q < C.length; q++) { const o = C[q], t = o.t, x = t.x - f.x, y = t.y + o.h - f.y, z = t.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; if (Math.hypot(x - sun.x * k, y - sun.y * k, z - sun.z * k) > R * 1.3 + o.r) continue; if (o.rock) { cr.put(o.k, q); continue; } if (o.wild) { if (o.leafy) cl.put(o.k0, q); else if (o.k0 !== 'toadstool0' && o.k0 !== 'roots0' && (o.t.kind !== 'mushroom' || !this.picked.has(o.id))) cw.put(o.k1, q); continue; } cb.put(o.k0, q); cl.put(o.d < 20 ? o.k0 : o.k1, q); } cb.end(); cl.end(); cr.end(); cw.end();
+    if (!this.shadows) return; const { cb, cl, cr, cw } = this.many, C = this.cand; cb.begin(); cl.begin(); cr.begin(); cw.begin(); for (let q = 0; q < C.length; q++) { const o = C[q], t = o.t, x = t.x - f.x, y = t.y + o.h - f.y, z = t.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; const a = x - sun.x * k, b = y - sun.y * k, c = z - sun.z * k, m = R * 1.3 + o.r; if (a * a + b * b + c * c > m * m) continue; if (o.rock) { cr.put(o.k, q); continue; } if (o.wild) { if (o.leafy) cl.put(o.k0, q); else if (o.k0 !== 'toadstool0' && o.k0 !== 'roots0' && (o.t.kind !== 'mushroom' || !this.picked.has(o.id))) cw.put(o.k1, q); continue; } cb.put(o.k0, q); cl.put(o.d < 20 ? o.k0 : o.k1, q); } cb.end(); cl.end(); cr.end(); cw.end();
   }
 }

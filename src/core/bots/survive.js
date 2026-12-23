@@ -3,7 +3,8 @@ import { FOOD } from '../craft/items.js';
 import { CH, chunkKey } from '../blocks.js';
 import { walk, pause, spotBy, face, stop } from './move.js';
 import { bag, have, hold, obtain, smelt } from './gather.js';
-import { spot } from './build.js';
+import { spot, designFor } from './build.js';
+import { toWorld } from './designs.js';
 import { audience } from './social.js';
 const RIPE = new Set(['bush_berry', 'shroom']);
 /** Food points carried. */
@@ -33,15 +34,26 @@ export function* forage(b) {
 export function* cook(b) {
   const at = b.furnaceAt(); if (!at) return; b.say = 'Cooking'; yield* smelt(b, at, 'meat_raw', 'Cooking');
 }
-/** The bed is the only piece of furniture that needs hide, so it comes when there is some. */
-export function bedSpot(b) {
-  const h = b.house; if (!h?.done) return null; const stilt = h.d === 'stilt'; return { at: spot(b, stilt ? [1, 2, 2] : h.d === 'yard' ? [2, 1, 0] : [1, 2, 0]), f: stilt ? (h.rot + 1) % 4 : h.rot };
+/** Where a bed could lie in the own house: indoor cells, the back wall first, clear of the doorway. Ground that sits low under the floor takes it a block lower. */
+export function bedSpots(b) {
+  const h = b.house; if (!h?.done) return []; const D = designFor(h), o = [], base = D.chest[2], [du, dv] = D.door;
+  for (const up of base ? [base] : [0, -1]) for (let v = 1; v < D.d - 1; v++) for (let u = 1; u < D.w - 1; u++) if (!(u === du && v === dv - 1)) o.push(spot(b, [u, v, up]));
+  return o;
 }
 export const bedOf = b => { const q = b.r.bed, k = q && b.sim.blocks.get(...q); return k && k.t.startsWith('bed') ? q : null; };
-export const wantsBed = b => !bedOf(b) && bedSpot(b) && have(b, 'hide') >= 2 && !b.house.skip.includes('bed');
+/** The bed is the only piece of furniture that needs hide, so it comes when there is some (or one is made already and still in the bag). */
+export const wantsBed = b => !bedOf(b) && !!b.house?.done && (have(b, 'bed') > 0 || have(b, 'hide') >= 2);
 export function* makeBed(b) {
-  b.say = 'Furnishing my house'; if (!(yield* obtain(b, 'bed', 1))) return; const { at: [x, y, z], f } = bedSpot(b); const i = hold(b, 'bed'); if (i < 0) return;
-  const q = spotBy(b.sim, b.r, x + .5, z + .5, 2); if (q) yield* walk(b, q[0], q[1], .9, 'walk', 40); yield* pause(b, .6, [x + .5, z + .5]);
-  if (!b.cmd('c_place', { x, y, z, i, f }).ok) { b.house.skip.push('bed'); return; } yield* pause(b, .5); b.cmd('c_use', { x, y, z }); if (b.r.sleep) b.cmd('wake');
+  const { r, sim } = b; b.say = 'Furnishing my house'; if (!(yield* obtain(b, 'bed', 1))) return; const D = designFor(b.house), spots = bedSpots(b); if (!spots.length) return;
+  const [du, dv] = D.door, stands = [toWorld(b.house, D, D.w >> 1, D.d >> 1), toWorld(b.house, D, du, dv + 1)];
+  for (const [sx, sz] of stands) {
+    yield* walk(b, sx + .5, sz + .5, .9, 'walk', 40);
+    for (const [x, y, z] of spots) for (let f = 0; f < 4; f++) {
+      const i = hold(b, 'bed'); if (i < 0) return; if (!b.cmd('c_place', { x, y, z, i, f }).ok) { yield; continue; }
+      face(r, x + .5, z + .5, 1); yield* pause(b, .5); b.cmd('c_use', { x, y, z }); if (r.sleep) b.cmd('wake'); return;
+    }
+  }
+  // no room for it today: try again when the house has been finished off
+  b.cool.set('bed', sim.time + 300);
 }
 export { audience };

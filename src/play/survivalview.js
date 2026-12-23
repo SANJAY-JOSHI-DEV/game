@@ -3,11 +3,13 @@
 import { FOOD, ITEMS } from '../core/craft/items.js';
 import { FULL, WEAK, FED } from '../core/survive.js';
 import { h } from '../app/dom.js';
+import { ready, icon as art, BAR_ART } from './craft/icons.js';
 
 export class SurvivalView {
   constructor(ctx, craft) { this.c = ctx; this.craft = craft; this.on = false; this.press = false; this.t = 0; }
   start() {
     if (this.on) return; this.on = true; const hud = this.c.ui.hud;
+    ready().then(() => { for (const b of this.c.ui.el.bar.children) { const src = BAR_ART[b.dataset.t] && art(BAR_ART[b.dataset.t]); if (src) b.querySelector('svg')?.replaceWith(h('img', { src, alt: '', draggable: false })); } });
     this.bar = h('u'); this.num = h('b'); this.food = h('span.food', { role: 'meter', 'aria-label': 'Food' }, h('i', {}, this.bar), this.num); hud.querySelector('#vital')?.append(this.food);
     this.fill = h('i'); this.eatText = h('b', {}, 'Eat'); this.eat = h('button.hgo', { type: 'button', hidden: true }, this.fill, this.eatText); this.pick = h('button.hbtn', { type: 'button', hidden: true }, 'Pick');
     this.live = h('div', { id: 'liveBar' }, this.eat, this.pick); hud.append(this.live);
@@ -31,7 +33,7 @@ export class SurvivalView {
     if (this.sleep.hidden !== !me.sleep) this.sleep.hidden = !me.sleep;
     const food = me.food ?? FULL, k = `${Math.ceil(food)}`; if (k !== this.was) { this.was = k; this.num.textContent = k; this.bar.style.transform = `scaleX(${food / FULL})`; this.food.className = 'food' + (food <= WEAK ? ' bad' : food < FED ? ' mid' : ''); }
     const bag = this.craft.craft().bagOf(me), held = this.craft.on ? this.craft.held() : null, has = held && FOOD[held] ? held : bag.s.find(v => v && FOOD[v[0]])?.[0];
-    const free = !me.car && !me.ko && !me.sleep && !S.menu, show = free && !bag.creative && !!has && food < FULL - .5, beast = free && !!sim.sys.survive.carcass(me), ripe = beast || free && !!sim.sys.survive.ripeNear(me); if (ripe) { const t = beast ? 'Take' : 'Pick'; if (this.pick.textContent !== t) this.pick.textContent = t; }
+    const free = !me.car && !me.ko && !me.sleep && !S.menu, show = free && !bag.creative && !!has && food < FULL - .5 && !(this.craft.on && FOOD[held]), beast = free && !!sim.sys.survive.carcass(me), ripe = beast || free && !!sim.sys.survive.ripeNear(me); if (ripe) { const t = beast ? 'Take' : 'Pick'; if (this.pick.textContent !== t) this.pick.textContent = t; }
     if (this.eat.hidden !== !show) this.eat.hidden = !show; if (this.pick.hidden !== !ripe) this.pick.hidden = !ripe;
     let p = 0;
     if (this.press && show && (this.t -= dt) <= 0) { this.t = .1; const i = this.craft.on && held && FOOD[held] ? this.craft.sel : -1, q = this.send({ t: 'c_eat', i }); if (!q.ok) this.press = false; else { const now = performance.now(); if (now - (this.last || 0) > 450) { this.since = now; this.body()?.play?.('eat'); } this.last = now; if (q.done) { this.since = now; this.press = food + 2 < FULL && this.press; } } }
