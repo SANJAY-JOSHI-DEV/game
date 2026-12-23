@@ -39,6 +39,8 @@ export const RECIPES = {
   plaster: R('plaster', 4, { sand: 2, dirt: 2 }), thatch: R('thatch', 2, { grass: 4 }),
   white: R('white', 4, { sand: 4 }), red: R('red', 2, { white: 2, bricks: 1 }), blue: R('blue', 2, { white: 2, gravel: 1 }), green: R('green', 2, { white: 2, leaves: 1 }), yellow: R('yellow', 2, { white: 2, sand: 1 }), black: R('black', 2, { white: 2, coal: 1 }),
   iron_block: R('iron_block', 1, { iron: 9 }), iron: R('iron', 9, { iron_block: 1 }), gold_block: R('gold_block', 1, { gold: 9 }), gold: R('gold', 9, { gold_block: 1 }),
+  // straight to the weapon belt: arm = rounds, or the weapon itself with its first rounds
+  ammo_pistol: { out: null, n: 24, need: { iron: 1, coal: 1 }, arm: 'pistol' }, rifle: { out: null, n: 30, need: { iron: 5, '#planks': 2, stick: 1 }, arm: 'rifle', whole: true }, ammo_rifle: { out: null, n: 30, need: { iron: 1, coal: 2 }, arm: 'rifle' },
   timber: R(null, 1, { '#log': 1 }, null, { wood: 3 }), rubble: R(null, 1, { cobble: 1 }, null, { stone: 1 }),
 };
 export const SMELT_TIME = 4;

@@ -1,5 +1,5 @@
 // Lines of sight and roads: what a bullet or a look can pass, and where cars can drive.
-import { PIECES, segDist } from '../build.js';
+import { PIECES } from '../build.js';
 import { ROADS, BRIDGES, inWorld, deck } from '../world.js';
 import { CAR } from '../car.js';
 import { wrap } from './data.js';
@@ -25,22 +25,3 @@ export function hitCar(c, x, y, z, dx, dy, dz, max) {
   if (Math.abs(c.x - x) > max + 3 || Math.abs(c.z - z) > max + 3) return null; const s = Math.sin(c.dir), k = Math.cos(c.dir), X = x - c.x, Z = z - c.z, o = [X * k - Z * s, y - c.y - .85, X * s + Z * k], d = [dx * k - dz * s, dy, dx * s + dz * k], h = [CAR.wid / 2, .8, CAR.len / 2]; let a = 0, b = max;
   for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-7) { if (Math.abs(o[i]) > h[i]) return null; continue; } let p = (-h[i] - o[i]) / d[i], q = (h[i] - o[i]) / d[i]; if (p > q) [p, q] = [q, p]; a = Math.max(a, p); b = Math.min(b, q); if (a > b) return null; } return a;
 }
-
-const GRID = 48, gk = (x, z) => (Math.floor(x / GRID) + 64) * 256 + Math.floor(z / GRID) + 64; let net = null;
-/** The drivable stretches of the world's roads. Same for every copy of the world, so it is worked out once. */
-export function roads(sim) {
-  if (net) return net; const ways = [], grid = new Map(), lane = 1.02;
-  for (const r of ROADS) {
-    const P = []; let left = 0; for (let i = 0; i < r.p.length - 1; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 1e-6) continue; for (; left < L; left += 3) P.push([ax + (bx - ax) * left / L, az + (bz - az) * left / L]); left -= L; }
-    let run = []; const done = () => { if (run.length > 24) ways.push({ p: run, k: ways.length }); run = []; };
-    P.forEach(([x, z], i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L, B = BRIDGES.find(q => Math.hypot(q.x - x, q.z - z) < q.len / 2 + 8); const ok = !(B && B.kind !== 'stone') && inWorld(x * 1.05, z * 1.05) && [lane, -lane].every(s => { const X = x + dz * s, Z = z - dx * s; return fixedGap(sim, X, Z) > .82 && (deck(X, Z) !== null || sim.g.raw(X, Z) > .15); }); if (!ok) { done(); return; } run.push({ x, z, dx, dz }); }); done();
-  }
-  for (const w of ways) { w.join = []; w.p.forEach((p, i) => { p.w = w; p.i = i; const k = gk(p.x, p.z); (grid.get(k) || grid.set(k, []).get(k)).push(p); }); }
-  for (const a of ways) for (const b of ways) { if (b.k <= a.k) continue; let q = null; for (let i = 0; i < a.p.length; i += 2) for (let j = 0; j < b.p.length; j += 2) { const d = Math.hypot(a.p[i].x - b.p[j].x, a.p[i].z - b.p[j].z); if (d < 13 && (!q || d < q[0])) q = [d, i, j]; } if (q) { a.join.push({ i: q[1], w: b, j: q[2] }); b.join.push({ i: q[2], w: a, j: q[1] }); } }
-  return net = { ways, grid };
-}
-/** Only what never changes: landmarks, props, trees. */
-function fixedGap(sim, x, z) { let d = 9; for (const [l, s] of sim.segs(x, z)) if (!s.owner) d = Math.min(d, segDist(x, z, l[0], l[1], l[2], l[3]) - l[4]); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = sim.stat.get(sim.sk(x + i * 4, z + j * 4)); if (l) for (const o of l) d = Math.min(d, Math.hypot(x - o.x, z - o.z) - o.r); } return d; }
-/** Road points between r0 and r1 metres from (x, z). */
-export function spots(net, x, z, r0, r1) { const o = [], n = Math.ceil(r1 / GRID); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const l = net.grid.get(gk(x + i * GRID, z + j * GRID)); if (l) for (const p of l) { const d = Math.hypot(p.x - x, p.z - z); if (d >= r0 && d <= r1) o.push(p); } } return o; }
-export { wrap };

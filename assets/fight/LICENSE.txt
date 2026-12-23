@@ -10,5 +10,5 @@ Fighting and movement clips (fight_m.glb, fight_f.glb), retargeted to the game's
   https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
   kick
 
-Made for this game (no outside source): rifle poses and rifle reload, raised hands, weapon models (src/play/city/guns.js),
+Made for this game (no outside source): rifle poses and rifle reload, raised hands, weapon models (src/play/combat/guns.js),
 shorter triangle lists of the existing people (lod/*.bin, tools/people/lod.mjs).

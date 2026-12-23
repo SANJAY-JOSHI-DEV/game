@@ -1,10 +1,10 @@
 # Kabza Kar: plan
 
-One game from two ideas: an open-world city game (walk, drive, fight, police, missions, take over areas) and a full block-building mode.
+A survival game about land: walk to claim an area, gather, craft and build on it as in a block game, and protect it from other players. Everyone in the world is a player (bots now, people online later). No walkers, police, traffic, missions, money or shops: those belong to a separate city game. Its code as of 0.7.0 stays in the history at commit `9a19ae4` (`src/core/city`, `src/play/city`).
 
-**Aim (23 December 2026):** finished quality instead of speed. Phone: Snapdragon 8 Gen 3, 120 Hz. Aim 120 FPS with a rich picture; only a test on the phone can show what is reached. Two playable people, one man and one woman, as good as possible.
+**Aim:** finished quality instead of speed. Phone: Snapdragon 8 Gen 3, 120 Hz. Aim 120 FPS with a rich picture; only a test on the phone can show what is reached. Two playable people, one man and one woman, as good as possible, in sporty survival clothes.
 
-**Engine: three.js r188 for now (locked, copy in `vendor/`), WebGL 2.** A native app can use the phone's graphics chip better, so step 5 builds the same small street as a Godot app and compares both on the phone. Only then is the engine decided. Until that, game rules stay free of drawing code (`src/core`), and models are kept as GLB, so both can move. Tried: both heroes open and draw in Godot 4.7.2 (mobile renderer) after unpacking.
+**Engine: three.js r188 for now (locked, copy in `vendor/`), WebGL 2.** A native app can use the phone's graphics chip better. The comparison is made later, with a forest scene of this game. Until then, game rules stay free of drawing code (`src/core`).
 
 ## If Godot is wanted later (checked in a trial project)
 Lock **Godot 4.7.2**. GUT 9.7.1, LimboAI 1.8.1, Sky3D 2.1.0, Phantom Camera 0.12.1.1, Easy Vehicle Physics and netfox load without script errors.
@@ -14,12 +14,12 @@ Scatter: two editor scripts did not load in the trial. Virtual Joystick does not
 At most 3 agents at once, each with its own files. Own designs only: no real brands, nothing copied from other games. Free assets with a licence, listed in `ASSETS_CREDITS.md`. Every step: tests, own play in a browser, pictures, frame time.
 
 ## Steps
-1. Faster and more natural picture: grass, trees, water, light.
-2. City life: weapons, fighting with real movement clips, traffic, police, missions.
-3. Block mode: hotbar, bag, crafting, chests, ores, falling trees.
-4. The two heroes: face, skin, hair, clothes, movement. Recorded free sounds for steps, fights, shots, cars, nature.
-5. Engine test on the phone: one street as an Android app against the browser game. Decide.
-6. City district, highway, dirt roads, new cars with doors.
-7. Long test, saving, Android app, bigger map, online.
+1. City parts out, fighting kept. Done.
+2. Survival: hunger, food, hunting, cooking, bed and sleep, bow. Bots that live by the same rules: eat, hunt, craft, build with blocks, defend, raid.
+3. World: better trees, grass, forest floor, rivers, bridges, more places to find.
+4. The two people: sporty clothes, detailed faces, a backpack that comes off, tools carried on the body, picking things up.
+5. Screen design, quick building (walls, houses, ready parts), map.
+6. Off-road cars, animals, recorded sounds.
+7. Long test, Android app, people online.
 
 Each finished thing is shown as a picture and changed until the owner says yes. Tested parts go to `main`.
