@@ -25,7 +25,7 @@ export class Nav {
     const s = key(i0, j0); g.set(s, 0); from.set(s, -1); H.push(s, h(i0, j0)); let n = 0, best = s, bh = h(i0, j0), hit = false;
     const end = () => { if (!hit && bh > 3) return null; const o = []; for (let k = best; k !== -1; k = from.get(k)) o.push([(Math.floor(k / N) - N / 2 + .5) * S, (k % N - N / 2 + .5) * S]); o.reverse(); o.shift(); if (!o.length) return hit ? [[tx, tz]] : null; if (hit) o[o.length - 1] = [tx, tz]; return o; };
     return {
-      step: (budget = 50) => {
+      step: (budget = 22) => {
         if (i0 === i1 && j0 === j1) return [[tx, tz]];
         while (H.size && n < max && budget-- > 0) {
           n++; const k = H.pop(); if (done.has(k)) continue; done.add(k); const i = Math.floor(k / N) - N / 2, j = k % N - N / 2, e = h(i, j); if (e < bh) { bh = e; best = k; } if (i === i1 && j === j1) { hit = true; best = k; return end(); }
@@ -57,7 +57,7 @@ export function nearSearch(sim, r, tx, tz, max = 1300) {
     // from the edge of a cell the first leg may clip a corner: go by the middle of the own cell then
     const [a, b] = o[0]; let y = r.y; for (let t = .25; t <= 1 && y !== null; t += .25) y = footing(sim, r, r.x + (a - r.x) * t, r.z + (b - r.z) * t, y, .6); if (y === null) o.unshift([ox + .5, oz + .5]); return o; };
   return {
-    step: (budget = 22) => {
+    step: (budget = 13) => {
       while (H.size && n < max && budget-- > 0) {
         const k = H.pop(); if (k.done) continue; k.done = true; n++; const e = h(k.i, k.j); if (e < bh) { bh = e; best = k; } if (e < 1) { best = k; bh = 0; return end(); }
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {

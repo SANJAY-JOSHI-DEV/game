@@ -1,4 +1,5 @@
 // What to do next. Every need gets a score from how things stand; the highest wins, with a little chance so no two days are alike.
+import { hunt, wantsHunt, quarry as prey, wantsBow, makeBow } from './hunt.js';
 import { prize, takeOver, due, visit } from './holding.js';
 import { PIECES } from '../build.js';
 import { grow, raid, walls, mendPiece, frontier } from './land.js';
@@ -32,8 +33,10 @@ export function choose(b) {
   const ready = t => (b.cool.get(t) ?? 0) <= sim.time;
   const food = larder(b) + r.food;
   if (food < 30 && ready('forage')) add(food < 14 ? 100 : 62, 'forage', forage, 200);
-  if (have(b, 'meat_raw') > 1 && b.furnaceAt() && ready('cook')) add(58, 'cook', cook, 90);
+  if (have(b, 'meat_raw') > 0 && b.furnaceAt() && ready('cook')) add(58, 'cook', cook, 90);
   if (wantsBed(b) && ready('bed')) add(66, 'bed', makeBed, 90);
+  if (done && ready('hunt') && wantsHunt(b) && prey(b)) add(b.persona.id === 'hunter' ? 66 : 48, 'hunt', hunt, 150);
+  if (done && ready('bow') && wantsBow(b)) add(40, 'bow', makeBow, 90);
   if (night(sim)) add(done ? 95 : 88, 'sleep', sleep, 1500);
   if (A < 850 && ready('grow')) add(80, 'grow', grow, 90);
   if (!done && ready('house')) add(70, 'house', house, 420);
@@ -55,7 +58,7 @@ export function choose(b) {
   add(12, 'rest', rest, 40);
   o.sort((p, q) => q.score - p.score); const t = o[0];
   // the same thing does not come straight back
-  b.cool.set(t.type, sim.time + ({ rest: 90, explore: 420, drive: 500, raid: 200, quarry: 600, take: 240, visit: 300, forage: 45, grow: 20, tools: 25, walls: 15 }[t.type] || 8));
+  b.cool.set(t.type, sim.time + ({ rest: 90, explore: 420, drive: 500, raid: 200, hunt: 150, bow: 300, quarry: 600, take: 240, visit: 300, forage: 45, grow: 20, tools: 25, walls: 15 }[t.type] || 8));
   return t;
 }
 export { PIECES, pause, walk, hold };
