@@ -31,7 +31,7 @@ export class Sim {
   /** `cars`, `wild`: false keeps vehicles or animals out of the world. */
   constructor(save, { cars = true, wild = true } = {}) {
     this.withCars = cars; this.wild = null; this.balls = new Map();
-    this.g = new Ground(); this.land = new Land(); this.players = new Map(); this.builds = new Map(); this.gone = new Map(); this.time = 0; this.nextId = 1; this.nextBuild = 1; this.events = []; this.seg = new Map(); this.stat = new Map(); this.tick = 0; this.blocks = new Blocks(); this.cars = new Map(); this.nextCar = 1;
+    this.g = new Ground(); this.land = new Land(); this.players = new Map(); this.builds = new Map(); this.gone = new Map(); this.time = 0; this.nextId = 1; this.nextBuild = 1; this.events = []; this.seg = new Map(); this.stat = new Map(); this.tick = 0; this.blocks = new Blocks(); this.blocks.ground = (x, z) => this.g.holes.get(x, z) ? -99 : this.g.raw(x + .5, z + .5); this.cars = new Map(); this.nextCar = 1;
     const L = landmarks(); this.fixed = L.pieces; for (const s of L.pieces) this.index(s);
     for (const p of L.props) { if (p.seg) this.line(p.seg, p); const c = Math.cos(p.yaw), n = Math.sin(p.yaw); for (const [x, z, r] of p.c) { const o = { x: p.x + x * c + z * n, z: p.z - x * n + z * c, r: r * (p.s || 1), kind: p.kind }; const k = this.sk(o.x, o.z); (this.stat.get(k) || this.stat.set(k, []).get(k)).push(o); } }
     this.sys = new Systems(this); if (save) this.restore(save); if (this.withCars && !this.cars.size) this.park(); this.kickOff(); if (wild) this.wild = new Wild(this);

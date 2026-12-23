@@ -108,7 +108,7 @@ export function meshChunk(B, k, ground, earth) {
     const I = INFO[b.t], t = b.t, into = t === 'glass' ? out.glass : t === 'leaves' ? out.leaves : out.solid; if (I.light) out.lamps.push([x + .5, y + .5, z + .5]);
     if (I.shape) {
       const upper = (I.base === 'door' || I.base === 'doorx') && B.get(x, y - 1, z)?.t === t, whole = [0, 0, 0, 1, 1, 1];
-      for (const q of shapeOf(t, x, y, z, joins)) for (let f = 0; f < 6; f++) { const n = DIRS[f][0], axis = n[0] ? 0 : n[1] ? 1 : 2, edge = n[axis] > 0 ? q[axis + 3] === 1 : q[axis] === 0; if (edge && opaque(x + n[0], y + n[1], z + n[2])) continue; const layer = q[6] ? L[q[6]] : layerOf(t, f, upper), ao = f === 5 ? [.7, .7, .7, .7] : null; into.face(x, y, z, f, q, layer, LAYERS[NAMES[layer]][0], ao); }
+      const up = B.lift?.(t, x, y, z) || 0; for (const q of shapeOf(t, x, y, z, joins)) for (let f = 0; f < 6; f++) { const n = DIRS[f][0], axis = n[0] ? 0 : n[1] ? 1 : 2, edge = n[axis] > 0 ? q[axis + 3] === 1 : q[axis] === 0; if (edge && opaque(x + n[0], y + n[1], z + n[2])) continue; const layer = q[6] ? L[q[6]] : layerOf(t, f, upper), ao = f === 5 ? [.7, .7, .7, .7] : null; into.face(x, y + up, z, f, q, layer, LAYERS[NAMES[layer]][0], ao); }
       continue;
     }
     if (t === 'leaves' && [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]].some(([a, c, d]) => !B.get(x + a, y + c, z + d))) out.leaves.sprays(x, y, z, layerOf(t, 0, false), (x + y + z) & 1);
