@@ -10,15 +10,15 @@ Every downloaded file is listed here. Nothing comes from an existing game.
 | Horse, stag, doe, cow, fox, hare | Own models, made by `tools/animals`, moved by `src/render/animals.js` | Own work |
 | Crouch, sneak, jump, climb and pick-up movements | Keyed in this project (`tools/people/moves.py`) on top of the Rocketbox idle and walk | MIT base, own work |
 | Meadow flowers, app icons, windmill, lookout, parapet | Own work (`tools/flowers.py`, `tools/icons.mjs`, `src/render/kit.js`) | Part of this project |
-| Path, forest floor, rock ground | Poly Haven: rocky_trail, forest_leaves_04, rock_face_03 | CC0 |
+| Path, forest floor, rock, river pebbles, scree | Poly Haven: rocky_trail, forest_leaves_03, leaves_forest_ground, rock_face_03, ganges_river_pebbles, rocks_ground_02 (`tools/env/scans.py`, `tools/env/surfaces.py`) | CC0 |
 | Building blocks: sand, red brick, planks, pale planks, dark wood | Poly Haven: [sand_01](https://polyhaven.com/a/sand_01), [red_brick](https://polyhaven.com/a/red_brick), [raw_plank_wall](https://polyhaven.com/a/raw_plank_wall), [brown_planks_09](https://polyhaven.com/a/brown_planks_09), [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | CC0 |
-| Meadow plants and tree crowns (scans, baked) | Poly Haven: [dandelion_01](https://polyhaven.com/a/dandelion_01), [flower_heliophila](https://polyhaven.com/a/flower_heliophila), [celandine_01](https://polyhaven.com/a/celandine_01), [grass_medium_02](https://polyhaven.com/a/grass_medium_02), [tree_small_02](https://polyhaven.com/a/tree_small_02), [island_tree_02](https://polyhaven.com/a/island_tree_02) | CC0 |
+| Meadow plants (scans, baked) | Poly Haven: [dandelion_01](https://polyhaven.com/a/dandelion_01), [flower_heliophila](https://polyhaven.com/a/flower_heliophila), [celandine_01](https://polyhaven.com/a/celandine_01), [grass_medium_02](https://polyhaven.com/a/grass_medium_02) | CC0 |
 | Colour curve (AgX) | Troy Sobotka; polynomial fit by Benjamin Wrensch | formula, credited |
 | Fighting, weapon, roll and knock-out movements | Quaternius: [Universal Animation Library](https://opengameart.org/content/universal-animation-library), [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) | CC0 |
 | Kick movement | Kay Lousberg: [KayKit Adventurers 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) | CC0 |
-| Leaves, ferns, flowers, bushes | Poly Haven: tree_small_02, island_tree_02, fir_sapling_medium, fern_02, nettle_plant, searsia_lucida, grass_medium_02, periwinkle_plant, flower_empodium, celandine_01, dandelion_01 | CC0 |
-| Tree crown shapes | Leaf and branch positions measured from Poly Haven: jacaranda_tree, island_tree_01, island_tree_02, fir_tree_01, pine_sapling_medium (`tools/env/crowns.py`) | CC0 |
-| Tree bark | Poly Haven: jolcham_oak_bark_01, pine_bark | CC0 |
+| Ferns, flowers, bushes | Poly Haven: fern_02, nettle_plant, searsia_lucida, grass_medium_02, periwinkle_plant, flower_empodium, celandine_01, dandelion_01 | CC0 |
+| Trees: trunks, branches, crowns and leaves | Grown and painted by `tools/env/trees.py` and `tools/env/leafcards.py` | This project |
+| Tree bark | Poly Haven: bark_brown_02, sakura_bark (birch relief), pine_bark, tree_bark_03 | CC0 |
 | Building materials | Poly Haven: castle_wall_slates, medieval_blocks_05, white_rough_plaster, old_planks_02, weathered_brown_planks, roof_07, roof_slates_02, thatch_roof_angled, cobblestone_floor_08 | CC0 |
 | Tools | Poly Haven: rusted_spade_01, wooden_axe_03, picke_dirty_01, wooden_hammer_01 | CC0 |
 | Boulders and cliffs | Poly Haven: rock_moss_set_01, rock_face_01, rock_face_02 | CC0 |

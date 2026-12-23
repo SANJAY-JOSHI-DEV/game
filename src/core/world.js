@@ -177,6 +177,12 @@ export function groundTile(tx, tz) {
 export function looseTile(tx, tz, near = scatterTile(tx, tz)) {
   const out = []; for (const [i, o] of near.entries()) { const rock = o.kind[0] === 'r', u = hash(tx * 64 + i, tz * 64 + 7, 811); if (u > (rock ? .55 : .42)) continue; const a = hash(tx * 64 + i, tz * 64 + 7, 812) * 6.283, d = o.r + .55 + hash(tx * 64 + i, tz * 64 + 7, 813) * 1.3, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d; if (Math.floor(x / TILE) !== tx || Math.floor(z / TILE) !== tz || height(x, z) < .5) continue; out.push({ id: `~${tx},${tz},${i}`, x, z, kind: rock ? 'stone' : 'stick', yaw: u * 91, s: .8 + hash(tx * 64 + i, tz * 64 + 7, 814) * .5 }); } return out;
 }
+/** Which tree grows here: birch groves near water and on light soil, saplings at the edge of the wood, a dead one now and then. Rocks begin with r and conifers with p, everything else is a broadleaf tree. */
+function treeKind(x, z, h, f, pine, s, v) {
+  if (v > .962) return { kind: 'dead', scale: .75 + s * .6, r: .34 }; if (v < .10 + .22 * (1 - f)) return { kind: 'young', scale: .75 + s * .75, r: .14 }; if (pine) return { kind: 'pine', scale: .75 + s * .7, r: .3 };
+  const b = noise(x / 88 - 5, z / 88 + 2, 94) + .35 * smooth(60, 20, Math.abs(x - riverX(z))) + .15 * (1 - f); if (v < .30 + 1.6 * smooth(.08, .42, b)) if (b > .08) return { kind: 'birch', scale: .72 + s * .42, r: .22 };
+  return { kind: s > .45 ? 'oakA' : 'oakB', scale: .82 + s * .42, r: .42 };
+}
 export function scatterTile(tx, tz) {
   const out = [], S = 8, K = 3; let n = 0;
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) for (let k = 0; k < K; k++) {
@@ -186,7 +192,7 @@ export function scatterTile(tx, tz) {
     const f = forestDensity(x, z), tree = u < .024 + .33 * f * f + .1 * smooth(960, 1080, d) * f, rock = !tree && u > .980 - .016 * f; if (!tree && !rock) continue;
     const h = height(x, z); if (h < .9 || h > 430) continue; const yaw = hash(ci, cj, 400 + k) * 6.283, s = hash(ci, cj, 500 + k), id = `${tx},${tz},${n}`;
     const slope = Math.hypot(height(x + 1.5, z) - h, height(x, z + 1.5) - h) / 1.5;
-    if (tree) { if (slope > .75) continue; const pine = hash(ci, cj, 600 + k) < smooth(16, 70, h) * .85 + smooth(.1, .5, noise(x / 210, z / 210, 93)) * .55; out.push({ id, x, y: h, z, kind: pine ? 'pine' : s > .45 ? 'oakA' : 'oakB', scale: pine ? .75 + s * .7 : .82 + s * .42, yaw, r: pine ? .3 : .42 }); }
+    if (tree) { if (slope > .75) continue; const pine = hash(ci, cj, 600 + k) < smooth(16, 70, h) * .85 + smooth(.1, .5, noise(x / 210, z / 210, 93)) * .55; out.push({ id, x, y: h, z, ...treeKind(x, z, h, f, pine, s, hash(ci, cj, 650 + k)), yaw }); }
     else { const sc = .45 + 1.5 * s ** 2.2; out.push({ id, x, y: h, z, kind: 'rock' + ((hash(ci, cj, 700 + k) * 3) | 0), scale: sc, yaw, r: sc * .95 }); }
   }
   if (Math.abs(tx * TILE + 32 - TERRACE.x) < 80 && Math.abs(tz * TILE + 32 - TERRACE.z) < 80) MOUND.forEach(([u, v, sc, k], i) => { const x = TERRACE.x + u, z = TERRACE.z + v; if (Math.floor(x / TILE) !== tx || Math.floor(z / TILE) !== tz) return; const yaw = hash(i, 5, 701) * 6.283, id = `${tx},${tz},${900 + i}`; out.push(i ? { id, x, y: height(x, z) - .12 * sc, z, kind: 'rock' + k, scale: sc, yaw, r: sc * .95 } : { id, x, y: height(x, z) - .1, z, kind: 'oakA', scale: 1.42, yaw, r: .7 }); });
