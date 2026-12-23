@@ -142,8 +142,8 @@ async function boot() {
   set.on((ch, v) => { view.apply(ch); if (ch.includes('chars')) for (const b of bodies.values()) b.far = LOD[v.chars]; if (ch.includes('fov')) view.aspect(); if (ch.includes('awake')) shell.awake(v.awake && mode === 'play'); if (ch.includes('turn')) shell.turn(v.turn).then(ok => { if (!ok && v.turn !== 'auto') ui.say(shell.full || shell.asApp ? 'This device does not allow turning the screen' : 'Takes effect in full screen', 2400); }); if (ch.includes('bots')) { host.setBots(v.bots); } if (ch.includes('time') || ch.includes('weather')) sky(true); pace.reset(); });
 
   // ---- time of day and weather. One world day lasts 48 minutes; the weather changes with the world clock.
-  const HOUR = 120; let sk = 0; function weatherNow() { const w = set.get('weather'); if (w !== 'auto') return w; const t = sim.time / 420 | 0, h = (Math.imul(t + 7, 2654435761) >>> 0) / 2 ** 32; return h < .56 ? 'clear' : h < .8 ? 'cloudy' : h < .9 ? 'mist' : 'rain'; }
-  const hour = () => ((sim.time / HOUR) + 8.4) % 24; function sky(force) { if (!force && (sk += 1) % 30) return; const t = set.get('time'), h = t === 'cycle' ? hour() : null, key = [t, weatherNow(), h === null ? '' : Math.round(h * 40)].join(); if (key === S.sky && !force) return; S.sky = key; view.sky.set(h === null ? t : 'cycle', weatherNow(), h); }
+  let sk = 0; function weatherNow() { const w = set.get('weather'); if (w !== 'auto') return w; const t = sim.time / 420 | 0, h = (Math.imul(t + 7, 2654435761) >>> 0) / 2 ** 32; return h < .56 ? 'clear' : h < .8 ? 'cloudy' : h < .9 ? 'mist' : 'rain'; }
+  const hour = () => sim.hour(); function sky(force) { if (!force && (sk += 1) % 30) return; const t = set.get('time'), h = t === 'cycle' ? hour() : null, key = [t, weatherNow(), h === null ? '' : Math.round(h * 40)].join(); if (key === S.sky && !force) return; S.sky = key; view.sky.set(h === null ? t : 'cycle', weatherNow(), h); }
 
   // ---- start screen: your character standing on real ground
   const onTop = p => Math.hypot(p.x - TERRACE.x, p.z - TERRACE.z) < TERRACE.rim;

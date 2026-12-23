@@ -1,6 +1,7 @@
 // Fighting: who holds what, blows, shots, damage, knock-outs and coming back at home. Every rule is checked here, never on the phone.
 import { WEAPONS, KEYS, KICK, HP, HEAL, KO, SAFE, SAFE_R, ROLL, START, clamp, wrap, num } from './data.js';
 import { free, hitCar } from './space.js';
+import { BLOW_COST } from '../survive.js';
 const STEP = 1 / 30, no = why => ({ ok: false, why }), yes = o => ({ ok: true, ...o }), CHEST = 1.3;
 export const fresh = () => ({ hp: HP, guns: structuredClone(START.guns), w: null, last: 'fists', cool: 0, load: 0, hurt: -99, safe: 0, combo: 0, comboT: 0, rollAt: 0, aim: false, held: 0 });
 export class Fight {
@@ -8,7 +9,7 @@ export class Fight {
   /** Attack with whatever is in the hand. c.a = direction on the ground, c.p = up or down, c.id = who the phone was pointing at. */
   attack(r, c) {
     const S = this.sim, p = this.c.of(r), t = S.time; if (r.car) return no('Get out of the car first'); if (r.ko || r.climb || r.roll) return no('Not now'); if (r.busy > 0) return no('Busy'); if (p.load) return no('Reloading'); if (p.cool > t) return no('Busy');
-    if (!p.w) p.w = 'fists'; const W = WEAPONS[p.w], a = Number.isFinite(c.a) ? wrap(c.a) : r.dir; r.tool = 'hands'; r.emote = null; r.contest = null; if (p.safe > t) { p.safe = 0; }
+    S.sys.survive.toil(r, BLOW_COST); if (!p.w) p.w = 'fists'; const W = WEAPONS[p.w], a = Number.isFinite(c.a) ? wrap(c.a) : r.dir; r.tool = 'hands'; r.emote = null; r.contest = null; if (p.safe > t) { p.safe = 0; }
     if (W.melee) {
       p.combo = t < p.comboT ? (p.combo + 1) % 3 : 0; const kick = p.w === 'fists' && p.combo === 2, K = kick ? KICK : W; p.cool = t + K.gap; p.comboT = t + K.gap + .5; r.face2 = a; r.turnT = t + K.hit + .12;
       this.swings.push({ t: t + K.hit, r, a, K, w: p.w, id: c.id }); this.c.emit({ type: 'swing', id: r.id, k: p.w === 'bat' ? 3 : p.combo, x: r.x, z: r.z }); return yes({ gap: K.gap });
@@ -44,7 +45,7 @@ export class Fight {
   }
   hurt(v, dmg, by, { a = 0, w = null, push = 0 } = {}) {
     if (this.c.remote) return false;    const S = this.sim, t = S.time, why = this.spared(v, by); if (why) { if (why === 'safe') this.c.emit({ type: 'spared', id: v.id, by: by?.id, x: r2(v.x), z: r2(v.z) }); return false; }
-    const p = this.c.of(v); p.hp -= dmg; p.hurt = t; if (v.contest) { v.contest = null; this.c.emit({ type: 'contestEnd', id: v.id, won: false }); } if (p.load) p.load = 0;
+    const p = this.c.of(v); if (v.sleep) S.sys.survive.wake(v); p.hp -= dmg; p.hurt = t; if (v.contest) { v.contest = null; this.c.emit({ type: 'contestEnd', id: v.id, won: false }); } if (p.load) p.load = 0;
     const out = p.hp <= 0; this.c.emit({ type: 'hurt', id: v.id, by: by?.id, n: Math.round(dmg), hp: Math.max(0, Math.round(p.hp)), max: HP, a: r2(a), x: r2(v.x), y: r2(v.y), z: r2(v.z), w, out }); if (push) { v.kx = Math.sin(a) * push; v.kz = Math.cos(a) * push; }
     v.emote = null; if (v.bot) { v.bot.hit?.(v, S, by); } if (out) this.knock(v, by); return true;
   }
@@ -57,15 +58,15 @@ export class Fight {
   /** Hit by a driven car at speed v. */
   struck(p, c, v) { if (v < 7 || p.bumpT > this.sim.time) return; p.bumpT = this.sim.time + 1; const r = this.sim.get(c.driver); if (r) this.hurt(p, (v - 5) * 3.4, r, { a: c.dir, w: 'car' }); }
   back(r) {
-    const S = this.sim, p = this.c.of(r); r.ko = 0; r.kx = r.kz = 0; p.hp = HP; p.safe = S.time + SAFE; let at = [r.home.x, r.home.z]; if (S.clearance(...at, r) < 0 || S.carGap(at[0], at[1], { ...r, y: S.g.at(...at) }) < 0) out: for (let R = 1.5; R < 14; R += 1.5) for (let a = 0; a < 6.2; a += .6) { const x = r.home.x + Math.cos(a) * R, z = r.home.z + Math.sin(a) * R; if (S.clearance(x, z, r) > .1 && S.dry(x, z) && S.carGap(x, z, { ...r, y: S.g.at(x, z) }) > 0) { at = [x, z]; break out; } }
-    const y = S.floorAt(at[0], at[1]); Object.assign(r, { x: at[0], z: at[1], y, px: at[0], pz: at[1], py: y, speed: 0, vy: 0, air: false, yaw: 0, lcx: at[0], lcz: at[1] }); if (r.bot) { r.bot.wait = 2; r.alarm = null; } this.c.emit({ type: 'back', id: r.id, x: r2(r.x), y: r2(y), z: r2(r.z) });
+    const S = this.sim, p = this.c.of(r); r.ko = 0; r.kx = r.kz = 0; p.hp = HP; p.safe = S.time + SAFE; const bed = r.bed && S.sys.survive.beside(r, r.bed); r.food = Math.max(r.food ?? 0, 10); r.weak = false; let at = bed ? [bed[0], bed[2]] : [r.home.x, r.home.z]; if (S.clearance(...at, r) < 0 || S.carGap(at[0], at[1], { ...r, y: S.g.at(...at) }) < 0) out: for (let R = 1.5; R < 14; R += 1.5) for (let a = 0; a < 6.2; a += .6) { const x = r.home.x + Math.cos(a) * R, z = r.home.z + Math.sin(a) * R; if (S.clearance(x, z, r) > .1 && S.dry(x, z) && S.carGap(x, z, { ...r, y: S.g.at(x, z) }) > 0) { at = [x, z]; break out; } }
+    const y = bed ? bed[1] : S.floorAt(at[0], at[1]); Object.assign(r, { x: at[0], z: at[1], y, px: at[0], pz: at[1], py: y, speed: 0, vy: 0, air: false, yaw: 0, lcx: at[0], lcz: at[1] }); if (r.bot) { r.bot.wait = 2; r.alarm = null; } this.c.emit({ type: 'back', id: r.id, x: r2(r.x), y: r2(y), z: r2(r.z) });
   }
   step() {
     const S = this.sim, t = S.time; if (this.swings.length) { const l = this.swings; this.swings = l.filter(s => s.t > t); for (const s of l) if (s.t <= t) this.blow(s); }
     for (const r of S.players.values()) {
       if (!r.online) { if (r.ko) { r.ko = 0; this.back(r); } continue; } if (r.ko && t >= r.ko) this.back(r); const p = this.c.men.get(r.id); if (!p) continue;
       if (p.load && t >= p.load) { p.load = 0; const G = p.guns[p.w], W = WEAPONS[p.w]; if (G && W?.mag) { const n = Math.min(W.mag - G[0], G[1]); G[0] += n; G[1] -= n; } } if (p.w && (r.tool !== 'hands' || r.car)) { p.w = null; p.aim = false; p.load = 0; }
-      if (p.hp < HP && !r.ko && t - p.hurt > HEAL.wait) p.hp = Math.min(HP, p.hp + HEAL.rate * STEP); if (p.safe > t && Math.hypot(r.x - r.home.x, r.z - r.home.z) > SAFE_R) p.safe = 0;
+      if (p.hp < HP && !r.ko && t - p.hurt > HEAL.wait) p.hp = Math.min(HP, p.hp + HEAL.rate * STEP * S.sys.survive.heal(r)); if (p.safe > t && Math.hypot(r.x - r.home.x, r.z - r.home.z) > SAFE_R) p.safe = 0;
       if (r.kx || r.kz) this.shoved(r);
     }
   }

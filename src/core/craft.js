@@ -4,16 +4,16 @@ import { BLOCKS, LEGACY, INFO, FACE, baseKind } from './blocks.js';
 import { hash, height } from './world.js';
 import { segDist } from './build.js';
 import { WEAPONS } from './combat/data.js';
-import { ITEMS, RECIPES, SMELT, SMELT_TIME, FUEL, has, stackOf, placed, rule, breakTime, dropOf, matches } from './craft/items.js';
+import { ITEMS, RECIPES, FOOD, SMELT, SMELT_TIME, FUEL, has, stackOf, placed, rule, breakTime, dropOf, matches } from './craft/items.js';
 import { BAG, HOTBAR, BOX, empty, tidy, add, count, take, useOne, wear, move } from './craft/bag.js';
 import { lootSpots, lootFor } from './craft/loot.js';
 
 export const REACH_BLOCK = 6.5, DIG_REACH = 5.5, TREE_REACH = 3.2, PURSE = 400, MAX_DROPS = 250, DROP_LIFE = 300, PICK = 1.3, FLY = 5.5, LADDER = 2.4, REFILL = 900;
-const fl = Math.floor, r2 = v => Math.round(v * 100) / 100, yes = x => ({ ok: true, ...x }), no = why => ({ ok: false, why });
+const cooks = k => Object.hasOwn(FOOD, k) && !!SMELT[k], fl = Math.floor, r2 = v => Math.round(v * 100) / 100, yes = x => ({ ok: true, ...x }), no = why => ({ ok: false, why });
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, key = (x, y, z) => `${x},${y},${z}`;
 /** The first-nine kind whose chips and sound stand in for a newer one (the screen code knows only those). */
 const chip = t => { const b = baseKind(t); return LEGACY.has(b) ? b : /ore|cobble|cslab|cstairs|mossy|gravel|furnace|iron|brick/.test(b) ? 'stone' : /white/.test(b) ? 'plaster' : /red|bricks/.test(b) ? 'roof' : /sand|gold|yellow|thatch/.test(b) ? 'thatch' : /leaves|green|dirt|grass|log_pine|black/.test(b) ? 'log' : /lantern/.test(b) ? 'lamp' : /blue/.test(b) ? 'glass' : 'planks'; };
-export const container = t => { const b = INFO[t]?.base; return b === 'chest' ? 'chest' : b === 'furnace' ? 'furnace' : null; };
+export const container = t => { const b = INFO[t]?.base; return b === 'chest' ? 'chest' : b === 'furnace' ? 'furnace' : b === 'campfire' ? 'campfire' : null; };
 
 export class Craft {
   constructor(sim) {
@@ -64,6 +64,10 @@ export class Craft {
       if (!floored()) why = 'A door needs a floor'; else if (S.blocks.get(x, y + 1, z)) why = 'A door needs two free blocks';
       else { S.blocks.set(x, y, z, { t, o: r.id, h: 0 }); why = this.plan(r, { x, y: y + 1, z, b: 'dirt' }); S.blocks.del(x, y, z); cells.push([x, y + 1, z, t]); }
     }
+    if (!why && kind === 'bed') {
+      const [fx, fz] = FACE[f], X = x + fx, Z = z + fz; if (!floored() || !(S.blocks.get(X, y - 1, Z) || Math.max(S.g.raw(X + .5, Z + .5), S.g.raw(X, Z)) >= y - .55)) why = 'A bed needs a flat floor two blocks long';
+      else { S.blocks.set(x, y, z, { t, o: r.id, h: 0 }); why = this.plan(r, { x: X, y, z: Z, b: 'dirt' }); S.blocks.del(x, y, z); cells.push([X, y, Z, 'bedh' + f]); }
+    }
     return { why, cells, item };
   }
   place(r, c) {
@@ -84,7 +88,7 @@ export class Craft {
   }
   swing(r, tool) { if (r.dig.new) { r.dig.new = false; this.sim.emit({ type: 'act', id: r.id, tool: tool === 'shovel' ? 'spade' : tool === 'pick' ? 'pick' : 'axe' }); } }
   dig(r, c) {
-    const S = this.sim, { x, y, z } = c, q = [x, y, z].every(Number.isInteger) && S.blocks.get(x, y, z), w = this.breakWhy(r, q, x, y, z); if (w) return no(w);
+    const S = this.sim, { x, y, z } = c, q = [x, y, z].every(Number.isInteger) && S.blocks.get(x, y, z); if (q && INFO[q.t].plant) return S.sys.survive.pick(r, x, y, z); const w = this.breakWhy(r, q, x, y, z); if (w) return no(w);
     const bag = this.bagOf(r), item = this.held(r, c.i), R = rule(q.t), own = q.o === 0 || this.friend(q.o, r.id); if (!own) S.alarm(q.o, r, 'attack', x, z);
     const quick = own && LEGACY.has(q.t) && !q.i;   // your own wood-and-stone blocks come apart at once, as they always have
     if (!bag.creative && !quick) { const done = this.work(r, key(x, y, z), breakTime(R, item) * (own ? 1 : 3)); this.swing(r, R.tool); if (!done) { if (!(r.tick > S.time)) { r.tick = S.time + .28; S.emit({ type: 'mine', id: r.id, x, y, z, b: chip(q.t), k: q.t, done: false }); } return yes({ p: r.dig.p }); } }
@@ -97,6 +101,7 @@ export class Craft {
     const S = this.sim, b = S.blocks.del(x, y, z); if (!b) return; const base = INFO[b.t].base, creative = !!r && this.bagOf(r).creative && !popped;
     S.emit({ type: 'mine', id: r?.id || 0, x, y, z, b: chip(b.t), k: b.t, done: true });
     if (base === 'door' || base === 'doorx') for (const d of [1, -1]) { const o = S.blocks.get(x, y + d, z); if (o && /^door/.test(o.t)) { S.blocks.del(x, y + d, z); S.emit({ type: 'mine', id: r?.id || 0, x, y: y + d, z, b: 'planks', k: o.t, done: true }); break; } }
+    if (base === 'bed' || base === 'bedh') { const [fx, fz] = FACE[INFO[b.t].f], d = base === 'bed' ? 1 : -1, o = S.blocks.get(x + fx * d, y, z + fz * d); if (o && INFO[o.t].base === (base === 'bed' ? 'bedh' : 'bed')) { S.blocks.del(x + fx * d, y, z + fz * d); S.emit({ type: 'mine', id: r?.id || 0, x: x + fx * d, y, z: z + fz * d, b: 'planks', k: o.t, done: true }); } for (const p of S.players.values()) if (p.sleep && p.bed && Math.abs(p.bed[0] - x) + Math.abs(p.bed[2] - z) < 2 && p.bed[1] === y) S.sys.survive.wake(p); }
     const k = key(x, y, z), box = this.boxes.get(k); if (box) { this.boxes.delete(k); for (const s of box.s) if (s) this.spawn(s[0], s[1], x + .5, y + .2, z + .5, s[2]); }
     if (!creative) {
       // A block bought from the wood and stone purse gives the purse back; a bag block drops as an item.
@@ -159,15 +164,16 @@ export class Craft {
       if (I.base === 'doorx') for (const p of S.players.values()) if (p.online && fl(p.x) === x && fl(p.z) === z && p.y < cells[0] + 2 && p.y + 1.7 > cells[0]) return no('Someone is standing in the door');
       for (const Y of cells) { const q = S.blocks.get(x, Y, z); q.t = t; S.emit({ type: 'block', id: q.o, x, y: Y, z, b: t }); } return yes();
     }
+    if (I.base === 'bed' || I.base === 'bedh') return S.sys.survive.useBed(r, x, y, z); if (I.plant) return S.sys.survive.pick(r, x, y, z);
     const type = container(b.t); if (!type) return no('Nothing to use'); if (!mine) return no('This is locked'); this.box(key(x, y, z), type); r.box = key(x, y, z); this.touched(r); return yes();
   }
-  box(k, type) { let b = this.boxes.get(k); if (!b) { b = type === 'furnace' ? { type, s: empty(3), burn: 0, max: 0, p: 0 } : { type, s: empty(BOX) }; this.boxes.set(k, b); } return b; }
+  box(k, type) { let b = this.boxes.get(k); if (!b) { b = type === 'furnace' || type === 'campfire' ? { type, s: empty(3), burn: 0, max: 0, p: 0 } : { type, s: empty(BOX) }; this.boxes.set(k, b); } return b; }
   /** The container this person has open, if it is still there and still in reach. */
   open(r) { if (!r.box) return null; const [x, y, z] = r.box.split(',').map(Number), q = this.sim.blocks.get(x, y, z), b = this.boxes.get(r.box); if (!q || !b || !container(q.t) || !this.near(r, x, y, z) || q.o && !this.friend(q.o, r.id)) { r.box = null; this.touched(r); return null; } return b; }
   /** [where, index] of a move: 'b' the bag, 'c' the open container. */
   side(r, a) { if (!Array.isArray(a)) return null; const bag = this.bagOf(r), box = a[0] === 'c' ? this.open(r) : null, list = a[0] === 'b' ? this.hand(bag) : box?.s; return list && int(a[1], 0, list.length - 1) ? { list, i: a[1], box } : null; }
   /** Furnace slots take only what belongs there; nothing goes into the result slot. */
-  fits(box, i, item) { return !box || box.type !== 'furnace' || (i === 0 ? !!SMELT[item] : i === 1 ? !!FUEL[item] : false); }
+  fits(box, i, item) { if (box?.type === 'campfire') return i === 0 && cooks(item); return !box || box.type !== 'furnace' || (i === 0 ? !!SMELT[item] : i === 1 ? !!FUEL[item] : false); }
   moveItems(r, a, b, n) {
     if (this.bagOf(r).creative) { const A = this.side(r, a), B = this.side(r, b); if (!A || !B || A.box || B.box) return no('Not in creative play'); move(A.list, A.i, B.list, B.i, n); this.touched(r); return yes(); }
     const A = this.side(r, a), B = this.side(r, b); if (!A || !B) return no('Open it again'); const x = A.list[A.i], y = B.list[B.i]; if (!x) return no('Nothing there'); if (!this.fits(B.box, B.i, x[0]) || y && y[0] !== x[0] && !this.fits(A.box, A.i, y[0])) return no('That does not go there');
@@ -178,7 +184,7 @@ export class Craft {
     const [k, n, d] = A.list[A.i]; let left = n;
     if (a[0] === 'c') left = add(bag.s, k, n, d);
     else if (box?.type === 'chest') left = add(box.s, k, n, d);
-    else if (box) { const i = SMELT[k] ? 0 : FUEL[k] ? 1 : -1; if (i < 0) return no('That does not go there'); const s = box.s[i]; if (s && s[0] !== k) return no('No room there'); const m = Math.min(n, stackOf(k) - (s?.[1] || 0)); if (m) box.s[i] = [k, (s?.[1] || 0) + m]; left = n - m; }
+    else if (box) { const i = box.type === 'campfire' ? (cooks(k) ? 0 : -1) : SMELT[k] ? 0 : FUEL[k] ? 1 : -1; if (i < 0) return no('That does not go there'); const s = box.s[i]; if (s && s[0] !== k) return no('No room there'); const m = Math.min(n, stackOf(k) - (s?.[1] || 0)); if (m) box.s[i] = [k, (s?.[1] || 0) + m]; left = n - m; }
     else { const to = a[1] < HOTBAR ? [HOTBAR, BAG] : [0, HOTBAR], part = A.list.slice(...to); left = add(part, k, n, d); part.forEach((v, i) => A.list[to[0] + i] = v); }
     if (left === n) return no('No room there'); if (left) A.list[A.i][1] = left; else A.list[A.i] = null; this.touched(r); if (box) this.watchers(r.box); return yes();
   }
@@ -214,17 +220,17 @@ export class Craft {
   // ---- drops
   spawn(k, n, x, y, z, wearLeft, delay = .5) {
     if (!has(k) || !(n > 0)) return;
-    for (const d of this.drops.values()) if (d.k === k && !ITEMS[k].tool && d.n + n <= stackOf(k) && Math.hypot(d.x - x, d.z - z) < .7 && Math.abs(d.y - y) < 1) { d.n += n; this.sim.emit({ type: 'c_left', d: d.id, n: d.n }); return; }
-    while (this.drops.size >= MAX_DROPS) this.gone(this.drops.keys().next().value);
+    for (const d of this.drops.values()) if (d.k === k && k !== 'backpack' && !ITEMS[k].tool && d.n + n <= stackOf(k) && Math.hypot(d.x - x, d.z - z) < .7 && Math.abs(d.y - y) < 1) { d.n += n; this.sim.emit({ type: 'c_left', d: d.id, n: d.n }); return; }
+    while (this.drops.size >= MAX_DROPS) this.gone([...this.drops.values()].find(d => d.k !== 'backpack').id);
     const d = { id: this.nextDrop++, k, n, x: r2(x), y: r2(Math.max(this.sim.floorAt(x, z, y + .2), this.sim.g.raw(x, z))), z: r2(z), t: this.sim.time, wait: delay, ...(wearLeft ? { w: wearLeft } : {}) }; this.drops.set(d.id, d); this.sim.emit({ type: 'c_drop', d: [d.id, k, n, d.x, d.y, d.z] });
   }
   gone(id, by, k, n) { this.drops.delete(id); this.sim.emit({ type: 'c_gone', d: id, ...(by ? { id: by, k, n } : {}) }); }
   pickUp() {
     const S = this.sim, now = S.time;
     for (const d of this.drops.values()) {
-      if (now - d.t > DROP_LIFE) { this.gone(d.id); continue; } if (now - d.t < d.wait) continue;
+      if (d.k === 'backpack') continue; if (now - d.t > DROP_LIFE) { this.gone(d.id); continue; } if (now - d.t < d.wait) continue;
       for (const r of S.players.values()) {
-        if (!r.online || r.car || Math.hypot(d.x - r.x, d.z - r.z) > PICK || d.y - r.y > 2 || r.y - d.y > 1.5) continue; const b = this.bagOf(r); if (b.creative) continue;
+        if (!r.online || r.car || r.ko || r.sleep || Math.hypot(d.x - r.x, d.z - r.z) > PICK || d.y - r.y > 2 || r.y - d.y > 1.5) continue; const b = this.bagOf(r); if (b.creative) continue;
         const left = add(b.s, d.k, d.n, d.w), got = d.n - left; if (!got) continue; this.touched(r); if (left) { d.n = left; S.emit({ type: 'c_left', d: d.id, n: left }); S.emit({ type: 'c_got', id: r.id, k: d.k, n: got }); } else this.gone(d.id, r.id, d.k, got); break;
       }
     }
@@ -232,7 +238,7 @@ export class Craft {
   // ---- time
   smelt(dt) {
     for (const [k, f] of this.boxes) {
-      if (f.type !== 'furnace') continue; const [a, fuel, out] = f.s, made = a && SMELT[a[0]], ready = made && (!out || out[0] === made && out[1] < stackOf(made)); if (!f.burn && !(ready && fuel)) { f.p = Math.max(0, f.p - dt * 2); continue; }
+      if (f.type !== 'furnace' && f.type !== 'campfire') continue; const [a, fuel, out] = f.s, open = f.type === 'campfire', made = a && (!open || cooks(a[0])) && SMELT[a[0]], ready = made && (!out || out[0] === made && out[1] < stackOf(made)); if (open) { f.burn = f.max = 1; if (!ready) { f.p = 0; continue; } f.p += dt; if (f.p >= SMELT_TIME * 1.5) { f.p = 0; useOne(f.s, 0); if (f.s[2]) f.s[2][1]++; else f.s[2] = [made, 1]; this.watchers(k); } continue; } if (!f.burn && !(ready && fuel)) { f.p = Math.max(0, f.p - dt * 2); continue; }
       if (!f.burn && ready && fuel) { f.burn = f.max = FUEL[fuel[0]]; useOne(f.s, 1); this.watchers(k); }
       f.burn = Math.max(0, f.burn - dt); if (!ready) { f.p = Math.max(0, f.p - dt * 2); continue; } f.p += dt; if (f.p >= SMELT_TIME - 1e-6) { f.p = 0; useOne(f.s, 0); if (f.s[2]) f.s[2][1]++; else f.s[2] = [made, 1]; this.watchers(k); }
     }
@@ -250,14 +256,14 @@ export class Craft {
   // ---- what a phone gets
   view(r) { const b = this.bagOf(r), box = this.open(r); return { s: b.s, c: b.c, creative: b.creative, fly: b.fly, v: b.v, box: box ? { key: r.box, type: box.type, s: box.s, p: r2(box.p || 0), burn: r2(box.burn || 0), max: box.max || 0 } : null }; }
   net(r) { if (!r.bag && !r.box) return null; const b = this.bagOf(r); if (r.sent === b.v && this.sim.time - r.sentAt < (r.box ? .3 : 3)) return null; r.sent = b.v; r.sentAt = this.sim.time; return this.view(r); }
-  take(d, me) { if (!me || !d) return; me.bag = { s: tidy(d.s, BAG), c: tidy(d.c, HOTBAR), creative: !!d.creative, fly: !!d.fly, v: d.v }; me.box = d.box ? d.box.key : null; if (d.box) this.boxes.set(d.box.key, { type: d.box.type, s: d.box.s, p: d.box.p, burn: d.box.burn, max: d.box.max }); }
+  take(d, me) { if (!me || !d) return; me.bag = { s: tidy(d.s, d.s?.length === HOTBAR ? HOTBAR : BAG), c: tidy(d.c, HOTBAR), creative: !!d.creative, fly: !!d.fly, v: d.v }; me.box = d.box ? d.box.key : null; if (d.box) this.boxes.set(d.box.key, { type: d.box.type, s: d.box.s, p: d.box.p, burn: d.box.burn, max: d.box.max }); }
   dropList() { return [...this.drops.values()].map(d => [d.id, d.k, d.n, d.x, d.y, d.z, d.w || 0]); }
   /** World state a phone gets when it joins a room (same form as save, without private things). */
   share() { return { drops: this.dropList() }; }
   save() { return { v: 1, next: this.nextDrop, drops: this.dropList(), boxes: [...this.boxes].map(([k, b]) => [k, b]), bags: this.sim.list.filter(r => r.bag).map(r => [r.id, { s: r.bag.s, c: r.bag.c, creative: r.bag.creative }]) }; }
   restore(s) {
     for (const [id, k, n, x, y, z, w] of s.drops || []) if (has(k)) this.drops.set(id, { id, k, n, x, y, z, t: this.sim.time, wait: .5, ...(w ? { w } : {}) }); this.nextDrop = s.next || Math.max(0, ...this.drops.keys()) + 1;
-    for (const [k, b] of s.boxes || []) this.boxes.set(k, b.type === 'furnace' ? { type: 'furnace', s: tidy(b.s, 3), burn: +b.burn || 0, max: +b.max || 0, p: +b.p || 0 } : { type: 'chest', s: tidy(b.s, BOX), round: b.round, since: b.since });
-    for (const [id, b] of s.bags || []) { const r = this.sim.get(id); if (r) r.bag = { s: tidy(b.s, BAG), c: tidy(b.c, HOTBAR), creative: !!b.creative && this.solo, fly: false, v: 1 }; }
+    for (const [k, b] of s.boxes || []) this.boxes.set(k, b.type === 'furnace' || b.type === 'campfire' ? { type: b.type, s: tidy(b.s, 3), burn: +b.burn || 0, max: +b.max || 0, p: +b.p || 0 } : { type: 'chest', s: tidy(b.s, BOX), round: b.round, since: b.since });
+    for (const [id, b] of s.bags || []) { const r = this.sim.get(id); if (r) r.bag = { s: tidy(b.s, b.s?.length === HOTBAR ? HOTBAR : BAG), c: tidy(b.c, HOTBAR), creative: !!b.creative && this.solo, fly: false, v: 1 }; }
   }
 }
