@@ -228,7 +228,7 @@ def millwork(M,P):
         beam(M,(u-.55,yt-.06,z),(u+.55,yt-.06,z),.14,.14,WOOD,jit(OLD));beam(M,(u-.66,yt-2.2,z),(u+.5,yt-.4,z),.07,.1,WOOD,jit(OLD),(0,0,1))
     for i in range(8 if Q[0]==0 else 0): boulder(M,(3.55+rnd(-.1,.3),-.35,-3+i*.85),(rnd(.7,1.1),rnd(.6,.9),rnd(.7,1.)),n=3)
     # sack hoist under the front gable-less eave: beam and rope above the door
-    if Q[0]<2: beam(M,(-2.2,5.15,2.6),(-2.2,5.15,4.5),.14,.16,WOOD,OLD);rod(M,[(-2.2,5.05,4.35),(-2.2,2.9,4.35)],.014,CLOTH,(.9,.75,.5),4);M.push(-2.2,2.62,4.35);cushion(M,(0,0,0),(.42,.6,.4),(1,.85,.6),puff=.8);M.pop()
+    if Q[0]<2 and P['upper']['look']=='plank': beam(M,(-2.2,5.15,2.6),(-2.2,5.15,4.5),.14,.16,WOOD,OLD);rod(M,[(-2.2,5.05,4.35),(-2.2,2.9,4.35)],.014,CLOTH,(.9,.75,.5),4);M.push(-2.2,2.62,4.35);cushion(M,(0,0,0),(.42,.6,.4),(1,.85,.6),puff=.8);M.pop()
 def stilts(M,P,id):
     for u,v in P['stilts']:
         if id=='cliff': rod(M,[(u,-3.4,v),(u,.12,v)],.11,WOOD,(.9,.72,.58),9);[beam(M,(u,-1.1,v),(u+s*1.1,.05,v),.09,.12,WOOD,jit((.9,.72,.58)),(0,0,1)) for s in(-1,1) if abs(u+s)<5.6];boulder(M,(u,-1.9,v),(1.,1.,1.),n=3);continue
@@ -376,6 +376,7 @@ def indoor(id,M,P):
             if t[0]=='hearth' and r['u0']<t[1]<r['u1']: c,s=cos(t[3]),sin(t[3]);M.push(t[1]+1.12*c+.1*s,y,t[2]-1.12*s+.1*c,t[3]);basket(M);M.pop()
 def place(id,P,q):
     """All meshes of one place at one detail level."""
+    if id in ('cabin','lodge','mill'): from alpine import make;return make(id,P,q)
     Q[0]=q;B=dict(STYLE[id]);HO.shutter[0]=B.get('shutter',(.25,.34,.30));B.setdefault('trim','log');B['inner']=id=='green';M,G,C,W=Mesh(),Mesh(),Mesh(),Mesh();look=P['rooms'][0]['look']
     seed(id,'yard');yard(M,P)
     seed(id,'floor');floors(M,P,C)

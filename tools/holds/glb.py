@@ -19,5 +19,5 @@ for p in sorted(glob.glob(N+'/*.npz')):
         for q in(0,1):
             if f'{q}.{k}.p' in D: put(g,f'{k}{q}',D,f'{q}.{k}')
         if f'2.{k}.p' in D: put(far,f'{id}_{k}',D,f'2.{k}')
-    if not ids or id in ids.split(','): g.save(f'{O}/{id}.glb')
+    if not ids or id in ids: g.save(f'{O}/{id}.glb')
 far.save(O+'/far.glb')
