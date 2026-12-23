@@ -118,7 +118,7 @@ def turret(M,G,P):
             y+=h;k+=1
     else:
         for i in range(n): a,b=i/n*2*pi,(i+1)/n*2*pi;M.add([(u+cos(b)*r,-.3,v+sin(b)*r),(u+cos(a)*r,-.3,v+sin(a)*r),(u+cos(a)*r,H,v+sin(a)*r),(u+cos(b)*r,H,v+sin(b)*r)],[(cos(b),0,sin(b)),(cos(a),0,sin(a)),(cos(a),0,sin(a)),(cos(b),0,sin(b))],[(b*r/2.4,0),(a*r/2.4,0),(a*r/2.4,H/2.4),(b*r/2.4,H/2.4)],SLATE,(1,1,1),QUAD)
-    rod(M,[(u,H-.05,v),(u,H+.12,v)],r+.14,ROCK,(.95,.92,.88),n);nn=n;top=H+2.6;rows=9 if Q[0]==0 else 1
+    rod(M,[(u,H-.05,v),(u,H+.12,v)],r+.14,ROCK,(.95,.92,.88),n);nn=n;top=H+2.6;rows=9 if Q[0]==0 else 1;rod(M,[(u,H+.05,v),(u,top-.02,v)],[r+.32,.02],SLATE,(.5,.55,.6),n,False) if Q[0]==0 else 0
     for j in range(rows):
         t0,t1=j/rows,(j+1)/rows;R0=(r+.34)*(1-t0)+.03;R1=(r+.34)*(1-t1)+.03;m=max(6,int(2*pi*R0/.30)) if Q[0]==0 else nn
         for i in range(m):
@@ -356,7 +356,7 @@ def banner(C,c,w,h):
         for i in range(n+1): a,b=i/n,j/m;P.append((c[0]+w*a,c[1]-h*b-(.22*(1-abs(a*2-1)) if j==m else 0)*-1*0-(.0 if j<m else -.25*abs(a*2-1)),c[2]));U.append((a,b*.99));S.append(.25*b)
     for j in range(m):
         for i in range(n): k=j*(n+1)+i;F+=[[k,k+n+1,k+n+2],[k,k+n+2,k+1]]
-    C.add(P,(0,0,1),U,FLAG,(.9,.9,.9),F,S)
+    C.use=1;C.add(P,(0,0,1),U,FLAG,(.9,.9,.9),F,S);C.use=0
 def place(id,P,q):
     """All meshes of one place at one detail level."""
     Q[0]=q;B=dict(STYLE[id]);HO.shutter[0]=B.get('shutter',(.25,.34,.30));B.setdefault('trim','log');B['inner']=id=='green';M,G,C,W=Mesh(),Mesh(),Mesh(),Mesh();look=P['rooms'][0]['look']
@@ -392,7 +392,7 @@ def place(id,P,q):
                 H=(r if r>0 else y+5.4)+.75
                 if id=='keep': H=7.0
                 if q==2: M.push(u,0,v,a);box(M,(0,(H+r-1)/2,-.06),(.86,H-r+1,.64),ROCK,STONE);M.pop();continue
-                M.push(u,y,v,a);hearth(M,H-y);M.pop();c,s=cos(a),sin(a);chimney_cap(M,u-.06*s,v-.06*c,H,.42,a)
+                M.push(u,y,v,a);hearth(M,H-y);M.pop();c,s=cos(a),sin(a);chimney_cap(M,u-.06*s,v-.06*c,H,.5,a)
             else:
                 if id=='tower': rr=5.35;M.push(u,y,v,a) if q<2 else 0;(stove(M,3.2),rod(M,[(.12,3.2,-.12),(.12,3.2,-.9)],.065,RUST,IRON,8),M.pop()) if q<2 else 0;continue
                 rr=stovepipe(M,P,k,u,v,a,y)

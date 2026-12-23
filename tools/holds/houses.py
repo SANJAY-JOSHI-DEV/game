@@ -237,11 +237,12 @@ def roof(M,G,R,B):
             for y in(0,K*.5,K) if Q[0]<2 else (0,K): beam(M,at(0,y),at(L,y),.07,.06,PAINT,(1.3,1.32,1.26),N,.006)
             continue
         if Q[0]:   # a slab with the right texture
-            kl,kt=ROOFT[look]
+            kl,kt=ROOFT[look];TH_-=.035  # shadows come from this version: a little below the boards of the near one
             if tri: M.add([at(0,0,TH_),at(L,0,TH_),at(L/2,K,TH_)],N,[(0,0),(L/2.6,0),(L/5.2,K/2.6)],kl,kt,[[0,1,2]]);M.add([at(0,0),at(L,0),at(L/2,K)],-N,[(0,0),(L/2.2,0),(L/4.4,K/2.2)],PLANKH,(.8,.7,.6),[[0,2,1]]);continue
             face(M,at(0,0,TH_),S,V,L,K,kl,kt);face(M,at(L,0,-.02),-S,V,L,K,PLANKH,(.85,.75,.65));face(M,at(0,0,-.02),S,N,L,TH_+.02,kl,np.array(kt)*.8,cell=2);face(M,at(0,K,-.02),-V,N,K,TH_+.02,PLAIN if look=='seam' else WOOD,(.1,.1,.1) if look=='seam' else (1.0,.86,.74),cell=2);face(M,at(L,0,-.02),V,N,K,TH_+.02,PLAIN if look=='seam' else WOOD,(.1,.1,.1) if look=='seam' else (1.0,.86,.74),cell=2)
             continue
-        # underside and rafters
+        # dark layer, underside and rafters
+        if look not in('thatch','sod','seam'): M.add([at(0,0,.018),at(L,0,.018),at(L/2,K,.018)] if tri else [at(0,0,.018),at(L,0,.018),at(L,K,.018),at(0,K,.018)],N,[(0,0)]*(3 if tri else 4),WOOD,(.35,.3,.26),[[0,1,2]] if tri else QUAD)
         for i in range(max(1,round(K/.2))):
             n=max(1,round(K/.2));y=(i+.5)*K/n;o=wid(y);
             for a,b in split(o,L-o,2.2,3.4): board(M,at((a+b)/2,y,-.012),-S,V,b-a-.004,K/n-.004,WOOD,jit((1.3,1.1,.9),.14),flat=True)

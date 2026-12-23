@@ -129,11 +129,16 @@ class Side:
     """One face of a wall: O = foot of its left end seen from outside, S = to the right, length L, N = outwards."""
     def __init__(s,O,S,L): s.O=np.asarray(O,float);s.S=unit(S);s.L=L;s.N=np.cross(s.S,UP)
     def at(s,x,y,d=0.): return s.O+s.S*x+UP*y+s.N*d
+def backing(M,W,y0,y1,holes,tint,d):
+    """Dark layer behind boards, so that no daylight shows between them."""
+    for a,b,cut in spans(W.L,y0,y1,holes,9):
+        for x,y in cut: face(M,W.at(x,a,d-.03),W.S,UP,y-x,b-a,WOOD,(.3,.27,.24),cell=2.5)
 def boards(M,W,y0,y1,holes,layer,tint,h=.18,lap=.0,long=(1.6,2.8),d=0.,t=.02,k=.14,flat=PLANKH):
     if Q[0]:
         for a,b,cut in spans(W.L,y0,y1,holes,9): 
             for x,y in cut: face(M,W.at(x,a,d),W.S,UP,y-x,b-a,flat,np.asarray(tint)*FLAT.get((layer,flat),1.),uv=(x/2.2,a/2.2))
         return
+    backing(M,W,y0,y1,holes,tint,d)
     for a,b,cut in spans(W.L,y0,y1,holes,h,.1):
         for x,y in cut:
             for u,v in split(x,y,*long): Y=unit(UP-W.N*lap) if lap else UP;board(M,W.at((u+v)/2,(a+b)/2,d+rnd(0,.006)+lap*.5*h),W.S,Y,v-u-.004,b-a+(.02 if lap else -.006),layer,jit(tint,k),t=t+(.012 if lap else 0),skew=rnd(-.02,.02))
@@ -149,6 +154,8 @@ def upright(M,W,y0,y1,holes,layer,tint,w=.17,batten=0.,d=0.,t=.02,k=.14,flat=PLA
         for x in X: P+=[W.at(x,y0,d),W.at(x,max(y0,top(x)),d)];U+=[(x/2.2,0),(x/2.2,(max(y0,top(x))-y0)/2.2)]
         for i in range(n): F+=[[2*i,2*i+2,2*i+3],[2*i,2*i+3,2*i+1]]
         M.add(P,W.N,U,flat,np.asarray(tint)*FLAT.get((layer,flat),1.),F);return
+    if top is None: backing(M,W,y0,y1,holes,tint,d)
+    else: M.add([W.at(0,y0,d-.03),W.at(W.L,y0,d-.03),*[W.at(x,max(y0,top(x)),d-.03) for x in np.linspace(W.L,0,9)]],W.N,[(0,0)]*11,WOOD,(.3,.27,.24),[[0,i,i+1] for i in range(1,10)])
     edges=sorted({0,W.L,*[m-wd/2 for m,wd,_,_ in holes],*[m+wd/2 for m,wd,_,_ in holes]});edges=[e for e in edges if -1e-6<=e<=W.L+1e-6];s=SCALE[layer]
     for e0,e1 in zip(edges,edges[1:]):
         if e1-e0<.02: continue
