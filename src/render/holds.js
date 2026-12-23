@@ -6,8 +6,8 @@ import { model, textureArray } from '../assets.js';
 import { unpack } from './unpack.js';
 import { HOLDS, PLANS, toWorld, holdRay } from '../core/holds.js';
 
-const LOAD = 170, DROP = 300, NEAR = 34, MID = 105, N = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-/** Texture of a corner: layers 0-9 are the kit sheets, 16-24 the sheets of assets/holds, 30 plain, 32 glass, 40 flag. */
+const LOAD = 170, DROP = 300, NEAR = 34, MID = 105, N = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+/** Texture of a corner: layers 0-9 are the kit sheets, 16-28 the sheets of assets/holds, 30 plain, 32 glass, 40 flag. */
 const HEAD = `precision highp sampler2DArray; uniform sampler2DArray uKA,uKN,uHA,uHN; uniform vec3 uFlag; uniform float uOwn,uNight; varying vec4 vT; varying vec2 vK; flat varying vec3 vL;`;
 const VHEAD = 'attribute vec4 _l; varying vec4 vT; varying vec2 vK; flat varying vec3 vL; uniform float uTime; uniform vec3 uWind; uniform vec4 uPole;';
 const VERT = `vT=vec4(color.rgb*color.rgb*4.,color.a); vK=uv*20.; vL=_l.xyz; { float s=_l.y/255.; if(s>0.){ vec3 w=(modelMatrix*vec4(transformed,1.)).xyz; float t=uTime;
@@ -15,16 +15,16 @@ const VERT = `vT=vec4(color.rgb*color.rgb*4.,color.a); vK=uv*20.; vL=_l.xyz; { f
   else { vec2 e=normalize(uWind.xy+1e-4); float q=(.45+.55*sin(t*1.7+w.x*.55+w.z*.4))*.22+.07*sin(t*4.1+w.x*3.+w.y*2.5); vec3 m=vec3(e.x,0.,e.y)*q*s*uWind.z; transformed+=(vec4(m,0.)*modelMatrix).xyz/dot(modelMatrix[0].xyz,modelMatrix[0].xyz); } } }`;
 const MAP = `float kl=floor(vL.x+.5),pt=0.; vec3 kn=vec3(.5,.5,.7); { vec3 c=vec3(1.);
   if(kl<9.5){ c=texture(uKA,vec3(vK,kl)).rgb; c=c*c*(c*.305+.695); kn=texture(uKN,vec3(vK,kl)).rgb; c*=mix(.62,1.06,kn.b); }
-  else if(kl<25.){ float h=kl-16.; c=texture(uHA,vec3(vK,h)).rgb; c=c*c*(c*.305+.695); kn=texture(uHN,vec3(vK,h)).rgb; c*=mix(.66,1.08,kn.b); if(h==2.)pt=1.-clamp((c.r-c.b*1.05)*9.,0.,1.); }
-  vec3 t=vT.rgb; if(kl==18.)t=mix(vec3(.9,.86,.8),t,pt); float g=texture2D(uNoise,vW.xz*.19+vW.y*.23).r,h=texture2D(uNoise,(vW.xz+vW.yy)*.043).g;
-  diffuseColor.rgb=c*t*mix(1.,.74+.52*h,step(kl,25.)); diffuseColor.rgb*=mix(.62,1.,vT.a)*1.12;
-  float wet=smoothstep(.60,.80,g+.10*(1.-vT.a))*step(.35,vT.a)*.42; if(kl==0.||kl==5.||kl==6.||kl==8.||kl==19.||kl==16.) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.050,.062,.020)*(.5+kn.b),wet*(kl==16.?.45:1.));
+  else if(kl<29.){ float h=kl-16.; c=texture(uHA,vec3(vK,h)).rgb; c=c*c*(c*.305+.695); kn=texture(uHN,vec3(vK,h)).rgb; c*=mix(.66,1.08,kn.b); if(h==2.)pt=1.-clamp((c.r-c.b*1.05)*9.,0.,1.); }
+  if(kl==2.)c=mix(vec3(.50,.47,.41),c,.38); vec3 t=vT.rgb; if(kl==18.)t=mix(vec3(.9,.86,.8),t,pt); float g=texture2D(uNoise,vW.xz*.19+vW.y*.23).r,h=texture2D(uNoise,(vW.xz+vW.yy)*.043).g;
+  diffuseColor.rgb=c*t*mix(1.,.74+.52*h,step(kl,29.)); diffuseColor.rgb*=mix(.80,1.,vT.a)*1.10;
+  float wet=smoothstep(.60,.80,g+.10*(1.-vT.a))*step(.35,vT.a)*.42; if(kl==0.||kl==5.||kl==6.||kl==8.||kl==19.||kl==16.||kl==25.||kl==26.) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.050,.062,.020)*(.5+kn.b),wet*(kl==16.?.45:kl>24.?(vL.z>.5?0.:.6):1.));
   if(kl>39.){ vec2 q=vK; float b=step(q.y,.09)+step(.91,q.y); vec2 m=abs((q-vec2(.42,.5))*vec2(1.65,1.)); float d=m.x+m.y; float e=step(d,.30)-step(d,.20)+step(d,.11); diffuseColor.rgb=mix(uFlag,uOwn>.5?vec3(.82,.78,.68):uFlag*.62,clamp(b+e,0.,1.)*.92)*(.90+.10*texture2D(uNoise,q*vec2(1.3,.8)).r); }
   if(kl==32.) diffuseColor.rgb=vec3(.02,.02,.018); diffuseColor.rgb*=1.-.32*uRain*step(.6,vT.a)*step(kl,39.); }`;
 const ROUGH = 'float roughnessFactor=kl==32.?.12:kl==20.?.52:kl==21.?.62:kl==18.?mix(.92,.62,pt):kl>39.?.85:kl==30.?.78:mix(.97,.80,kn.b); roughnessFactor*=1.-.38*uRain*step(.6,vT.a);';
-const NORMAL = `if(kl<25.){ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vK),s1=dFdy(vK); vec3 Q=normal,a=cross(q1,Q),b=cross(Q,q0),T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float d=max(dot(T,T),dot(B,B)),sc=d==0.?0.:inversesqrt(d); vec2 xy=(kn.xy*2.-1.)*1.1; normal=normalize(T*sc*xy.x+B*sc*xy.y+Q); }`;
+const NORMAL = `if(kl<29.){ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vK),s1=dFdy(vK); vec3 Q=normal,a=cross(q1,Q),b=cross(Q,q0),T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y; float d=max(dot(T,T),dot(B,B)),sc=d==0.?0.:inversesqrt(d); vec2 xy=(kn.xy*2.-1.)*1.1; normal=normalize(T*sc*xy.x+B*sc*xy.y+Q); }`;
 const FLAME = '{ float f=.75+.25*sin(uTime*11.)*sin(uTime*7.3+1.); if(kl==32.) totalEmissiveRadiance+=vL.z>2.5?vec3(1.,.30,.05)*uOwn*(1.4+2.2*uNight)*f:vec3(1.,.55,.20)*uOwn*(.35+5.*uNight); if(kl>39.) totalEmissiveRadiance+=uFlag*.05; }';
-const AO = 'reflectedLight.indirectDiffuse*=(.10+1.15*pow(vT.a,.75)); reflectedLight.indirectSpecular*=vT.a*vT.a;';
+const AO = 'reflectedLight.indirectDiffuse*=(.62+.75*vT.a); reflectedLight.indirectSpecular*=vT.a*vT.a;';
 
 export class Holds {
   constructor(view) {
@@ -38,9 +38,9 @@ export class Holds {
     for (const o of this.list) {
       const P = PLANS[o.id], uni = { ...U0, ...o.uni }, mk = (T, x, key, cut = {}) => { const m = new T({ vertexColors: false, ...x }); m.userData.uniforms = uni; return patch(m, { key: 'hold' + key, lamps: true, vertHead: VHEAD.replace('uniform float uTime; uniform vec3 uWind;', 'uniform float uTime; uniform vec3 uWind; attribute vec4 color;'), vert: VERT, head: HEAD, map: MAP, rough: ROUGH, normal: NORMAL, emissive: FLAME, ao: AO, ...cut }); };
       o.uni.uPole.value.set(P.flag[0], P.flag[1], 1, 0); o.root = new THREE.Group(); o.root.position.set(o.h.x, o.h.y, o.h.z); o.root.rotation.y = o.h.yaw; o.root.updateMatrixWorld(true); o.root.matrixAutoUpdate = false; this.group.add(o.root);
-      o.mat = { solid: mk(THREE.MeshStandardMaterial, {}, 's'), cloth: mk(THREE.MeshStandardMaterial, { side: THREE.DoubleSide }, 'c'), glass: mk(THREE.MeshStandardMaterial, { transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .06 }, 'g', { map: 'float kl=32.; float fr=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.); diffuseColor=vec4(.05,.065,.07,mix(.30,.85,fr));', rough: 'float roughnessFactor=.07;', normal: '', ao: '', emissive: 'float gl=uOwn*uNight; diffuseColor.a=mix(diffuseColor.a,.62,gl); totalEmissiveRadiance+=vec3(1.,.50,.17)*gl*(.75+.5*texture2D(uNoise,vK*.4).r)*1.5;' }) }; o.mat.wheel = o.mat.solid; o.far = this.small(parts[o.id], o); this.show(o, 2);
+      o.mat = { solid: mk(THREE.MeshStandardMaterial, {}, 's'), cloth: mk(THREE.MeshStandardMaterial, { side: THREE.DoubleSide }, 'c'), glass: mk(THREE.MeshStandardMaterial, { transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .06 }, 'g', { map: 'float kl=32.; float fr=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.); diffuseColor=vec4(.05,.065,.07,mix(.30,.85,fr));', rough: 'float roughnessFactor=.07;', normal: '', ao: '', emissive: 'float gl=uOwn*uNight; diffuseColor.a=mix(diffuseColor.a,.42,gl); totalEmissiveRadiance+=vec3(1.,.40,.10)*gl*(.35+1.2*texture2D(uNoise,vK*.11).r)*.62;' }) }; o.mat.wheel = o.mat.solid; o.far = this.small(parts[o.id], o); this.show(o, 2);
       const l = [...P.rooms.map(r => [(r.u0 + r.u1) / 2, r.y + 1.9, (r.v0 + r.v1) / 2]), ...P.things.filter(t => t[0] === 'lamp').map(t => [t[1] + Math.sin(t[3]) * .36, (t[4] || 0) + 1.8, t[2] + Math.cos(t[3]) * .36])]; o.lamps = l.map(p => { const [x, z] = toWorld(o.id, p[0], p[2]); return [x, o.h.y + p[1], z]; });
-      o.smoke = P.things.filter(t => t[0] === 'hearth' || t[0] === 'stove').map(([k, u, v, a]) => { const c = Math.cos(a), s = Math.sin(a), d = k === 'stove' ? [.12 * c - .12 * s, -.12 * s - .12 * c] : [0, 0], [x, z] = toWorld(o.id, u + d[0], v + d[1]), top = o.h.y + 20 - holdRay(x, o.h.y + 20, z, 0, -1, 0, 20); return [x, top + (k === 'stove' ? 1.05 : 1.25), z]; });
+      o.smoke = P.smoke ? [(([u, y, v]) => { const [x, z] = toWorld(o.id, u, v); return [x, o.h.y + y, z]; })(P.smoke)] : P.things.filter(t => t[0] === 'hearth' || t[0] === 'stove').map(([k, u, v, a]) => { const c = Math.cos(a), s = Math.sin(a), d = k === 'stove' ? [.12 * c - .12 * s, -.12 * s - .12 * c] : [0, 0], [x, z] = toWorld(o.id, u + d[0], v + d[1]), top = o.h.y + 20 - holdRay(x, o.h.y + 20, z, 0, -1, 0, 20); return [x, top + (k === 'stove' ? 1.05 : 1.25), z]; });
       if (o.own) this.paint(o);
     }
     const gl = v.renderer, was = gl.getRenderTarget(); if (v.post?.rt) gl.setRenderTarget(v.post.rt); try { this.group.traverse(m => { m.visible = true; }); await gl.compileAsync(this.group, v.camera, v.scene); } catch { /* compiled when first seen */ } finally { gl.setRenderTarget(was); for (const o of this.list) this.show(o, 2); }

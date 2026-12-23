@@ -6,7 +6,7 @@ N,A,out,id,q=sys.argv[1:6];az,el,dist,tx,ty,tz=map(float,sys.argv[6:12]);w,h,len
 def mat(L):
     if L in MAT: return MAT[L]
     m=bpy.data.materials.new(str(L));m.use_nodes=True;t=m.node_tree;p=t.nodes['Principled BSDF'];l=t.links.new;p.inputs['Roughness'].default_value=.85;c=t.nodes.new('ShaderNodeVertexColor');c.layer_name='t';mx=t.nodes.new('ShaderNodeVectorMath');mx.operation='MULTIPLY'
-    f=f'{A}/kit/{L}' if L<10 else f'{A}/holds/{L-16}' if L<25 else None
+    f=f'{A}/kit/{L}' if L<10 else f'{A}/holds/{L-16}' if L<29 else None
     if L==32: p.inputs['Base Color'].default_value=(.05,.07,.08,1);p.inputs['Roughness'].default_value=.05;p.inputs['Alpha'].default_value=.35
     elif L==40: p.inputs['Base Color'].default_value=(.6,.05,.04,1)
     elif f:
