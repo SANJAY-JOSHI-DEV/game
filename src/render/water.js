@@ -1,6 +1,7 @@
 // River, lake, plateau stream and waterfall: flowing normals, depth absorption, foam, sky and optional planar reflection.
 import * as THREE from 'three';
 import { U, GLSL } from './shared.js';
+import { finished } from '../app/gpu.js';
 import { SKY } from './atmosphere.js';
 import { FALLS, LAKE, SPRING, SPRING_Y, TERRACE, pondY, riverX, riverW } from '../core/world.js';
 const OUT = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
@@ -53,6 +54,6 @@ mist(fx, cam, dt, k) { let S0 = null, d = 170; for (const s of this.spots) { con
     this.uni.uTexM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     this.plane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -.05, 0)).applyMatrix4(c.matrixWorldInverse); const P = this.plane, e = c.projectionMatrix.elements, q = this.q;
     q.set((Math.sign(P.normal.x) + e[8]) / e[0], (Math.sign(P.normal.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); const k = 2 / (P.normal.x * q.x + P.normal.y * q.y + P.normal.z * q.z + P.constant * q.w); e[2] = P.normal.x * k; e[6] = P.normal.y * k; e[10] = P.normal.z * k + 1; e[14] = P.constant * k; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
-    const vis = hide.map(o => o && o.visible); hide.forEach(o => o && (o.visible = false)); this.group.visible = false; const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; const t = renderer.getRenderTarget(); renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, c); renderer.setRenderTarget(t); renderer.shadowMap.autoUpdate = au; this.group.visible = true; hide.forEach((o, i) => o && (o.visible = vis[i]));
+    const vis = hide.map(o => o && o.visible); hide.forEach(o => o && (o.visible = false)); this.group.visible = false; const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; const t = renderer.getRenderTarget(); renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, c); finished(renderer, this.rt); renderer.setRenderTarget(t); renderer.shadowMap.autoUpdate = au; this.group.visible = true; hide.forEach((o, i) => o && (o.visible = vis[i]));
   }
 }

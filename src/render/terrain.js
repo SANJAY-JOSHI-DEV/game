@@ -12,12 +12,11 @@ const VERTS = 33 * 33 + 128, INDICES = 32 * 32 * 6 + 128 * 6, SLOTS = 440, M = n
 export class Terrain {
   constructor(scene, chunkSource, arrays, ground) {
     this.scene = scene; this.ground = ground; this.src = chunkSource; this.chunks = new Map(); this.pending = new Set(); this.k = 1.5; this.keep = 420; this.tick = 0; this.group = new THREE.Group(); scene.add(this.group); this.free = [];
-    const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.userData.uniforms = { uGA: { value: arrays.a }, uGN: { value: arrays.n }, uHole };
-    this.mat = patch(m, {
-      key: 'terrain', lamps: true, vertHead: 'attribute vec4 cover; varying vec4 vC; varying vec3 vN;', vert: 'vC=cover; vN=normal;',
+    const uni = { uGA: { value: arrays.a }, uGN: { value: arrays.n }, uHole }, make = holes => { const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.userData.uniforms = uni; return patch(m, {
+      key: 'terrain' + holes, lamps: true, vertHead: 'attribute vec4 cover; varying vec4 vC; varying vec3 vN;', vert: 'vC=cover; vN=normal;',
       head: `varying vec4 vC; varying vec3 vN; ${GROUND} ${HOLE_GLSL}`,
       map: /* glsl */`
-        if(dugAt(vW.xz)) discard;
+        ${holes ? 'if(dugAt(vW.xz)) discard;' : ''}
         vec3 N0=normalize(vN),a=vec3(0.),n=vec3(0.),alb; float s=0.; float dist=distance(cameraPosition,vW); vec4 mac=texture2D(uNoise,vW.xz*.0127);
         float rk=clamp(vC.b+(mac.g-.5)*.5*step(.04,vC.b),0.,1.),dirt=worn(vC.r,vW.xz),fo=vC.g*(1.-rk),gr=max(0.,1.-dirt-fo-rk); dirt*=1.-rk;
         float far=smoothstep(14.,55.,dist); vec2 p=vW.xz*.5,dx=dFdx(p),dy=dFdy(p),q=mat2(.80,.60,-.60,.80)*vW.xz*.083,ex=dFdx(q),ey=dFdy(q);
@@ -46,7 +45,9 @@ export class Terrain {
       normal: `n.xy*=mix(1.,.35,far*(1.-rk)); vec3 gn=normalize(N0+vec3(n.x,0.,-n.y)*mix(.75,1.05,rk)+vec3(0.,0.,0.)); normal=normalize((viewMatrix*vec4(gn,0.)).xyz);`,
       emissive: `totalEmissiveRadiance+=uGl*mix(tint*tint*.75+tint*.25,vec3(1.),.01+.22*smoothstep(.85,1.5,line))*line*(.4+1.1*uSubtle);`,
       ao: 'reflectedLight.indirectDiffuse*=gAO*mix(1.,1.18,fo); reflectedLight.indirectSpecular*=gAO*mix(.25,.7,wet);',
-    });
+    }); };
+    // a shader that can leave pixels out stops the chip from skipping hidden ones early, so the one with holes is used only once somebody has dug
+    this.mat = make(0); this.holed = make(1);
     this.idx = {};
   }
   index(n) {
@@ -78,7 +79,7 @@ export class Terrain {
   touch(b) { for (const [k, m] of this.chunks) { const [x, z, s] = k.split(',').map(Number); if (s <= 128 && x <= b.x1 + 1 && x + s >= b.x0 - 1 && z <= b.z1 + 1 && z + s >= b.z0 - 1) this.apply(m, b.x0, b.z0, b.x1, b.z1); } }
   /** Wanted leaves for the current focus. A parent stays visible until all its children have arrived. */
   update(x, z) {
-    const want = [], R = 4096;
+    if (this.batch && this.batch.material !== this.holed && this.ground.holes.size) this.batch.material = this.holed; const want = [], R = 4096;
     const visit = (cx, cz, s) => {
       const dx = Math.max(Math.abs(x - cx - s / 2) - s / 2, 0), dz = Math.max(Math.abs(z - cz - s / 2) - s / 2, 0), key = `${cx},${cz},${s}`;
       this.request(key, cx, cz, s);
