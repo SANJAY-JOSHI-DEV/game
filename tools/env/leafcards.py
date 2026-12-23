@@ -82,10 +82,23 @@ def bare(seed):
         X=k.path(p,a,L,10,q.normal()*.3*(d<3),.06);k.stem(X,w,max(w*.45,.0055),c)
         if d: [go(X[j],a+s*q.uniform(.4,.9),L*q.uniform(.4,.62),w*.5,d-1) for j,s in((3,1),(5,-1),(7,1),(9,-1))]
     go((.5,0),np.pi/2,.62,.026,3);return k.out()
+def reed(seed):
+    """Reeds with brown heads for the water's edge; goes into the plant atlas (cell 5 of 4 x 2)."""
+    k=Card(seed);q=k.q
+    for f in(.6,1.):
+        for i in range(17):
+            x=.5+q.normal()*.13;a=np.pi/2+(x-.5)*1.1+q.normal()*.06;L=q.uniform(.55,.93);X=k.path((x,0),a,L,12,q.normal()*.12,.015);c=np.array((.27,.35,.13))*f*q.uniform(.8,1.2)
+            if i%3==0:
+                k.stem(X,.006,.004,c);j=X[-3:];k.stem(j,.022,.020,np.array((.27,.155,.07))*f)
+            else:
+                bend=q.normal()*.35;Y=np.array([X[0]+(X[-1]-X[0])*t+np.array([bend*t**3*.35,-abs(bend)*t**3*.12]) for t in np.linspace(0,1,14)]);k.stem(Y,.015,.002,c)
+    return k.out()
 g=(.235,.34,.105)
 cells=[spray(3,oak(),g,.115,12,19,1.05,reach=(.50,.34)),spray(14,oak(),(.26,.35,.115),.105,13,20,1.15,reach=(.52,.32)),spray(25,oval(.85,.29),(.215,.325,.125),.085,14,24,1.0,reach=(.52,.32)),pine(4),
        spray(36,tri(),(.30,.385,.135),.058,14,24,.85,-.9,(.22,.17,.14)),fir(5),spray(47,oval(.8,.21),(.33,.42,.14),.088,11,20,.95,0,(.32,.30,.17)),bare(8)]
 from scipy.ndimage import uniform_filter
+if len(sys.argv)>3:                                                                   # put the reeds into an existing plant atlas
+    a,_=reed(9);im=Image.open(sys.argv[3]).convert('RGBA');rgb=a[...,:3]/np.maximum(a[...,3:],.02);im.paste(Image.fromarray((np.dstack([np.where(a[...,3:]>.1,rgb,(.22,.28,.11)),a[...,3]]).clip(0,1)*255).astype(np.uint8)),(C,C));im.save(OUT+'/flora_a.webp',quality=86,method=5,exact=True)
 A=np.zeros((C*2,C*4,4));B=np.zeros((C*2,C*4,3))
 for i,(a,n) in enumerate(cells):
     al=a[...,3];al=np.clip(al*1.15,0,1);rgb=a[...,:3]/np.maximum(a[...,3:],.02);m=(al>.5).astype(float);im=np.concatenate([rgb,n],-1)*m[...,None]

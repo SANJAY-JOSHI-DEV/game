@@ -18,7 +18,8 @@ Every downloaded file is listed here. Nothing comes from an existing game.
 | Kick movement | Kay Lousberg: [KayKit Adventurers 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) | CC0 |
 | Ferns, flowers, bushes | Poly Haven: fern_02, nettle_plant, searsia_lucida, grass_medium_02, periwinkle_plant, flower_empodium, celandine_01, dandelion_01 | CC0 |
 | Trees: trunks, branches, crowns and leaves | Grown and painted by `tools/env/trees.py` and `tools/env/leafcards.py` | This project |
-| Tree bark | Poly Haven: bark_brown_02, sakura_bark (birch relief), pine_bark, tree_bark_03 | CC0 |
+| Tree bark, mossy stones | Poly Haven: bark_brown_02, sakura_bark (birch relief), pine_bark, tree_bark_03, mossy_rock | CC0 |
+| Fallen trees, stumps, mushrooms, berries, reeds, standing stones | `tools/env/wild.py`, `tools/env/leafcards.py` | This project |
 | Building materials | Poly Haven: castle_wall_slates, medieval_blocks_05, white_rough_plaster, old_planks_02, weathered_brown_planks, roof_07, roof_slates_02, thatch_roof_angled, cobblestone_floor_08 | CC0 |
 | Tools | Poly Haven: rusted_spade_01, wooden_axe_03, picke_dirty_01, wooden_hammer_01 | CC0 |
 | Boulders and cliffs | Poly Haven: rock_moss_set_01, rock_face_01, rock_face_02 | CC0 |

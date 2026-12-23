@@ -30,6 +30,10 @@ d=np.clip(d*(.55+.9*noise(R,24,5)),0,1)[...,None];p=noise(R,4,6)[...,None];w=np.
 out('bark1',w*(1-d)+np.array([.045,.038,.032])*d,rd(a,'nor',R),1-d[...,0]*.8+.1*h,.50)
 a='pine_bark';c=lin(rd(a,'diff',R));h=rd(a,'disp',R);out('bark2',flat(sat(c,.9),50)*(.4+.9*h[...,None]),rd(a,'nor',R),h,.145)
 a='tree_bark_03';c=lin(rd(a,'diff',R));h=rd(a,'disp',R);out('bark3',flat(sat(c,.22)*np.array([1.06,1.,.90]),60)*(.35+.9*h[...,None]),rd(a,'nor',R),h,.24)
+y,x=np.mgrid[0:R,0:R]/R*2-1;x+=.10*(noise(R,3,21)-.5);y+=.10*(noise(R,3,22)-.5);r=np.hypot(x,y);an=np.arctan2(y,x);g=.5+.5*np.sin(r*70+3*noise(R,5,23));cr=np.clip(np.cos(an*3+2*noise(R,4,24))-.965,0,1)*28*np.clip(r*3,0,1);h=.55*g+.45*noise(R,40,25,2)-cr*.8;c=np.array([.30,.205,.115])*(.70+.45*g[...,None])*(1.15-.45*r[...,None])*(1-.75*np.clip(cr,0,1))[...,None]
+gy,gx=np.gradient(gaussian_filter(h,1.2));out('bark4',c,np.dstack([.5-gx*3,.5+gy*3]),h,.17)
+a='mossy_rock';c=lin(rd(a,'diff',R));h=rd(a,'disp',R);out('bark5',flat(sat(c,.45),50)*(.4+.8*h[...,None]),rd(a,'nor',R),h,.17)
+w=(np.sin(np.arange(R)*2*np.pi/4)[None]*.5+.5)*.5+(np.sin(np.arange(R)*2*np.pi/4)[:,None]*.5+.5)*.5;n=noise(R,6,26);gy,gx=np.gradient(gaussian_filter(n,3));out('bark6',np.ones((R,R,3))*(.62+.30*n+.10*w+.08*(noise(R,80,27,2)-.5))[...,None],np.dstack([.5-gx*9,.5+gy*9]),n,.50,80)
 R=1024
 a,b='leaves_forest_ground','forest_leaves_03';h1,h2=rd(a,'disp',R),rd(b,'disp',R);k=np.clip((noise(R,5,11)-.47+(h1-h2)*.5)/.10,0,1)[...,None];c1=lin(rd(a,'diff',R));l=(c1@[.3,.55,.15])[...,None];c1=sat(c1,.62)/(1+l*2.2)*np.array([1.05,.92,.74]);c2=sat(lin(rd(b,'diff',R)),.9)*np.array([1.35,1.12,.9])*1.9
 out('forest',flat(c1*k+c2*(1-k),90),rd(a,'nor',R)*k+rd(b,'nor',R)*(1-k),h1*k[...,0]+h2*(1-k[...,0]),.085,82)
