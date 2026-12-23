@@ -10,9 +10,9 @@ const FILES = {"index.html":"6d2270af71403a3a",
 "src/app/controls.js":"77bfd6dee936ecfd",
 "src/app/dom.js":"fecb867bf1cf4d90",
 "src/app/layout.js":"7d707d31dca0b665",
-"src/app/perf.js":"ae1cd673ee2aad5b",
+"src/app/perf.js":"90b119b78c215ab3",
 "src/app/remote.js":"08680e72676e9f52",
-"src/app/settings.js":"5676c2de75af75d1",
+"src/app/settings.js":"c8616a2d08406469",
 "src/app/shell.js":"bef733232448ff46",
 "src/app/storage.js":"2728ce4fa43a55b7",
 "src/app/ui.js":"20ec3d67c12cec34",
@@ -233,7 +233,7 @@ const FILES = {"index.html":"6d2270af71403a3a",
 "assets/sound/vehicle.mp3":"ddb3b0a1a8fa44c9",
 "assets/sound/voice.mp3":"64106eaf049bc05c",
 "assets/sound/work.mp3":"d4e5bf1da013677d",
-"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 48430409;
+"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 48432740;
 /*end*/
 const STORE = 'kabza-files', BASE = new URL('./', self.location).href, CODE = /\.(html|css|js|json|webmanifest)$/, at = p => new URL(p === 'index.html' ? './' : p, BASE).href, key = p => `${BASE}${p}?v=${FILES[p]}`;
 const mark = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(v => v.toString(16).padStart(2, '0')).join('');
