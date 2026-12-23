@@ -6,9 +6,9 @@ import { maxHp } from '../core/build.js';
 import { drive, newCar } from '../core/car.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), LATE = .16;
 export const niceCode = c => `${c.slice(0, 3)} ${c.slice(3)}`;
-const ask = async (path, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 7000); try { const r = await fetch(path, { ...o, signal: c.signal }); return r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); } };
+const ask = async (path, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 7000); try { const r = await fetch(path, { ...o, signal: c.signal }); return r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : null; } catch (e) { return e.name === 'AbortError' ? undefined : null; } finally { clearTimeout(t); } };
 /** Is there a room server behind this copy of the game? */
-export const hasServer = async () => (await ask('/api/ok'))?.game === 'kabza-kar';
+export const hasServer = async () => { for (let i = 0; i < 4; i++) { const q = await ask('/api/ok'); if (q !== undefined) return q?.game === 'kabza-kar'; /* no answer yet: a slow line or a busy phone, ask again */ } return false; };
 export const newRoom = async () => (await ask('/api/room', { method: 'POST' }))?.code || null;
 export const roomInfo = code => ask(`/api/room/${code}`);
 const WHY = { old: 'The game was updated. Reload the page', full: 'This room is full', gone: 'No room with this code', elsewhere: 'You joined from another tab or phone', idle: 'You were away for 10 minutes', flood: 'The connection was closed' };
@@ -72,6 +72,8 @@ export class Remote {
     if (e.type === 'claim') for (let i = 0; i < e.cells.length; i += 2) S.land.set(e.cells[i], e.cells[i + 1], e.id); if (e.type === 'block') { S.blocks.set(e.x, e.y, e.z, { t: e.b, o: e.id, h: 0 }); this.wait.delete(`block${e.x},${e.y},${e.z}`); } if (e.type === 'mine' && e.done) S.blocks.del(e.x, e.y, e.z);
     if (e.ground) { const box = new Map(); for (let i = 0; i < e.ground.length; i += 3) box.set(e.ground[i] + ',' + e.ground[i + 1], e.ground[i + 2]); for (let z = e.box.z0; z <= e.box.z1; z++) for (let x = e.box.x0; x <= e.box.x1; x++) { const d = (box.get(x + ',' + z) || 0) - S.g.delta(x, z); if (Math.abs(d) > 5e-4) S.g.shift(x, z, d); } S.g.version++; }
     if (e.type === 'build') { const s = e.s; s.max = maxHp(s); if (!S.builds.has(s.id)) { S.builds.set(s.id, s); S.index(s); } } if (e.type === 'remove') { const s = S.builds.get(e.s.id); if (s) { S.drop(s); e.s = s; } } for (const k of ['damage', 'repair']) if (e[k]) { const s = S.builds.get(e[k].id); if (s) { s.hp = e[k].hp; e[k] = s; if (e.broken) S.drop(s); } else { delete e[k]; delete e.broken; } }
+    if ((e.type === 'sleep' || e.type === 'woke') && e.id === this.id) { const r = S.get(e.id); if (r) { Object.assign(r, { x: e.x, y: e.y, z: e.z, px: e.x, py: e.y, pz: e.z, speed: 0, ...(e.dir === undefined ? {} : { dir: e.dir, pdir: e.dir }) }); r.sleep = e.type === 'sleep' ? S.time : 0; this.hist = []; } }
+    if (e.type === 'hole') S.g.holes.set(e.x, e.z, e.t, e.m, e.o);
     if (e.type === 'got') S.gone.set(e.lie, S.time); if (e.type === 'back') S.gone.delete(e.lie); if (e.type === 'hit' && e.done && e.item) S.gone.set(e.item.id, S.time); if (e.type === 'regrow') S.gone.delete(e.item.id);
   }
   leave() { this.id = null; this.state = 'left'; clearTimeout(this.timer); this.ws?.close(); this.ws = null; }

@@ -89,3 +89,20 @@
 :root.crafting #hud.editing #cDown[hidden]{display:grid!important}
 :root.crafting #hud.editing #talk,:root.crafting #hud.editing #take{display:none!important}
 :root.crafting #take{bottom:calc(278px*var(--s));right:calc(8px*var(--s))}
+#holdBar{position:absolute;left:50%;top:29%;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;pointer-events:none;width:max-content;max-width:min(92vw,420px)}
+#holdBar[hidden],#holdBar [hidden]{display:none}
+#holdBar small{font:600 calc(13px*var(--tx))/1.25 var(--cap);color:var(--ink);background:var(--glass2);padding:4px 10px;border-radius:10px;text-align:center}
+#holdBar>div{display:flex;gap:8px;pointer-events:auto}
+#hud .hgo,#hud .hbtn{pointer-events:auto;touch-action:none;position:relative;overflow:hidden;min-height:46px;min-width:88px;padding:0 16px;border-radius:14px;background:var(--glass2);border:1.5px solid var(--line);color:var(--ink);font:700 calc(15px*var(--tx)) var(--cap)}
+#hud .hgo{min-width:190px}.hgo.off{opacity:.65}.hgo i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,185,56,.55)}.hgo b{position:relative}
+@media (orientation:landscape) and (max-height:500px){#holdBar{top:12%}}
+#vital .food{display:flex;align-items:center;gap:6px}#vital .food i{display:block;width:64px;height:9px;border-radius:5px;background:rgba(8,10,12,.62);box-shadow:0 0 0 1.5px rgba(255,255,255,.42);overflow:hidden}
+#vital .food i u{display:block;height:100%;width:100%;background:#e8a53a;transform-origin:left}#vital .food.bad i u{background:#e0523c}#vital .food.mid i u{background:#d9c04a}
+#liveBar{position:absolute;right:8px;top:44%;display:grid;justify-items:end;gap:8px;pointer-events:none}#liveBar [hidden]{display:none}
+#liveBar .hgo{min-width:96px!important}
+:root.left #liveBar{right:auto;left:8px;justify-items:start}
+@media (orientation:landscape) and (max-height:500px){#liveBar{right:auto;left:50%;top:auto;bottom:74px;transform:translateX(-50%);grid-auto-flow:column}}
+#asleep{position:fixed;inset:0;z-index:6;display:grid;align-content:center;justify-items:center;gap:12px;background:rgba(4,8,20,.72);color:#eef2ff;font:700 30px var(--cap)}
+#asleep[hidden]{display:none}#asleep small{font-size:15px;opacity:.8;text-align:center;padding:0 20px}
+#asleep .hbtn{min-height:48px;min-width:140px;border-radius:14px;border:1.5px solid rgba(255,255,255,.5);background:rgba(255,255,255,.14);color:#fff;font:700 17px var(--cap)}
+#dawn{position:fixed;inset:0;z-index:5;pointer-events:none;background:#ffe2b0;opacity:0}#dawn.go{animation:dawn 1.6s ease-out}@keyframes dawn{from{opacity:.85}to{opacity:0}}

@@ -55,7 +55,10 @@ class Beast {
   bone(n) { return this.bones[this.kind.i[n]]; }
   /** `x, y, z, dir`: where the rules put the animal now; `at(x, z)`: ground height; `eye`: point it watches or null. */
   update(dt, x, y, z, dir, at, eye) {
-    const K = this.kind, a = this.a, S = SPECIES[a.k], s = a.size, h = Math.min(dt, .1), first = this.fresh; this.fresh = false; this.t += h; const T = this.t, hop = a.k === 'hare', V0 = this.v; this.v += (a.v - this.v) * Math.min(1, h * 9); const v = this.v; if (first) this.dir = dir; const w = h > 0 ? clamp(wrap(dir - this.dir) / h, -6, 6) : 0; this.dir = dir; this.yaw += ((first ? 0 : w) - this.yaw) * Math.min(1, h * 7);
+    const K = this.kind, a = this.a, S = SPECIES[a.k], s = a.size, h = Math.min(dt, .1);
+    // fallen: the whole body rolls onto its side where it stood, legs as they were
+    if (a.mode === 'dead') { const u = this.fell = this.fresh ? 1 : Math.min(1, (this.fell || 0) + h * 2.2), q = u * u, hip = K.J.pelvis.y * s; this.fresh = false; this.Y = at(x, z); Q.setFromEuler(E.set(0, dir, q * 1.5, 'YXZ')); this.root.matrix.compose(V.set(x + Math.cos(dir) * hip * q, this.Y + S.r * s * .8 * q, z - Math.sin(dir) * hip * q), Q, W.set(s, s, s)); this.root.matrixWorldNeedsUpdate = true; return; }
+    this.fell = 0; const first = this.fresh; this.fresh = false; this.t += h; const T = this.t, hop = a.k === 'hare', V0 = this.v; this.v += (a.v - this.v) * Math.min(1, h * 9); const v = this.v; if (first) this.dir = dir; const w = h > 0 ? clamp(wrap(dir - this.dir) / h, -6, 6) : 0; this.dir = dir; this.yaw += ((first ? 0 : w) - this.yaw) * Math.min(1, h * 7);
     // gait: chosen by speed, with a little hysteresis so it does not flicker
     const lim = [S.walk * 1.55, S.trot * 1.5]; let G = this.g; if (hop) G = 3; else if (G === 0) { if (v > lim[0]) G = 1; } else if (G === 1) { if (v < lim[0] * .85) G = 0; else if (v > lim[1]) G = 2; } else if (v < lim[1] * .88) G = 1; else G = 2; this.g = G; const g = [WALK, TROT, GALLOP, BOUND][G], go = v > .12;
     const stride = K.t0 * s * (G === 0 ? clamp(1.5 - .35 * v / S.walk, .85, 1.5) : G === 1 ? clamp(.86 - .14 * v / S.trot, .56, .86) : G === 2 ? .52 : clamp(.62 - .02 * v, .36, .62)); if (go) this.ph = (this.ph + h / stride) % 1; const run = this.kk += ((G >= 2 && go ? clamp(v / S.run * 1.3, .35, 1) : 0) - this.kk) * Math.min(1, h * 6);
