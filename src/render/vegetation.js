@@ -5,9 +5,7 @@ import { patch, U, GLSL } from './shared.js';
 import { TERRACE, TILE } from '../core/world.js';
 import { tkey } from '../core/ground.js';
 
-const FIELD_GLSL = /* glsl */`
-vec2 gust(vec2 p){ float a=texture2D(uNoise,p*.011-uTime*uWind.xy*.045*uWind.z).r,b=texture2D(uNoise,p*.05-uTime*uWind.xy*.13).g; return uWind.xy*uWind.z*((a-.32)*1.5+(b-.5)*.5); }`;
-const VHEAD = `uniform vec3 uWind; ${GLSL} ${FIELD_GLSL}`;
+const VHEAD = GLSL;
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 /** Ambient + back-lit translucency for thin leaves; Lambert has no image-based ambient of its own. */
@@ -36,43 +34,46 @@ const CELL_GLSL = S => `vec2 turn(vec2 p){ p-=${S / 2}.; if(cell.z>3.5)p.x=-p.x;
 
 export class Grass extends Patches {
   constructor(scene, ground) { super(scene, ground, 4, 1); }
-  /** density = blades per square metre at your feet, R = reach (m). Further out fewer, wider blades cover the same ground. */
+  /** density = blades per square metre at your feet, R = reach (m). Further out fewer, wider blades cover the same ground; beyond that the ground itself carries the waves. */
   set(density, R) {
     this.dispose(); if (density < 1) return; const r = rng(77), S = 4, N = Math.round(density * S * S), B = []; this.uni.uC.value.z = R;
     while (B.length < N) { // tussocks of different size, with loose blades between them
-      const x = r() * S, z = r() * S, big = r(), n = big < .35 ? 1 : 3 + Math.round(big * 12), H = .62 + big * .5; for (let i = 0; i < n && B.length < N; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (.03 + .11 * big), y = r() * 6.283; B.push([x + Math.cos(a) * d, z + Math.sin(a) * d, n > 1 ? a + (r() - .5) * 1.6 : y, .18 + r() * r() * 1.1, H * (.55 + r() * .65), r()]); }
+      const x = r() * S, z = r() * S, big = r(), n = big < .4 ? 1 : 3 + Math.round(big * 12), H = .74 + big * .34; for (let i = 0; i < n && B.length < N; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (.03 + .13 * big), y = r() * 6.283; B.push([x + Math.cos(a) * d, z + Math.sin(a) * d, n > 1 ? a + (r() - .5) * 1.6 : y, .20 + r() * r() * .75, H * (.62 + r() * .52), r()]); }
     }
     for (let i = B.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[B[i], B[j]] = [B[j], B[i]]; }
-    const r0 = Math.min(8.5, R * .4), r1 = Math.min(17, R * .66), f1 = .36, f2 = .14; this.uni.uLod = { value: new THREE.Vector4(r0 - 3.2, r1 - 3.2, f1, f2) };
+    const r0 = Math.min(6.4, R * .22), r1 = Math.min(18, R * .55), f1 = .27, f2 = .105; this.uni.uLod = { value: new THREE.Vector4(r0 - 3.2, r1 - 3.2, f1, f2) };
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.userData.uniforms = this.uni;
     patch(m, {
-      key: 'grass2', vertHead: `attribute vec4 cell; attribute vec4 blade; attribute vec2 wild; uniform vec4 uC,uLod; varying vec3 vG; varying vec3 vB; varying vec2 vL; varying vec3 vGn; varying vec3 vGc; ${VHEAD} ${CELL_GLSL(S)}`,
+      key: 'grass3', vertHead: `attribute vec4 cell; attribute vec4 blade; attribute vec2 wild; uniform vec4 uC,uLod; varying vec4 vG; varying vec3 vB; varying vec2 vL; varying vec3 vGn; varying vec3 vGc; ${VHEAD} ${CELL_GLSL(S)}`,
       vert: /* glsl */`
         vec2 root=turn(blade.xy); float dd=distance(root,uC.xy),t=position.y; vec4 cv=fieldC(root); cv.a*=1.-.92*smoothstep(.25,.75,worn(cv.r,root));
         // blades leave one by one with distance, the rest widen
         float keepN=dd<uLod.y?mix(1.,uLod.z,smoothstep(2.,uLod.x,dd)):mix(uLod.z,uLod.w,smoothstep(uLod.y-4.,uLod.y,dd)); keepN=min(keepN,mix(1.,uLod.z,smoothstep(2.,uLod.x,dd))); keepN*=smoothstep(1.,.62,dd/uC.z);
-        float rk=position.z,rnd=fract(wild.y+cell.w),keep=smoothstep(keepN,keepN*.82,rk)*smoothstep(rnd*.5,rnd*.5+.22,cv.a);
-        if(keep<.03){ transformed=vec3(0.,-99.,0.); vG=vec3(0.); vB=vec3(0.); vL=vec2(0.); vGn=vec3(0.,1.,0.); vGc=vec3(0.); }
+        float rk=position.z,rnd=fract(wild.y+cell.w),keep=smoothstep(keepN,keepN*.82,rk)*smoothstep(rnd*.5,rnd*.5+.22,cv.a)*smoothstep(.55,1.5,distance(root,cameraPosition.xz)); // nothing right in front of the lens
+        if(keep<.03){ transformed=vec3(0.,-99.,0.); vG=vec4(0.); vB=vec3(0.); vL=vec2(0.); vGn=vec3(0.,1.,0.); vGc=vec3(0.); }
         else {
-          vec4 big=texture2D(uNoise,root*.043),fine=texture2D(uNoise,root*.21+.3); float H=(.12+.23*cv.a)*wild.x*keep*(.45+.75*big.a+.45*fine.r); vec3 tn;float tc,tl; territory(root,tn,tc,tl); H*=(1.-.75*smoothstep(.05,.30,tl))*(1.-.35*cv.g);
-          float yw=blade.z+cell.z*1.5708; vec2 dr=vec2(cos(yw),sin(yw)); float wide=(1.+.9*(1.-t))*.0036*(.7+.6*rnd)*(1.+min(dd*.10,3.4));
-          vec2 gw=gust(root); vec2 bend=dr*blade.w*t*t*H+gw*t*t*H*.75; vec2 away=root-uRun.xz; float rd=length(away); bend+=away/max(rd,.05)*smoothstep(.75*uRun.w,.1,rd)*t*H*1.1; float press=1.-.55*smoothstep(.6*uRun.w,.1*uRun.w,rd);
-          transformed=vec3(root.x+bend.x-dr.y*position.x*wide,fieldH(root)-.03+t*H*press*(1.-.25*dot(bend,bend)/max(H*H,.01)),root.y+bend.y+dr.x*position.x*wide);
-          // colour: green, olive and straw in patches, dead blades low in the tuft
-          float dry=smoothstep(.30,.78,texture2D(uNoise,root*.0071+.4).r*.55+big.b*.45); vec3 g=mix(vec3(.098,.128,.040),vec3(.185,.178,.076),dry); g=mix(g,vec3(.115,.150,.062),fine.g*.5); g*=.72+.56*rnd;
-          float dead=step(.86-.30*dry,fract(rnd*7.31)); g=mix(g,vec3(.285,.232,.128)*(.6+.5*rnd),dead*.85); vGc=g*mix(vec3(1.),grassTint(root),.45)*(1.-.5*cv.g);
-          vG=vec3(t,rnd,smoothstep(.35,.95,dd/uC.z)); vB=tn; vL=vec2(min(stain(tc,dd),.8),(tl+tc*wave(root))*(.3+.7*uSubtle)); vGn=normalize(vec3(-dr.y*position.x*.75-dr.x*blade.w*t*.8-gw.x*.3,1.,dr.x*position.x*.75-dr.y*blade.w*t*.8-gw.y*.3));
+          vec4 fine=texture2D(uNoise,root*.21+.3); vec3 tn;float tc,tl; territory(root,tn,tc,tl); float tall=meadow(root,cv,tc); float H=(.10+.60*tall)*wild.x*keep*(.72+.5*fine.r)*(1.-.7*smoothstep(.05,.30,tl));
+          float head=step(.92,fract(rnd*13.7))*step(.34,tall); H*=1.+.26*head;                                      // some stalks carry seeds above the rest
+          float yw=blade.z+cell.z*1.5708; vec2 dr=vec2(cos(yw),sin(yw)); float wide=(1.+.7*(1.-t))*.0027*(.7+.6*rnd)*(1.+min(dd*.125,5.)); wide*=1.+head*(t>.6&&t<.9?1.1:-.5);
+          // the stem is an arc: its angle at the tip is the length of b, its direction the way it lies. Springy return: each blade swings a little behind the gust.
+          float g=gustAt(root-uWind.xy*rnd*.9),sw=sin(uTime*(3.1+1.7*rnd)+rnd*40.+dot(root,uWind.xy)*1.3); vec2 side=vec2(-uWind.y,uWind.x);
+          vec2 b=dr*blade.w+uWind.xy*(g*1.65+sw*(.05+.17*g))+side*sin(uTime*2.3+rnd*71.)*.10*(g+.15); vec2 away=root-uRun.xz; float rd=length(away),pr=smoothstep(.95*uRun.w,.12,rd); b=mix(b,away/max(rd,.05)*1.35,pr*.85);
+          float th=max(length(b),.02)*(.55+.55*tall+.35*pr); vec2 bd=normalize(b+1e-4); float a=th*t; vec2 arc=vec2(1.-cos(a),sin(a))/th*H;   // (over, up)
+          transformed=vec3(root.x+bd.x*arc.x-dr.y*position.x*wide,fieldH(root)-.03+arc.y,root.y+bd.y*arc.x+dr.x*position.x*wide);
+          vec3 c=meadowGreen(root)*(.70+.60*rnd); c=mix(c,vec3(.120,.165,.055),fine.g*.45); float straw=step(.93,fract(rnd*7.31)); c=mix(c,vec3(.200,.190,.080),straw*.7); c=mix(c,vec3(.185,.165,.080),head*smoothstep(.55,.72,t)); vGc=c*(1.-.45*cv.g);
+          float lie=smoothstep(.18,.95,g)*(1.-pr); vG=vec4(t,rnd,smoothstep(.35,.95,dd/uC.z),lie); vB=tn; vL=vec2(min(stain(tc,dd),.8),(tl+tc*wave(root))*(.3+.7*uSubtle)); vGn=normalize(vec3(bd.x*sin(a)*-.55-dr.y*position.x*.7,1.,bd.y*sin(a)*-.55+dr.x*position.x*.7));
         }`,
-      head: 'varying vec3 vG; varying vec3 vB; varying vec2 vL; varying vec3 vGn; varying vec3 vGc;',
-      map: /* glsl */`{ vec3 c=vGc*mix(.50,1.30,vG.x*vG.x*.4+vG.x*.6); c=mix(c,vGc*.95,vG.z); float l=dot(c,vec3(.3,.55,.15)); c=mix(c,vB*mix(vec3(1.),vB,.62)*(l*2.3+.008)+c*.11,vL.x); diffuseColor.rgb=c; }`,
+      head: 'varying vec4 vG; varying vec3 vB; varying vec2 vL; varying vec3 vGn; varying vec3 vGc;',
+      // dark at the root, bright at the tip; where the gust lays the blades over they show their pale backs
+      map: /* glsl */`{ vec3 c=vGc*mix(.26,1.28,vG.x*(.45+.55*vG.x)); c=mix(c,vGc*.86,vG.z); c=c*mix(.74,1.62,vG.w)+vec3(.018,.024,.012)*vG.w*vG.x; float l=dot(c,vec3(.3,.55,.15)); c=mix(c,vB*mix(vec3(1.),vB,.62)*(l*2.3+.008)+c*.11,vL.x); diffuseColor.rgb=c; }`,
       emissive: 'totalEmissiveRadiance+=uGl*mix(vB*vB*.6+vB*.4,vec3(1.),.03)*vL.y*(.08+.42*vG.x);',
       normal: 'vec3 gN=normalize(vGn); normal=normalize((viewMatrix*vec4(gN,0.)).xyz);',
       // light through the blade from behind, and the soft shine of a waxy surface
-      ao: `{ vec3 vd=normalize(cameraPosition-vW); float a=.62+.38*vG.x,bk=pow(max(dot(-vd,uSunDir),0.),3.)*1.5*vG.x; vec3 sun=reflectedLight.directDiffuse; reflectedLight.directDiffuse*=(1.+bk*vec3(1.1,1.,.6))*a; vec3 h=normalize(vd+uSunDir); reflectedLight.directDiffuse+=sun*pow(max(dot(gN,h),0.),22.)*.9*vG.x*(1.-.6*vG.z);
+      ao: `{ vec3 vd=normalize(cameraPosition-vW); float a=.45+.55*vG.x,bk=pow(max(dot(-vd,uSunDir),0.),3.)*1.5*vG.x; vec3 sun=reflectedLight.directDiffuse; reflectedLight.directDiffuse*=(1.+bk*vec3(1.1,1.,.6))*a; vec3 h=normalize(vd+uSunDir); reflectedLight.directDiffuse+=sun*pow(max(dot(gN,h),0.),22.)*(.5+.9*vG.w)*vG.x*(1.-.6*vG.z);
         vec3 am=mix(uAmbGnd,uAmbSky,.5+.5*gN.y); reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(dot(am,vec3(.3,.5,.2))),am,.5)*a; }`,
     });
-    const mk = (n, seg) => { const pos = [], bl = [], wi = [], idx = []; for (let i = 0; i < n; i++) { const b = B[i], k = pos.length / 3; for (const [t, s, w] of seg ? [[0, -1, 1], [0, 1, 1], [.55, -1, .8], [.55, 1, .8], [1, 0, 0]] : [[0, -1, 1], [0, 1, 1], [1, 0, 0]]) { pos.push(s * (w || 1), t, i / N); bl.push(b[0], b[1], b[2], b[3]); wi.push(b[4], b[5]); } if (seg) idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3, k + 2, k + 3, k + 4); else idx.push(k, k + 1, k + 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('blade', new THREE.Float32BufferAttribute(bl, 4)); g.setAttribute('wild', new THREE.Float32BufferAttribute(wi, 2)); g.setIndex(idx); return g; };
-    this.level(mk(N, 1), r0, 60, m); this.level(mk(Math.ceil(N * f1), 0), r1, 160, m); this.level(mk(Math.ceil(N * f2), 0), 1e9, 900, m);
+    const rows = [[[0, 1], [.36, .92], [.70, .74], [1, 0]], [[0, 1], [.55, .8], [1, 0]], [[0, 1], [1, 0]]], mk = (n, l) => { const pos = [], bl = [], wi = [], idx = [], Q = rows[l]; for (let i = 0; i < n; i++) { const b = B[i], k = pos.length / 3; Q.forEach(([t, w], j) => { for (const s of w ? [-1, 1] : [0]) { pos.push(s * w, t, i / N); bl.push(b[0], b[1], b[2], b[3]); wi.push(b[4], b[5]); } const a = k + j * 2; if (j + 2 < Q.length) idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); else if (j + 1 < Q.length) idx.push(a, a + 1, a + 2); }); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('blade', new THREE.Float32BufferAttribute(bl, 4)); g.setAttribute('wild', new THREE.Float32BufferAttribute(wi, 2)); g.setIndex(idx); return g; };
+    this.level(mk(N, 0), r0, 60, m); this.level(mk(Math.ceil(N * f1), 1), r1, 200, m); this.level(mk(Math.ceil(N * f2), 2), 1e9, 1200, m);
   }
 }
 
@@ -90,10 +91,10 @@ export class Flora extends Patches {
         float te=distance(w,vec2(${TERRACE.x}.,${TERRACE.z}.)),tb=smoothstep(47.,40.,te); clump=max(clump+tb*.10,smoothstep(9.5,6.,te));
         float k; float dens;                                          // choose species from habitat
         if(cv.g>.35){ k=od.x<.52?0.:od.x<.64?1.:od.x<.88?6.:od.x<.94?2.:0.; dens=k==2.?.4:.85; }
-        else { k=od.x<.34?3.:od.x<.62?5.:od.x<.74?4.:od.x<.95?7.:3.; dens=k==4.?smoothstep(.45,.62,sel):k==7.?.62*smoothstep(.47,.64,texture2D(uNoise,w*.0123+.37).g+tb*.07):.70; }
+        else { k=od.x<.30?3.:od.x<.62?4.:od.x<.98?7.:3.; dens=k==4.?.8*smoothstep(.45,.62,sel):k==7.?.75*smoothstep(.45,.62,texture2D(uNoise,w*.0123+.37).g+tb*.07):.45; }
         float keep=smoothstep(1.,.80,dd)*step(od.y,smoothstep(.40,.68,clump)*dens)*step(cv.r,.35)*step(cv.b,.4),y0=fieldH(w); keep*=step(.55,y0);
         if(keep<.5){ transformed=vec3(0.,-99.,0.); vF=vP2=vec3(0.); vMapUv=vec2(0.); } else {
-        float S=(.62+.76*fract(od.y*7.3+od.x*3.1))*smoothstep(.5,.8,keep); vec2 sz=SZ[int(k)]*S; float a=od.y*50.; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec2 q=R*position.xz*sz.x; vec2 bn=gust(w)*position.y*position.y*sz.y*.4; vec2 aw=w-uRun.xz; float rd=length(aw); bn+=aw/max(rd,.05)*smoothstep(.9*uRun.w,.2,rd)*position.y*sz.y*.6;
+        float S=(.62+.76*fract(od.y*7.3+od.x*3.1))*smoothstep(.5,.8,keep); vec2 sz=SZ[int(k)]*S; vec3 t0;float t1,t2; territory(w,t0,t1,t2); if(cv.g<=.35)sz*=mix(.8,1.55,meadow(w,cv,t1)); float a=od.y*50.; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec2 q=R*position.xz*sz.x; vec2 bn=gust(w)*position.y*position.y*sz.y*.4; vec2 aw=w-uRun.xz; float rd=length(aw); bn+=aw/max(rd,.05)*smoothstep(.9*uRun.w,.2,rd)*position.y*sz.y*.6;
         transformed=vec3(w.x+q.x+bn.x,y0-.04+position.y*sz.y,w.y+q.y+bn.y); vMapUv=(vec2(mod(k,4.),k<4.?1.:0.)+vec2(uv.x*.98+.01,uv.y*.97+.015))*vec2(.25,.5); vP2=(k==2.?vec3(.52,.62,.40):k==5.?vec3(.60,.63,.40):k==3.?vec3(.95,.92,.80):vec3(.92))*(.78+.44*fract(od.y*31.)); vF=vec3(position.y,k==7.?1.:0.,1.-step(3.5,k)*step(k,4.5)); } vNy=.7;`,
       head: 'varying vec3 vF; varying vec3 vP2; varying float vNy; uniform vec4 uC;',
       map: `#include <map_fragment>\n{ vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))); diffuseColor.a*=1.+mip*.28; vec3 tn;float tc,tl; territory(vW.xz,tn,tc,tl); diffuseColor.rgb*=vP2; float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,min(l,.16)*tn*mix(vec3(1.),tn,.6)*2.+diffuseColor.rgb*.14,min(stain(tc,distance(vW,cameraPosition)),.7)*vF.z); }`,
