@@ -77,7 +77,7 @@ export class Craft {
   place(r, c) {
     if (r.cool > this.sim.time) return no('Busy'); const p = this.placeWhy(r, c); if (p.why) return no(p.why); const b = this.bagOf(r); r.cool = this.sim.time + .14;
     if (!b.creative) useOne(b.s, c.i); for (const [x, y, z, t] of p.cells) { this.sim.blocks.set(x, y, z, { t, o: r.id, h: 0, ...(b.creative ? {} : { i: 1 }) }); this.sim.emit({ type: 'block', id: r.id, x, y, z, b: t }); }
-    this.sim.count(r, 'blocks'); this.touched(r); return yes();
+    this.sim.count(r, 'blocks'); this.sim.count(r, 'laid'); if (/^door/.test(p.cells[0][3])) this.sim.count(r, 'doors'); this.touched(r); return yes();
   }
   // ---- ready parts
   /** Why this part cannot go up here, or { cells, need }. `c` = the aimed cell and the facing. */
@@ -98,7 +98,7 @@ export class Craft {
     const spent = {}; if (!b.creative) for (const [k, n] of Object.entries(p.need)) { let left = n; for (let i = b.s.length - 1; i >= 0 && left; i--) { const s = b.s[i]; if (!s || !matches(k, s[0])) continue; const q = Math.min(left, s[1]); spent[s[0]] = (spent[s[0]] || 0) + q; s[1] -= q; left -= q; if (!s[1]) b.s[i] = null; } }
     const set = []; for (const [x, y, z, item, f] of p.cells) { const t = placed(item, f); S.blocks.set(x, y, z, { t, o: r.id, h: 0, ...(b.creative ? {} : { i: 1 }) }); S.emit({ type: 'block', id: r.id, x, y, z, b: t }); set.push([x, y, z, t]); }
     p.cells.forEach((q, i) => { set[i][4] = q[5] ? null : q[3] === 'planks' ? '#planks' : q[3]; });
-    r.cool = S.time + .6; this.lastPart.set(r.id, { set, spent }); S.sys.survive.toil(r); S.count(r, 'blocks'); this.touched(r); return yes({ n: set.length });
+    r.cool = S.time + .6; this.lastPart.set(r.id, { set, spent }); S.sys.survive.toil(r); S.count(r, 'blocks'); S.count(r, 'laid', set.length); if (set.some(q => /^door/.test(q[3]))) S.count(r, 'doors'); this.touched(r); return yes({ n: set.length });
   }
   /** Takes down the last part again: what still stands goes, and its share of the material comes back. */
   undoPart(r) {
