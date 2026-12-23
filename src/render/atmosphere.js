@@ -42,7 +42,7 @@ export class Atmosphere {
     this.envScene = new THREE.Scene(); const d2 = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 20), mat); d2.frustumCulled = false; this.envScene.add(d2);
     this.gnd = new THREE.MeshBasicMaterial({ color: 0x2a3014 }); this.envScene.add(new THREE.Mesh(new THREE.CircleGeometry(58, 32).rotateX(-Math.PI / 2).translate(0, -1.2, 0), this.gnd));
     this.pmrem = new THREE.PMREMGenerator(renderer); this.renderer = renderer;
-    this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.castShadow = true; this.sun.shadow.intensity = .88; this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .05; scene.add(this.sun, this.sun.target);
+    this.sun = new THREE.DirectionalLight(0xffffff, 1); this.sun.castShadow = true; this.sun.shadow.intensity = .88; this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .05; this.sun.shadow.camera.layers.enable(2); /* layer 2: things that only cast shadows */ scene.add(this.sun, this.sun.target);
     this.right = new THREE.Vector3(); this.up = new THREE.Vector3();
   }
   setShadow(size, radius) {

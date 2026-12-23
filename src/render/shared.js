@@ -37,7 +37,7 @@ vec3 aerial(vec3 c,vec3 w){
   return mix(c,haze(r),clamp(f,0.,1.)); }
 /** Worn earth breaks up into patches instead of fading evenly; ground and grass share it. */
 float worn(float d,vec2 p){ float n=texture2D(uNoise,p*.034+.11).g*.6+texture2D(uNoise,p*.127).b*.4; return mix(d,smoothstep(.30,.62,d+(n-.5)*1.15),step(.02,d)); }
-vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p*.021+.37).g; return mix(vec3(.80,.90,.68),vec3(1.38,1.12,.76),smoothstep(.28,.70,a*.65+b*.35))*(.66+.62*b); }
+vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p*.021+.37).g; return mix(vec3(.86,.90,.76),vec3(1.36,1.12,.82),smoothstep(.26,.70,a*.65+b*.35))*(.70+.56*b); }
 // cov = how strongly this point is owned, line = border glow, tint = owner colour. Near: 1 m texels around the camera; far: 2 m texels for the whole map.
 void territory(vec2 p,out vec3 tint,out float cov,out float line){
   tint=vec3(0.);cov=0.;line=0.;
@@ -50,6 +50,8 @@ void territory(vec2 p,out vec3 tint,out float cov,out float line){
     float fl=texture2D(uNoise,p*.021+vec2(uTime*.021,-uTime*.017)).r,fk=texture2D(uNoise,p*.17-uTime*.09).g; line=(exp(-d*d*95.)*(.75+.9*smoothstep(.42,.72,fl))+.17*exp(-d*2.4)*(.5+fk)); }
   if(c.g>.05)line=max(line,smoothstep(.62,.98,c.g)*.95);
 }
+/** How much of the owner's colour lies on the ground: a hint underfoot, more from afar where borders are hard to see. */
+float stain(float cov,float d){ return cov*mix(.13,.42,smoothstep(30.,220.,d))*uSubtle; }
 /** Rings of light that run over owned land after a claim. */
 float wave(vec2 p){ float l=0.; for(int i=0;i<4;i++){ float q=(distance(p,uWave[i].xy)-uWave[i].z)*.55; l+=uWave[i].w*exp(-q*q)*.30; } return l; }`;
 
@@ -60,7 +62,7 @@ export function patch(mat, { vert = '', vertHead = '', head = '', map = '', roug
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${vertHead}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz;}`);
+      .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\n#ifdef USE_BATCHING\nq=batchingMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz;}`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSL}\n${head}`);
     if (map) f = f.replace('#include <map_fragment>', map);
     if (rough) f = f.replace('#include <roughnessmap_fragment>', rough);
