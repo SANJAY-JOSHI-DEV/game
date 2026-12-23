@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { U, GLSL } from './shared.js';
 import { SKY } from './atmosphere.js';
-import { FALLS, LAKE, TERRACE, pondY, riverX, riverW } from '../core/world.js';
+import { FALLS, LAKE, SPRING, SPRING_Y, TERRACE, pondY, riverX, riverW } from '../core/world.js';
 const OUT = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 export class Water {
   constructor(scene) {
@@ -27,6 +27,7 @@ export class Water {
     // plateau stream: a wide ribbon, the carved bed decides its visible shore
     const [sx, sz] = FALLS.spring, dx = FALLS.x - sx, dz = FALLS.z - sz, L = Math.hypot(dx, dz), P = [], I = [], N = 40; for (let i = 0; i <= N; i++) { const q = i / N, k = Math.min(q, 1), x = sx + dx * k + 6 * Math.sin(k * 9) * (1 - k) * k * 4, z = sz + dz * k + 9 * Math.sin(k * 7) * (1 - k) * k * 4, w = q < .16 ? 13 : 6 - 4.2 * Math.min(1, Math.max(0, (q - .9) / .06)); for (const s of [-1, 1]) P.push(x - dz / L * s * w, FALLS.y - .02, z + dx / L * s * w); if (i) { const a = i * 2 - 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); add(g, mat).material.side = THREE.DoubleSide;
+    { const c = add(new THREE.CircleGeometry(5.6, 32).rotateX(-Math.PI / 2), mat); c.position.set(SPRING.x, SPRING_Y(), SPRING.z); }   // hot spring
     // falling sheets: a ballistic curve from the lip to the pool, three layers
     const fp = [], fu = [], fi = [], hN = 22, wN = 10; const sheet = (x, y, z, dx, dz, W, T, v = 1) => { for (const [ly, off, sp] of [[0, 0, 1], [1, .5, 1.12], [2, 1, .9]]) { const b = fp.length / 3; for (let i = 0; i <= hN; i++) for (let j = 0; j <= wN; j++) { const t = i / hN * T, s = j / wN * 2 - 1, f = -.8 + off * v + (.5 + 1.9 * sp) * t * v + .5 * Math.cos(s * 3 + ly) * t * .4 * v, l = s * W * (1 + .17 * t + ly * .1); fp.push(x + dx * f - dz * l, y - .05 - 4.905 * t * t, z + dz * f + dx * l); fu.push(j / wN + ly * .37, t, ly); if (i < hN && j < wN) { const q = b + i * (wN + 1) + j; fi.push(q, q + 1, q + wN + 1, q + wN + 1, q + 1, q + wN + 2); } } } };
     sheet(FALLS.x, FALLS.y, FALLS.z, 1, 0, 2.9, 2.28); this.spots = [{ x: FALLS.x + 5, y: .4, z: FALLS.z, dx: 1, dz: 0, w: 9 }];

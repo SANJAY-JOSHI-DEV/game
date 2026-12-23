@@ -62,7 +62,7 @@ export class Props {
   constructor(scene, sim, models, old) {
     this.scene = scene; this.sets = []; this.last = new THREE.Vector2(1e9, 0); this.lamps = []; const by = {}, at = (x, z) => sim.g.raw(x, z), put = (k, x, z, yaw, o = {}) => { const e = new THREE.Euler(o.rx || 0, yaw, o.rz || 0, 'YXZ'), s = o.s || 1; (by[k] ||= []).push({ x, z, m: new THREE.Matrix4().compose(new THREE.Vector3(x, (o.y ?? at(x, z)) + (o.dy || 0), z), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(s, s, s)), s }); };
     const S = { log: 1, stumpA: 1, stumpB: 1 }; for (const p of landmarks().props) {
-      if (['well', 'bench', 'hay', 'sign', 'rail', 'parapet', 'windmill', 'lookout'].includes(p.kind)) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw);
+      if (['wild', 'well', 'bench', 'hay', 'sign', 'rail', 'parapet', 'windmill', 'lookout'].includes(p.kind)) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw);
       if (p.kind === 'fence') { const a = at(p.x - c * 1.15, p.z + n * 1.15), b = at(p.x + c * 1.15, p.z - n * 1.15); put('fence', p.x, p.z, p.yaw, { y: (a + b) / 2, rz: Math.atan2(b - a, 2.3) }); } else if (p.kind === 'streetlamp') { put(p.kind, p.x, p.z, p.yaw); this.lamps.push([p.x, at(p.x, p.z) + 3.35, p.z]); } else if (p.kind === 'tyre') put(p.kind, p.x, p.z, p.yaw, { rx: -Math.PI / 2, dy: .09 }); else if (p.kind === 'log') { const a = at(p.x - c * 1.5, p.z + n * 1.5), b = at(p.x + c * 1.5, p.z - n * 1.5); put(p.kind, p.x, p.z, p.yaw, { y: (a + b) / 2 + .16, rz: Math.atan2(b - a, 3) }); } else put(p.kind, p.x, p.z, p.yaw, { dy: S[p.kind] ? -.03 : 0 });
     }
     // rock faces frame the waterfall
