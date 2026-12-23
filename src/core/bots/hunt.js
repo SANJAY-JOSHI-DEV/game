@@ -10,10 +10,10 @@ const hands = b => b.sim.sys.combat.of(b.r);
 /** What this bot would hunt with now, or null. */
 export const huntArm = b => ammo(b, 'bow') > 0 ? 'bow' : gunFor(b);
 /** Meat for tonight, or hide for the bed (and, for a hunter, the bow). */
-export const wantsHunt = b => !!huntArm(b) && bag(b).some(s => !s) && (!bedOf(b) && have(b, 'hide') < 2 || have(b, 'meat_raw') + have(b, 'meat_cooked') < 3);
+export const wantsHunt = b => !!huntArm(b) && bag(b).some(s => !s) && (!bedOf(b) && !have(b, 'bed') && have(b, 'hide') < 2 || have(b, 'meat_raw') + have(b, 'meat_cooked') < 3);
 /** The nearest animal worth a shot: one with hide while hide is wanted. */
 export function quarry(b, R = 260) {
-  const { r, sim } = b, hide = !bedOf(b) && have(b, 'hide') < 2; let best = null, bd = 1e9;
+  const { r, sim } = b, hide = !bedOf(b) && !have(b, 'bed') && have(b, 'hide') < 2; let best = null, bd = 1e9;
   for (const c of sim.wild?.near(r.x, r.z, R) || []) {
     const S = SPECIES[c.k]; if (!alive(c) && c.mode !== 'dead' || (b.bad.get('a' + c.id) ?? 0) > sim.time || hide && !S.hide || !S.hide && !S.meat) continue; const w = sim.land.get(c.x, c.z); if (w && !sim.friend(w, r.id) || sim.g.raw(c.x, c.z) < .2) continue; const d = dist(r, c.x, c.z) - (c.mode === 'dead' ? 30 : 0); if (d < bd) { bd = d; best = c; }
   }
