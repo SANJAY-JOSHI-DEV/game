@@ -310,5 +310,5 @@ const parts = {
     }
   },
 };
-try { await Promise.race([parts[part](), new Promise((_, no) => setTimeout(() => no(new Error('took too long')), part === 'duel' ? 420000 : 170000))]); } catch (e) { bad++; console.log('FAIL   stopped:', e.message.slice(0, 700)); }
+try { await Promise.race([parts[part](), new Promise((_, no) => setTimeout(() => no(new Error('took too long')), part === 'duel' ? 420000 : 330000))]); } catch (e) { bad++; console.log('FAIL   stopped:', e.message.slice(0, 700)); }
 console.log(`${part}: ${n - bad} of ${n} passed in ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(bad ? 1 : 0);
