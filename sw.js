@@ -4,7 +4,7 @@
 const FILES = {"index.html":"6d2270af71403a3a",
 "manifest.webmanifest":"3b48e3abd7d7084b",
 "css/combat.css":"3f02936c6900942b",
-"css/craft.css":"d0b28d48f9e91b61",
+"css/craft.css":"a1e2ae00f41dfc1b",
 "css/game.css":"ddc073aaa3e7328d",
 "src/app/camera.js":"5b41296d2d777fa7",
 "src/app/controls.js":"77bfd6dee936ecfd",
@@ -59,11 +59,12 @@ const FILES = {"index.html":"6d2270af71403a3a",
 "src/play/combat/poses.js":"c8f514a3616cf62f",
 "src/play/combatview.js":"1ac1240a8bac6ba4",
 "src/play/craft/icons.js":"e2852e6cff8d0c84",
-"src/play/craft/panel.js":"f077f55177954412",
+"src/play/craft/panel.js":"cd1bfc5328bf411f",
 "src/play/craft/textures.js":"dba06e1d6989223e",
-"src/play/craftview.js":"060aaa32519e8479",
+"src/play/craftview.js":"49c451db38b643ad",
 "src/play/holdsview.js":"8eb8c1b1579d8406",
-"src/play/index.js":"68f631af2f0d5bd7",
+"src/play/index.js":"9a99437651ff3f21",
+"src/play/survivalview.js":"c3fcc17382a372ca",
 "src/render/animals.js":"eaf09f80d099213e",
 "src/render/atmosphere.js":"11eab90111e53413",
 "src/render/blocks.js":"35f447f3301a5446",
@@ -205,7 +206,7 @@ const FILES = {"index.html":"6d2270af71403a3a",
 "assets/props/props.glb":"96a6d98a9b49d000",
 "assets/props/rocks.glb":"b556c5f308e5b0e3",
 "assets/props/tools.glb":"34b0985b4f923ea8",
-"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 45558148;
+"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 45564926;
 /*end*/
 const STORE = 'kabza-files', BASE = new URL('./', self.location).href, CODE = /\.(html|css|js|json|webmanifest)$/, at = p => new URL(p === 'index.html' ? './' : p, BASE).href, key = p => `${BASE}${p}?v=${FILES[p]}`;
 const mark = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(v => v.toString(16).padStart(2, '0')).join('');

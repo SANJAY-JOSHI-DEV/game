@@ -25,7 +25,7 @@ export class Panel {
   render() {
     if (!this.open) return; const { r, C, bag, box, hand } = this.state(); if ((this.tab === 'chest' || this.tab === 'furnace') && !box) { if (this.asked && performance.now() - this.asked < 2500) return; this.close(); return; } this.asked = 0;
     const key = JSON.stringify([this.tab, hand, box, bag.creative, this.pick, r.inv.wood, r.inv.stone, this.v.sel(), this.v.purse()]); if (key === this.key || this.drag?.ghost) return; this.key = key; const at = this.scroll?.scrollTop || 0;
-    const tabs = box && (this.tab === 'chest' || this.tab === 'furnace') ? [[this.tab, this.tab === 'chest' ? 'Chest' : 'Furnace']] : [['bag', bag.creative ? 'All blocks' : 'Bag'], ...(bag.creative ? [] : [['stock', 'Wood & stone'], ['craft', 'Crafting']])];
+    const tabs = box && (this.tab === 'chest' || this.tab === 'furnace') ? [[this.tab, this.tab === 'chest' ? 'Chest' : box.type === 'campfire' ? 'Camp fire' : 'Furnace']] : [['bag', bag.creative ? 'All blocks' : 'Bag'], ...(bag.creative ? [] : [['stock', 'Wood & stone'], ['craft', 'Crafting']])];
     const body = this.tab === 'craft' ? this.recipes(C, r) : this.tab === 'stock' ? this.stock(r) : this.tab === 'chest' ? this.chest(box, hand) : this.tab === 'furnace' ? this.furnace(box, hand) : bag.creative ? this.creative(bag) : this.inventory(r, hand);
     this.scroll = h('div.cbody', {}, body);
     this.el.replaceChildren(h('div.cpanel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': tabs.find(t => t[0] === this.tab)?.[1] || 'Bag' }, h('header', {}, h('nav', {}, tabs.map(([k, l]) => h('button.ctab', { 'aria-pressed': k === this.tab, onclick: () => { this.tab = k; this.pick = null; this.render(); } }, l))), this.v.online || this.tab === 'chest' || this.tab === 'furnace' ? null : h('button.ctab.mode', { 'aria-pressed': bag.creative, onclick: () => { this.v.send({ t: 'c_mode', on: !bag.creative }); this.tab = 'bag'; this.pick = null; this.render(); } }, 'Creative'), h('button.rb', { 'aria-label': 'Close', onclick: () => this.close() }, icon('x'))), this.scroll));
@@ -60,8 +60,8 @@ export class Panel {
   }
   chest(box, hand) { return [this.grid('c', box.s, 0, box.s.length), h('h3', {}, 'Your bag'), ...this.bagGrids(hand), this.actions(hand, box)]; }
   furnace(box, hand) {
-    return [h('div.cfurn', {}, h('div', {}, h('small', {}, 'Put in'), this.slot('c', 0, box.s[0]), h('small', {}, 'Fuel'), this.slot('c', 1, box.s[1])), h('div.cprog', {}, h('i.fire', { style: { '--v': box.max ? box.burn / box.max : 0 } }), h('i.arrow', { style: { '--v': box.p / 4 } })), h('div', {}, h('small', {}, 'Result'), this.slot('c', 2, box.s[2]))),
-      h('p.cnote', {}, 'Cobblestone makes stone, sand makes glass, raw metal makes bars, logs make coal. Coal, wood and sticks burn.'), ...this.bagGrids(hand), this.actions(hand, box)];
+    return [h('div.cfurn', {}, h('div', {}, h('small', {}, 'Put in'), this.slot('c', 0, box.s[0]), box.type === 'campfire' ? null : [h('small', {}, 'Fuel'), this.slot('c', 1, box.s[1])]), h('div.cprog', {}, h('i.fire', { style: { '--v': box.max ? box.burn / box.max : 0 } }), h('i.arrow', { style: { '--v': box.p / 4 } })), h('div', {}, h('small', {}, 'Result'), this.slot('c', 2, box.s[2]))),
+      h('p.cnote', {}, box.type === 'campfire' ? 'Put raw meat in and it cooks over the fire.' : 'Cobblestone makes stone, sand makes glass, raw meat cooks, raw metal makes bars, logs make coal. Coal, wood and sticks burn.'), ...this.bagGrids(hand), this.actions(hand, box)];
   }
   // ---- touch
   target(e) { const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.cslot[data-at]'); if (!el) return null; const [w, i] = el.dataset.at.split(','); return [w, +i]; }
