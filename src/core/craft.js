@@ -224,7 +224,7 @@ export class Craft {
     for (const d of this.drops.values()) {
       if (now - d.t > DROP_LIFE) { this.gone(d.id); continue; } if (now - d.t < d.wait) continue;
       for (const r of S.players.values()) {
-        if (!r.online || r.bot || r.car || Math.hypot(d.x - r.x, d.z - r.z) > PICK || d.y - r.y > 2 || r.y - d.y > 1.5) continue; const b = this.bagOf(r); if (b.creative) continue;
+        if (!r.online || r.car || Math.hypot(d.x - r.x, d.z - r.z) > PICK || d.y - r.y > 2 || r.y - d.y > 1.5) continue; const b = this.bagOf(r); if (b.creative) continue;
         const left = add(b.s, d.k, d.n, d.w), got = d.n - left; if (!got) continue; this.touched(r); if (left) { d.n = left; S.emit({ type: 'c_left', d: d.id, n: left }); S.emit({ type: 'c_got', id: r.id, k: d.k, n: got }); } else this.gone(d.id, r.id, d.k, got); break;
       }
     }

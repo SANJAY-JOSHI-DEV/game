@@ -58,7 +58,7 @@ export class Fight {
   struck(p, c, v) { if (v < 7 || p.bumpT > this.sim.time) return; p.bumpT = this.sim.time + 1; const r = this.sim.get(c.driver); if (r) this.hurt(p, (v - 5) * 3.4, r, { a: c.dir, w: 'car' }); }
   back(r) {
     const S = this.sim, p = this.c.of(r); r.ko = 0; r.kx = r.kz = 0; p.hp = HP; p.safe = S.time + SAFE; let at = [r.home.x, r.home.z]; if (S.clearance(...at, r) < 0 || S.carGap(at[0], at[1], { ...r, y: S.g.at(...at) }) < 0) out: for (let R = 1.5; R < 14; R += 1.5) for (let a = 0; a < 6.2; a += .6) { const x = r.home.x + Math.cos(a) * R, z = r.home.z + Math.sin(a) * R; if (S.clearance(x, z, r) > .1 && S.dry(x, z) && S.carGap(x, z, { ...r, y: S.g.at(x, z) }) > 0) { at = [x, z]; break out; } }
-    const y = S.floorAt(at[0], at[1]); Object.assign(r, { x: at[0], z: at[1], y, px: at[0], pz: at[1], py: y, speed: 0, vy: 0, air: false, yaw: 0, lcx: at[0], lcz: at[1] }); if (r.bot) { r.bot.wait = 2; r.alarm = null; p.guns = structuredClone(START.guns); } this.c.emit({ type: 'back', id: r.id, x: r2(r.x), y: r2(y), z: r2(r.z) });
+    const y = S.floorAt(at[0], at[1]); Object.assign(r, { x: at[0], z: at[1], y, px: at[0], pz: at[1], py: y, speed: 0, vy: 0, air: false, yaw: 0, lcx: at[0], lcz: at[1] }); if (r.bot) { r.bot.wait = 2; r.alarm = null; } this.c.emit({ type: 'back', id: r.id, x: r2(r.x), y: r2(y), z: r2(r.z) });
   }
   step() {
     const S = this.sim, t = S.time; if (this.swings.length) { const l = this.swings; this.swings = l.filter(s => s.t > t); for (const s of l) if (s.t <= t) this.blow(s); }
