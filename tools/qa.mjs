@@ -55,7 +55,7 @@ const parts = {
     const before = await ev(() => K.sim.blocks.size); for (const yaw of [Math.PI - .32, Math.PI, Math.PI + .32]) { await ev(yaw => { put(yaw, .62); K.blocks.select(2); T(3); }, yaw); const [x, y] = await at('#cPlace'); await touch('touchStart', [[x, y]]); await ev(() => T(4)); await touch('touchEnd', []); await ev(() => T(8)); }
     ok('and goes back up as a small wall', await ev(n => K.sim.blocks.size >= n + 2, before), await ev(n => K.sim.blocks.size - n, before));
     // eating
-    await ev(() => { put(0, .45, false); K.api.build(false); const b = bag(); b.s[2] = ['meat_cooked', 2]; b.v++; K.me.food = 6; T(20); });
+    await ev(() => { put(0, .45, false); K.api.build(false); K.blocks.select(0); const b = bag(); b.s[2] = ['meat_cooked', 2]; b.v++; K.me.food = 6; T(20); });
     ok('the Eat button shows when hungry with food', await ev(() => !document.querySelector('#liveBar .hgo').hidden)); ok('holding it eats one piece', await hold('#liveBar .hgo', 120, 'K.me.food > 12'), await ev(() => K.me.food.toFixed(1)));
     // cooking at a camp fire
     await ev(() => { put(0, .7); K.api.build(true); const [x, y, z] = spot(0, 3); K.sim.blocks.set(x, y, z, { t: 'campfire', o: K.me.id, h: 0 }); K.view.blocks.touch(x, z); const b = bag(); b.s.fill(null); b.s[0] = ['meat_raw', 1]; b.v++; K.blocks.select(1); T(30); });
