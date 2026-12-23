@@ -35,7 +35,7 @@ export function* explore(b) {
 export function* drive(b) {
   const { r, sim } = b; let car = null, cd = 120; for (const c of sim.cars.values()) { const d = dist(r, c.x, c.z); if (!c.driver && !c.owner && d < cd) { cd = d; car = c; } } if (!car) return;
   b.say = 'Going for a drive'; if (!(yield* walk(b, car.x, car.z, 3.2, 'jog', 60)) && dist(r, car.x, car.z) > 3.3) return; if (!b.cmd('enter').ok) return;
-  const home = dist(r, r.home.x, r.home.z) > 90, a = car.dir, to = home ? [r.home.x, r.home.z] : [car.x + Math.sin(a) * 70, car.z + Math.cos(a) * 70]; const nav = sim.nav, q = nav?.search(r, to[0], to[1], 1500); let path; while (q && (path = q.step(60)) === undefined) { r.want.th = 0; yield; }
+  const home = dist(r, r.home.x, r.home.z) > 90, a = car.dir, to = home ? [r.home.x, r.home.z] : [car.x + Math.sin(a) * 70, car.z + Math.cos(a) * 70]; const nav = sim.nav, q = nav?.search(r, to[0], to[1], 1500); let path; while (q && (path = q.step(40)) === undefined) { r.want.th = 0; yield; }
   const t = sim.time; let slow = 0, i = 0;
   while (path && r.car && sim.time - t < 30 && i < path.length) {
     const c = sim.cars.get(r.car), [x, z] = path[i], d = Math.hypot(x - c.x, z - c.z); if (d < 7) { i++; continue; } const off = wrap(Math.atan2(x - c.x, z - c.z) - c.dir); r.want.st = Math.max(-1, Math.min(1, off * 2)); r.want.th = c.v < (Math.abs(off) > .6 ? 3.5 : 8) ? .5 : 0; r.want.s = false; r.want.m = 0;

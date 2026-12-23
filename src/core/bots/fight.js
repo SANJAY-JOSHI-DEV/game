@@ -75,7 +75,7 @@ export function* defend(b, g) {
     stop(r); face(r, p.x, p.z, .2); if (!warned && audience(sim, r, 40) === p) { b.speak('warnOff', p, {}, !!b.about(p.id).hi, .1); warned = sim.time; } warned ||= sim.time;
     // a newcomer only meets force for breaking things, and late; standing close is enough to hold the land
     const hostile = a.why === 'attack' && sim.time - a.t < 4, young = isNew(b, p), wait = young ? 12 : 3.5;
-    if (d < 25 && sim.time - warned > wait && (hostile || !young && p.contest && !p.bot)) { b.start(r, sim, p, 20); return; }
+    if (d < 25 && sim.time - warned > wait && (hostile || !young && p.contest)) { b.start(r, sim, p, 20); return; }
     yield;
   }
   r.alarm = null;

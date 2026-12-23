@@ -36,20 +36,20 @@ export class Walker {
   follow(x, z, near, pace) {
     const { r, sim } = this.bot, P = this.path; if (!P) { stop(r); return 'way'; }
     this.ticks++;
-    while (P.length > 1) { const e = Math.hypot(P[0][0] - r.x, P[0][1] - r.z); if (e < (this.far ? 2.8 : .75) || this.ticks % 8 === 0 && e < 12 && clearWay(sim, r, P[1][0], P[1][1])) P.shift(); else break; }
+    while (P.length > 1) { const e = Math.hypot(P[0][0] - r.x, P[0][1] - r.z); if (e < (this.far ? 2.8 : this.tight ? .3 : .75) || this.ticks % 8 === 0 && e < 12 && clearWay(sim, r, P[1][0], P[1][1])) P.shift(); else break; }
     let [a, b] = P[0]; const e = Math.hypot(a - r.x, b - r.z);
     if (P.length === 1 && e < .5) { this.path = null; if (dist(r, x, z) < near + 1.2) { stop(r); this.reset(); return 'there'; } return 'way'; }
     let ang = Math.atan2(a - r.x, b - r.z); if (this.side > 0) { this.side -= STEP; ang += this.turn; }
     const d = dist(r, x, z); let p = pace === 'run' ? 'run' : d < 7 ? 'walk' : pace; const [m, s] = PACE[p]; r.want.a = wrap(ang); r.want.m = m; r.want.s = s && e > 3;
     if (this.ticks % 4 === 0) this.hop(ang);
-    if ((this.t += STEP) >= 1) { this.t = 0; const moved = Math.hypot(r.x - (this.ox ?? 1e9), r.z - this.oz); this.ox = r.x; this.oz = r.z; if (moved < .4) this.unstick(x, z, ang); else if (moved > 1) this.stuck = 0; if (this.stuck > 7) { this.reset(); stop(r); return 'no'; } }
+    if ((this.t += STEP) >= 1) { this.t = 0; const moved = Math.hypot(r.x - (this.ox ?? 1e9), r.z - this.oz); this.ox = r.x; this.oz = r.z; if (moved < .4) this.unstick(x, z, ang); else if (moved > 1) { this.stuck = 0; this.tight = false; } if (this.stuck > 7) { this.reset(); stop(r); return 'no'; } }
     return 'way';
   }
   /** An edge in the way that a person would pull up onto. */
   hop(ang) { const { r, sim } = this.bot; if (r.air || r.busy > 0) return; const x = r.x + Math.sin(ang) * .65, z = r.z + Math.cos(ang) * .65, h = sim.floorAt(x, z, r.y + CLIMB) - r.y; if (h > .6 && h < CLIMB && sim.canClimb(r)) this.bot.cmd('jump'); }
   unstick(x, z, ang) {
     const { r, sim } = this.bot, n = ++this.stuck; this.bot.stuckFor = (this.bot.stuckFor || 0) + 1;
-    if (n === 1) { if (!r.air) this.bot.cmd('jump'); }
+    this.tight = n > 1; if (n === 1) { if (!r.air) this.bot.cmd('jump'); }
     else if (n === 2 || n === 5) { const q = this.path && this.path.length > 1 ? this.path[1] : [x, z], d = dist(r, q[0], q[1]), k = Math.min(1, 24 / d); this.far = false; this.job = nearSearch(sim, r, r.x + (q[0] - r.x) * k, r.z + (q[1] - r.z) * k); this.path = null; }
     else if (n === 3) { this.side = 1; this.turn = (this.bot.rnd() < .5 ? 1 : -1) * (1.4 + this.bot.rnd()); }
     else if (n === 4) this.dig(ang);

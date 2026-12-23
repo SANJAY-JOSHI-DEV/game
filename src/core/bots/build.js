@@ -39,7 +39,7 @@ export function* findSite(b, d) {
   for (let R = 7; R < 75 && found < 6; R += 2.5) for (let k = 0; k < 14; k++) {
     const a = a0 + k / 14 * 6.283 + R, x = Math.floor(r.home.x + Math.sin(a) * R), z = Math.floor(r.home.z + Math.cos(a) * R), hx = r.home.x - x, hz = r.home.z - z, rot = Math.abs(hz) > Math.abs(hx) ? (hz > 0 ? 0 : 2) : hx > 0 ? 1 : 3;
     if (b.badSites.has(x + ',' + z)) continue; const q = judge(b, d, x, z, rot); if (q) { found++; if (!best || q.score < best.q.score) best = { x, z, rot, q }; }
-    if (k % 2) yield;
+    yield;
   }
   return best && { d, x: best.x, z: best.z, y: best.q.y, rot: best.rot, done: false, skip: [] };
 }
