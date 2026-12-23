@@ -183,7 +183,7 @@ export class Craft {
   }
   box(k, type) { let b = this.boxes.get(k); if (!b) { b = type === 'furnace' || type === 'campfire' ? { type, s: empty(3), burn: 0, max: 0, p: 0 } : { type, s: empty(BOX) }; this.boxes.set(k, b); } return b; }
   /** The container this person has open, if it is still there and still in reach. */
-  open(r) { if (!r.box) return null; const [x, y, z] = r.box.split(',').map(Number), q = this.sim.blocks.get(x, y, z), b = this.boxes.get(r.box); if (!q || !b || !container(q.t) || !this.near(r, x, y, z) || q.o && !this.friend(q.o, r.id)) { r.box = null; this.touched(r); return null; } return b; }
+  open(r) { if (!r.box) return null; if (r.box.startsWith('hold:')) { const c = this.boxes.get(r.box); if (c && this.sim.sys.holds.holds(r, r.box)) return c; r.box = null; this.touched(r); return null; } const [x, y, z] = r.box.split(',').map(Number), q = this.sim.blocks.get(x, y, z), b = this.boxes.get(r.box); if (!q || !b || !container(q.t) || !this.near(r, x, y, z) || q.o && !this.friend(q.o, r.id)) { r.box = null; this.touched(r); return null; } return b; }
   /** [where, index] of a move: 'b' the bag, 'c' the open container. */
   side(r, a) { if (!Array.isArray(a)) return null; const bag = this.bagOf(r), box = a[0] === 'c' ? this.open(r) : null, list = a[0] === 'b' ? this.hand(bag) : box?.s; return list && int(a[1], 0, list.length - 1) ? { list, i: a[1], box } : null; }
   /** Furnace slots take only what belongs there; nothing goes into the result slot. */

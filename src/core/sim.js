@@ -108,7 +108,7 @@ export class Sim {
   get(id) { return this.players.get(id); }
   add({ name = 'Player', bot = null, color = 1, look = {}, x, z, dir = 0, id = this.nextId }) {
     const r = { id, name: clean(name), bot, color: ((color - 1) % COLORS + COLORS) % COLORS + 1, look: cleanLook(look), x, z, y: this.g.at(x, z), py: this.g.at(x, z), vy: 0, air: false, car: null, cool: 0, said: 0, goal: 0, emote: null, px: x, pz: z, dir, pdir: dir, yaw: 0, speed: 0, want: { a: 0, m: 0, s: false }, home: { x, z }, tool: 'hands', busy: 0, act: null, inv: { wood: 40, stone: 24 }, allow: [], online: true, left: 0, contest: null, lcx: 1e9, lcz: 0, score: { built: 0, takeover: 0 } };
-    this.nextId = Math.max(this.nextId, id) + 1; this.players.set(id, r); this.sys.survive.ready(r); const cells = this.land.disc(id, x, z, 9, (a, b, o) => !o && this.claimable(a, b)); this.emit({ type: 'claim', id, cells, x, z, start: true }); this.sys.survive.around(r); if (!bot && cells.length) { if (this.withCars) this.gift(r); this.ballFor(r); } return r;
+    this.nextId = Math.max(this.nextId, id) + 1; this.players.set(id, r); this.sys.survive.ready(r); const cells = this.land.disc(id, x, z, 9, (a, b, o) => !o && this.claimable(a, b) && !holdAt(a, b)); this.emit({ type: 'claim', id, cells, x, z, start: true }); this.sys.survive.around(r); if (!bot && cells.length) { if (this.withCars) this.gift(r); this.ballFor(r); } return r;
   }
   setOnline(id, on) { const r = this.get(id); if (!r || r.online === on) return; if (!on && r.car) this.leaveCar(r); if (!on) { r.roll = null; r.kx = r.kz = 0; } if (!on && r.climb) { r.climb = null; r.air = false; } r.online = on; if (!on && r.sleep) r.sleep = 0; if (on) this.sys.survive.around(r); r.left = this.time; r.emote = null; r.want.m = 0; r.contest = null; this.emit({ type: on ? 'join' : 'leave', id }); }
   friend(owner, id) { return owner === id || !!this.get(owner)?.allow.includes(id); }
@@ -201,14 +201,14 @@ export class Sim {
   contest(r) {
     const c = r.contest; if (Math.hypot(r.x - c.x, r.z - c.z) > 1.6 || this.land.get(c.x, c.z) !== c.o || this.guard(c.x, c.z)) { r.contest = null; this.emit({ type: 'contestEnd', id: r.id, won: false }); return; }
     c.held = this.list.some(p => p.online && !p.ko && this.friend(c.o, p.id) && Math.hypot(p.x - c.x, p.z - c.z) < 12); if (c.held) return; c.t += STEP; if (c.t < CONTEST.time) return;
-    const cells = this.land.disc(r.id, c.x, c.z, CONTEST.r, (x, z, o) => (!o || o === c.o) && this.claimable(x, z) && !this.guard1(x, z, o)); r.contest = null; r.score.takeover++; this.get(c.o)?.bot?.wronged(r, 3); this.emit({ type: 'claim', id: r.id, cells, x: c.x, z: c.z, from: c.o }); this.emit({ type: 'contestEnd', id: r.id, won: true, from: c.o, x: c.x, z: c.z });
+    const cells = this.land.disc(r.id, c.x, c.z, CONTEST.r, (x, z, o) => (!o || o === c.o) && this.claimable(x, z) && !this.guard1(x, z, o) && !holdAt(x, z)); r.contest = null; r.score.takeover++; this.get(c.o)?.bot?.wronged(r, 3); this.emit({ type: 'claim', id: r.id, cells, x: c.x, z: c.z, from: c.o }); this.emit({ type: 'contestEnd', id: r.id, won: true, from: c.o, x: c.x, z: c.z });
   }
   guard1(x, z, o) { const p = this.get(o); return !!p && Math.hypot(x - p.home.x, z - p.home.z) < HOME_R; }
   // ---- step
   step() {
     this.time += STEP; this.tick++; this.stepCars(); this.wild?.step(); this.sys.step(); this.stepBalls(); if (this.tick % 15 === 0) for (const r of this.players.values()) if (r.online && !r.bot) this.checkGoal(r); this.shove(); for (const r of this.players.values()) {
       if (!r.online || r.car) continue; r.px = r.x; r.pz = r.z; r.py = r.y; r.pdir = r.dir; if (r.bot && !r.ko) r.bot.step(r, this); if (r.busy > 0) { r.busy -= STEP; if (r.act && (r.act.t -= STEP) <= 0) this.strike(r); }
-      this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
+      this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z) && !holdAt(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
     }
     if (this.tick % 150 === 0) for (const [id, t] of this.gone) if (id[0] === '~') { if (this.time - t > LOOSE.back) { this.gone.delete(id); this.emit({ type: 'back', lie: id }); } } else if (this.time - t > REGROW) { const [tx, tz] = id.split(',').map(Number), o = this.g.trees(tx, tz).find(q => q.id === id); if (!o || this.list.some(p => p.online && Math.hypot(p.x - o.x, p.z - o.z) < 14) || this.touching(o.x, o.z) || this.land.get(o.x, o.z)) continue; this.gone.delete(id); this.emit({ type: 'regrow', item: o }); }
   }
