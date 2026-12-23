@@ -11,6 +11,8 @@ Sent with `sim.command(id, order)`; the answer is `{ ok, why }`. Bots use exactl
 | `forage` | | takes meat and hide from a fallen animal within 2.2 m, else picks the nearest ripe bush or mushrooms |
 | `attack` with the bow | `a, p, d` | `d` 0..1 is how far the string was drawn (clamped); the arrow flies with drop. Animals: `sim.wild.near(x,z,R)`, fallen ones have `mode === "dead"` |
 | `c_use` | `x y z` | door, chest, furnace, campfire, bed (home; sleep at night), ripe plant |
+| `c_part` | `p` part id, `x y z` aimed cell, `f` 0..3 | a ready part (src/core/craft/parts.js): all or nothing on own land, cost taken from the bag |
+| `c_undo` | | takes down your last part; returns the material of the cells still standing |
 | `wake` | | gets up from bed (moving also wakes) |
 | `pack` | `on` | takes the backpack off (slots 9..35 stay with it) or puts your own back on |
 
