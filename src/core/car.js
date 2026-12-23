@@ -11,8 +11,8 @@ export const newCar = (id, x, z, dir, tint, owner = 0) => ({ id, x, z, y: 0, px:
 /** Free distance for the car body: three circles along its length. */
 export function room(sim, c, x, z, dir) { let d = 9; const s = Math.sin(dir), k = Math.cos(dir); for (const o of [1.15, 0, -1.15]) d = Math.min(d, sim.clearance(x + s * o, z + k * o, c.rider, c.y + .45, c.y + CAR.h) - CAR.r + .3); return d; }
 export function drive(sim, c, dt, w) {
-  c.px = c.x; c.pz = c.z; c.py = c.y; c.pdir = c.dir; if (!c.driver && !c.air && Math.abs(c.v) < .02 && Math.abs(c.s) < .02) { c.v = c.s = 0; c.th = 0; c.steer *= .9; return; }
-  const th = c.driver ? clamp(w.th, -1, 1) : 0, st = c.driver ? clamp(w.st, -1, 1) : 0, hand = c.driver ? w.s : false; c.th = th;
+  c.px = c.x; c.pz = c.z; c.py = c.y; c.pdir = c.dir; const on = c.driver || c.npc; if (!on && !c.air && Math.abs(c.v) < .02 && Math.abs(c.s) < .02) { c.v = c.s = 0; c.th = 0; c.steer *= .9; return; }
+  const th = on ? clamp(w.th || 0, -1, 1) : 0, st = on ? clamp(w.st || 0, -1, 1) : 0, hand = on ? w.s : false; c.th = th;
   const lock = .58 / (1 + (c.v / 13) ** 2) + .035; c.steer += clamp(st * lock - c.steer, -2.6 * dt, 2.6 * dt); const g = stance(sim, c.x, c.z, c.dir, c.y), road = sim.smoothRoad(c.x, c.z), grip = (road ? 9.5 : 6.2) * (hand ? .42 : 1), top = road ? CAR.top : 19;
   if (!c.air) {
     const fwd = c.v > -.3, braking = th < 0 && c.v > .6 || th > 0 && c.v < -.6; c.brake = braking || hand; c.hand = !!hand; let a = 0; if (braking) a = Math.sign(th) * (road ? 13 : 9); else if (th > 0) a = th * 8.6 * Math.max(0, 1 - (c.v / top) ** 2 * .98) * (road ? 1 : .8); else if (th < 0) a = th * 5 * Math.max(0, 1 + c.v / 7); if (hand) a -= Math.sign(c.v) * 7.5;

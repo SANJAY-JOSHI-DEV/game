@@ -1,0 +1,32 @@
+// The things people fight with, made in code: a bat, a pistol and a rifle of our own design. +y runs up the grip, +z along the barrel, the origin lies in the palm.
+import * as THREE from 'three';
+const M = new THREE.Matrix4(), C = new THREE.Color();
+/** Collects simple solids with their own colours into one mesh. */
+class Kit {
+  constructor() { this.p = []; this.n = []; this.c = []; }
+  put(g, color, { at = [0, 0, 0], turn = [0, 0, 0] } = {}) { g = g.index ? g.toNonIndexed() : g; g.applyMatrix4(M.makeRotationFromEuler(new THREE.Euler(...turn))); g.translate(...at); const a = g.attributes; C.set(color); for (let i = 0; i < a.position.count; i++) { this.p.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i)); this.n.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)); this.c.push(C.r, C.g, C.b); } return this; }
+  /** A box with cut edges: w across, h high, l long. */
+  box(w, h, l, color, o, cut = Math.min(w, h, l) * .16) { const s = new THREE.Shape(), x = w / 2 - cut, y = h / 2 - cut; s.moveTo(-x, -h / 2); s.lineTo(x, -h / 2); s.lineTo(w / 2, -y); s.lineTo(w / 2, y); s.lineTo(x, h / 2); s.lineTo(-x, h / 2); s.lineTo(-w / 2, y); s.lineTo(-w / 2, -y); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: l - cut * 2, bevelEnabled: true, bevelThickness: cut, bevelSize: cut * .6, bevelOffset: -cut * .6, bevelSegments: 1, steps: 1 }); g.translate(0, 0, -l / 2 + cut); return this.put(g, color, o); }
+  rod(r, l, color, o = {}, r2 = r, n = 14) { const g = new THREE.CylinderGeometry(r2, r, l, n); g.rotateX(Math.PI / 2); return this.put(g, color, o); }
+  /** A side view that is given a thickness. */
+  slab(pts, w, color, o, cut = .0025) { const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(-z, y))), g = new THREE.ExtrudeGeometry(s, { depth: w - cut * 2, bevelEnabled: true, bevelThickness: cut, bevelSize: cut, bevelOffset: -cut, bevelSegments: 1, steps: 1 }); g.translate(0, 0, -w / 2 + cut); g.rotateY(-Math.PI / 2); return this.put(g, color, o); }
+  mesh(rough, metal) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.computeBoundingSphere(); return { geometry: g, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal }) }; }
+}
+const STEEL = 0x34383c, DARK = 0x1b1d1f, GRIP = 0x2a2522, EDGE = 0x5c6166, SAND = 0x7d6a4c, WOOD = 0xa87b4a;
+function bat() { const k = new Kit(), g = new THREE.LatheGeometry([[0, -.155], [.024, -.152], [.027, -.142], [.017, -.128], [.0145, -.10], [.0145, .12], [.018, .26], [.027, .42], [.033, .55], [.0335, .66], [.030, .695], [.018, .712], [0, .715]].map(([x, y]) => new THREE.Vector2(x, y)), 16); k.put(g, WOOD); for (let i = 0; i < 9; i++) k.put(new THREE.CylinderGeometry(.0165, .0165, .021, 12), i % 2 ? 0x2d2f33 : 0x3b3e43, { at: [0, -.105 + i * .023, 0], turn: [.06, 0, .05] }); k.put(new THREE.CylinderGeometry(.0342, .0342, .012, 16), 0x7e2f22, { at: [0, .50, 0] }); return k.mesh(.55, .05); }
+function pistol() {
+  const k = new Kit(); k.slab([[-.052, .058], [-.050, .030], [.006, .030], [.020, .034], [.128, .034], [.130, .052], [-.046, .060]], .024, STEEL); k.box(.027, .030, .188, DARK, { at: [0, .069, .042] }); for (let i = 0; i < 6; i++) k.box(.0285, .021, .0032, EDGE, { at: [0, .069, -.044 + i * .0066] }, .0006); k.box(.0282, .010, .045, EDGE, { at: [0, .080, .035] }, .001);
+  k.slab([[-.050, .036], [-.008, .036], [-.016, -.010], [-.024, -.052], [-.070, -.052], [-.062, -.010]], .028, GRIP); for (let i = 0; i < 5; i++) k.box(.0292, .003, .030, DARK, { at: [0, .012 - i * .012, -.034 - i * .0028], turn: [.12, 0, 0] }, .0005); k.box(.026, .008, .050, STEEL, { at: [0, -.055, -.048] });
+  k.slab([[-.006, .032], [.004, .006], [.034, .006], [.044, .032], [.038, .032], [.031, .011], [.007, .011], [.000, .032]], .010, STEEL, {}, .001); k.slab([[.010, .032], [.016, .032], [.020, .014], [.015, .013]], .006, EDGE, {}, .0008); k.rod(.0068, .012, EDGE, { at: [0, .070, .139] }); k.rod(.0045, .004, 0x050505, { at: [0, .070, .1452] }); k.box(.004, .007, .009, EDGE, { at: [0, .087, .128] }, .0006); for (const s of [-1, 1]) k.box(.005, .008, .008, EDGE, { at: [s * .007, .087, -.045] }, .0006); return k.mesh(.42, .62);
+}
+function rifle() {
+  const k = new Kit(); k.box(.040, .060, .230, SAND, { at: [0, .075, .060] }); k.slab([[-.055, .050], [.150, .050], [.150, .030], [.060, .022], [-.040, .026]], .036, STEEL); k.box(.030, .014, .215, DARK, { at: [0, .110, .060] }); for (let i = 0; i < 11; i++) k.box(.032, .006, .008, STEEL, { at: [0, .119, -.030 + i * .018] }, .0006);
+  k.slab([[-.036, .034], [.002, .034], [-.010, -.012], [-.022, -.062], [-.060, -.062], [-.050, -.012]], .028, GRIP); k.slab([[.052, .034], [.112, .034], [.118, -.030], [.140, -.098], [.092, -.112], [.066, -.040]], .024, DARK); for (let i = 0; i < 3; i++) k.box(.026, .004, .040, STEEL, { at: [0, -.020 - i * .022, .095 + i * .006], turn: [.22, 0, 0] }, .0005);
+  k.box(.038, .046, .200, DARK, { at: [0, .078, .272] }); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) k.box(.004, .012, .020, STEEL, { at: [s * .0195, .080, .195 + i * .030] }, .0008); k.rod(.0105, .150, STEEL, { at: [0, .080, .440] }); k.rod(.0145, .048, DARK, { at: [0, .080, .535] }); k.rod(.007, .004, 0x050505, { at: [0, .080, .5605] }); k.box(.006, .034, .010, STEEL, { at: [0, .112, .362] }, .001);
+  k.slab([[-.052, .090], [-.052, .055], [-.150, .046], [-.262, .000], [-.268, .000], [-.268, .100], [-.150, .098]], .030, SAND); k.box(.034, .108, .014, DARK, { at: [0, .050, -.272] }); k.rod(.016, .110, DARK, { at: [0, .146, .045] }, .016); k.rod(.0205, .030, DARK, { at: [0, .146, .104] }, .0205); k.rod(.0170, .003, 0x35506a, { at: [0, .146, .120] }); k.box(.018, .022, .030, STEEL, { at: [0, .126, .040] }); k.slab([[-.002, .032], [.004, .004], [.040, .004], [.050, .030], [.044, .030], [.036, .009], [.008, .009], [.004, .032]], .010, STEEL, {}, .001); k.slab([[.014, .032], [.020, .032], [.024, .012], [.019, .011]], .006, EDGE, {}, .0008); return k.mesh(.5, .45);
+}
+let all = null;
+/** Entries for the table of held things. */
+export const weapons = () => all ||= { bat: bat(), pistol: pistol(), rifle: rifle() };
+/** Where the shot leaves the barrel and where the left hand goes (m, in the weapon's own space). */
+export const MUZZLE = { pistol: [0, .070, .15], rifle: [0, .080, .565] }, SUPPORT = { rifle: [0, .050, .285] };
