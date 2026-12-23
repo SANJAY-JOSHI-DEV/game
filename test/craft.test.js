@@ -5,6 +5,8 @@ import { Host } from '../src/core/host.js';
 import { BLOCKS, KINDS, LEGACY, INFO, Blocks } from '../src/core/blocks.js';
 import { ITEMS, RECIPES, SMELT, FUEL, BLOCK_ITEMS, placed, rule, breakTime, dropOf } from '../src/core/craft/items.js';
 import { add, count, move, empty, tidy } from '../src/core/craft/bag.js';
+import { Room, PROTOCOL } from '../src/core/room.js';
+import { Remote } from '../src/app/remote.js';
 
 /** A person on a level spot of their own land, with a wide claim around them. */
 function fresh(host) {
@@ -136,4 +138,25 @@ test('bag, chests, drops, worn tools and bag-block marks survive a save; an old 
   assert.deepEqual(D.bagOf(p).s[1], ['pick_stone', 1, 17]); assert.deepEqual(D.bagOf(p).s[0], ['chest', 1]); assert.equal(S.blocks.get(x, y, z).i, 1); assert.equal(D.boxes.get(`${x},${y},${z}`).s[0][1], 7); assert.equal(D.drops.size, 1); S.step(); assert.equal(D.boxes.size, C.boxes.size, 'village chests are not doubled');
   const old = JSON.parse(JSON.stringify(h.save())); delete old.world.sys; old.world.blocks = [[0, [0, 2, 0]]]; const o = new Host({ save: old, bots: 0, cars: false }); o.sim.step(); assert.ok(o.sim.blocks.size >= 1); assert.equal(o.sim.get(j.id).inv.wood, r.inv.wood);
   assert.ok(!JSON.stringify(C.share()).includes('pick_stone'), 'bags stay private');
+});
+
+// The same two-phone harness as test/room.test.js.
+/** `lag` is the one-way delay in steps. */
+function world({ bots = 0, lag = 3, save } = {}) {
+  let n = 0; const W = { tick: 0, line: [], socks: new Map(), bytes: 0, drop: false, save }; const later = f => W.line.push([W.tick + lag, f]);
+  W.boot = () => { W.room = new Room({ save: W.save, bots, token: () => 'tok' + ++n, send: (s, t) => { W.bytes += t.length; const k = W.socks.get(s); later(() => k?.readyState === 1 && k.onmessage({ data: t })); }, close: (s, why) => { const k = W.socks.get(s); W.socks.delete(s); later(() => { if (k && k.readyState !== 3) { k.readyState = 3; k.onclose?.({ reason: why }); } }); } }); }; W.boot();
+  globalThis.location = { origin: 'http://test' }; let id = 0;
+  globalThis.WebSocket = class { constructor(url) { this.url = url; this.readyState = 0; this.id = 's' + ++id; W.socks.set(this.id, this); later(() => { this.readyState = 1; this.onopen(); }); } send(t) { later(() => { if (W.socks.get(this.id) !== this) return; const m = JSON.parse(t); if (m.t === 'open') W.room.open(this.id, m); else W.room.message(this.id, m); }); } close() { this.readyState = 3; W.cut(this.id); } };
+  W.cut = s => { W.socks.delete(s); W.room.leave(s); }; W.phones = [];
+  W.run = (sec, f) => { for (let i = 0; i < Math.round(sec / STEP); i++) { f?.(i); for (const p of W.phones) if (p.sim) p.step(); W.tick++; const now = W.line.filter(l => l[0] <= W.tick); W.line = W.line.filter(l => l[0] > W.tick); for (const l of now) l[1](); W.room.step(); for (const p of W.phones) (p.ev ||= []).push(...(p.sim?.drain() || [])); } };
+  W.phone = async (name, store = new Map(), spot) => { const p = new Remote('123456', { get: k => store.get(k) ?? null, set: (k, v) => store.set(k, v) }), s = p.start(); p.keep = store; W.phones.push(p); W.run(.5); await s; const j = p.join('local', { name, color: 2, look: { person: 1 }, spot }); W.run(.5); p.joinedAs = await j; return p; }; return W;
+}
+
+test('in a room the server decides: phones see placed and broken blocks, only their own bag, and survival only', async t => {
+  const W = world(), a = await W.phone('Asha'), b = await W.phone('Ben'); t.after(() => { a.leave(); b.leave(); });
+  const s = W.room.sim, C = s.sys.craft, r = s.get(a.id); s.land.disc(r.id, r.x, r.z, 8, () => true); const x = Math.floor(r.x) + 2, z = Math.floor(r.z), y = floor(s, x, z); C.bagOf(r).s[0] = ['planks', 3]; C.bagOf(r).v++; W.run(1);
+  const mine = a.sim.sys.craft.bagOf(a.sim.get(a.id)); assert.deepEqual(mine.s[0], ['planks', 3]); assert.ok(!b.sim.sys.craft.bagOf(b.sim.get(a.id)).s.some(Boolean), 'not the friend\'s business');
+  assert.ok(a.message('local', { t: 'c_place', x, y, z, i: 0, f: 0 }).ok); W.run(1); assert.equal(b.sim.blocks.get(x, y, z)?.t, 'planks'); assert.equal(a.sim.sys.craft.bagOf(a.sim.get(a.id)).s[0][1], 2);
+  a.message('local', { t: 'c_mode', on: true }); W.run(.5); assert.equal(C.bagOf(r).creative, false, 'no creative in a room');
+  for (let i = 0; i < 90 && s.blocks.get(x, y, z); i++) { a.message('local', { t: 'c_dig', x, y, z, i: 1 }); W.run(.12); } W.run(1); assert.ok(!b.sim.blocks.get(x, y, z) && !a.sim.blocks.get(x, y, z)); assert.ok(a.ev.some(e => e.type === 'c_drop'), 'phones hear about the drop');
 });
