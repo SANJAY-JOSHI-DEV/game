@@ -107,3 +107,9 @@ button.net{font-size:calc(12px*var(--tx))}
 #partList .chip small{font-size:calc(10.5px*var(--tx));opacity:.75;white-space:nowrap}#partList .chip[aria-pressed="true"]{border-color:var(--hot,#eea740)}
 @media (orientation:landscape){#partBar{top:calc(var(--t) + 56px);width:min(380px,calc(100vw - 330px));min-width:240px}}
 @media (orientation:portrait){#partBar,:root.left #partBar{left:calc(var(--l) + 60px);right:8px;width:auto;max-width:360px;transform:none}:root.left #partBar{left:auto;right:calc(var(--r) + 60px);width:min(360px,calc(100vw - 74px))}}
+@media (orientation:portrait) and (max-height:600px){:root .ctools{display:grid;grid-template-columns:auto auto;width:max-content}}
+/* wood and stone: one card for every block */
+.cpurse{display:flex;gap:8px;margin:0 0 10px}.cpurse span{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:9px;background:rgba(255,255,255,.06);font-weight:600}.cpurse svg{width:18px;height:18px}
+.cstock{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.cpick{display:grid;justify-items:center;gap:3px;min-height:92px;padding:9px 6px 8px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.045);text-align:center;line-height:1.2}.cpick b{font-size:calc(14px*var(--tx))}.cpick small{font-size:calc(12px*var(--tx));opacity:.72}
+.cpick[aria-pressed=true]{border-color:#f0a73a;background:rgba(240,167,58,.16)}.cpick.short{opacity:.45}
