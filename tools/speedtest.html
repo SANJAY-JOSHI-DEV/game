@@ -12,19 +12,30 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
 .run #bar{display:block}#bar i{display:block;height:4px;margin-top:8px;background:#d8b45a;width:0}
 h1{font-size:20px;margin:0 0 6px}p{margin:6px 0;max-width:38em}button{font:600 17px system-ui;padding:12px 26px;border:0;border-radius:6px;background:#d8b45a;color:#14160f;margin:8px 0}
 table{border-collapse:collapse;width:100%;max-width:560px;font-size:13px;font-variant-numeric:tabular-nums}th,td{padding:3px 6px;border-bottom:1px solid #ffffff1f;text-align:right}th:first-child,td:first-child{text-align:left}th{font-weight:600;color:#c9c5b2}
-tr.b td{font-weight:700}tr.top td{color:#ffcf5e}small{color:#c9c5b2;display:block;max-width:560px;margin-top:6px}
+tr.b td{font-weight:700}table{margin-bottom:4px}tr.top td{color:#ffcf5e}small{color:#c9c5b2;display:block;max-width:560px;margin-top:6px}
 </style></head><body>
 <div id="cover"><div id="intro"><h1>Kabza Kar speed test</h1><p>Loads the game, then plays the same view for about a minute and switches one thing off at a time.</p><p>Close other apps, take the phone off the charger and do not touch the screen while it runs. Then send a screenshot of the table. Your world and settings are not changed.</p><button id="go">Start</button><p id="msg" role="status"></p></div><div id="res"></div><div id="bar"><span id="now"></span><i id="fill"></i></div></div>
 <script type="module">
 const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), q = Q.get('q') || 'high', quick = Q.has('quick'), sleep = ms => new Promise(r => setTimeout(r, ms)), rows = [];
 let W, K, frames = 0;
-/** One frame of the game. The shadow map is drawn again every time, as it is while you walk. */
-const frame = dt => { K.view.sh.force = true; const t = performance.now(); K.frame(dt); frames++; return performance.now() - t; };
+/** Time spent in each part of the script, added up over one measurement. Bots think inside the simulation step, so their time is also counted on its own. */
+const T = { sim: 0, bots: 0, draw: 0, hud: 0 };
+const timed = (o, n, k) => { const f = o[n]; let deep = 0; o[n] = function (...a) { if (k !== 'bots' && deep) return f.apply(this, a); deep++; const t = performance.now(); try { return f.apply(this, a); } finally { T[k] += performance.now() - t; deep--; } }; };
+function instrument() {
+  timed(K.host, 'step', 'sim'); for (const r of K.sim.players.values()) if (r.bot) timed(r.bot, 'step', 'bots');
+  // drawing: matrices, going through the scene, shadows, mirror and picture, all counted once
+  const R = K.view.renderer, S = K.view.scene; let deep = 0; for (const [o, n] of [[R, 'render'], [S, 'updateMatrixWorld']]) { const f = o[n]; o[n] = function (...a) { if (deep++) try { return f.apply(this, a); } finally { deep--; } const t = performance.now(); try { return f.apply(this, a); } finally { T.draw += performance.now() - t; deep--; } }; }
+  timed(K.ui, 'update', 'hud'); timed(K.ui, 'hint', 'hud');
+}
+/** One frame of the game. Shadows are drawn as often as while walking (every second frame at 60 a second), not held still as for somebody standing. */
+const frame = dt => { K.view.sh.cx = NaN; const t = performance.now(); K.frame(dt); frames++; return performance.now() - t; };
+/** Average without the slowest and fastest tenth: frames with and without the shadow map both count. */
+const mean = l => { const s = [...l].sort((a, b) => a - b), c = s.length / 10 | 0, m = s.slice(c, s.length - c); return m.reduce((a, b) => a + b, 0) / (m.length || 1); };
 const med = l => { const s = [...l].sort((a, b) => a - b); return s[s.length >> 1] || 0; };
 /** Real speed: frames as the screen shows them. */
 const real = ms => new Promise(ok => { const t = []; let end = 0; const f = now => { end ||= now + ms; t.push(now); frame(1 / 60); if (now < end) W.requestAnimationFrame(f); else ok(1000 * (t.length - 1) / (t[t.length - 1] - t[0])); }; W.requestAnimationFrame(f); });
 /** Work in one frame: script, and script plus graphics chip, waiting until every pixel is finished. */
-const work = async ms => { const g = K.view.gl, px = new W.Uint8Array(4), S = [], A = [], end = performance.now() + ms; do { const t = performance.now(), s = frame(1 / 60); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); A.push(performance.now() - t); S.push(s); if (A.length % 6 === 0) await sleep(0); } while (performance.now() < end || A.length < (quick ? 1 : 4)); K.view.renderer.setRenderTarget(null); return [med(S), med(A)]; };
+const work = async ms => { const g = K.view.gl, px = new W.Uint8Array(4), S = [], A = [], end = performance.now() + ms; for (const k in T) T[k] = 0; do { const t = performance.now(), s = frame(1 / 60); g.bindFramebuffer(g.FRAMEBUFFER, null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); A.push(performance.now() - t); S.push(s); if (A.length % 6 === 0) await sleep(0); } while (performance.now() < end || A.length < (quick ? 2 : 8)); K.view.renderer.setRenderTarget(null); const part = {}; for (const k in T) part[k] = T[k] / S.length; return [mean(S), mean(A), part]; };
 const wait = async n => { for (let i = 0; i < n; i++) { frame(1 / 60); await new Promise(r => W.requestAnimationFrame(r)); } };
 const set = (k, v) => { const was = K.set.get(k); return { on: () => K.set.set(k, v, true), off: () => K.set.set(k, was, true) }; }, hide = f => ({ on: () => f().forEach(m => { m.visible = false; }), off: () => f().forEach(m => { m.visible = true; }) }), all = (...l) => ({ on: () => l.forEach(x => x.on()), off: () => l.forEach(x => x.off()) });
 const scale = k => ({ on: () => { K.view.scale = k; K.view.resize(); }, off: () => { K.view.scale = 1; K.view.resize(); } });
@@ -37,21 +48,34 @@ const tests = () => [
   ['Animals, people simple', set('chars', 'low')], ['Texture filter 1x', set('aniso', 1)],
   ['Buttons and map hidden', { on: () => { K.ui.hud.style.display = 'none'; }, off: () => { K.ui.hud.style.display = ''; } }],
 ];
-async function measure(name, t) { $('now').textContent = name; await t?.on(); await wait(quick ? 1 : 14); const w = await work(quick ? 1 : 800), fps = await real(quick ? 1 : 1100); t?.off(); rows.push({ name, fps, s: w[0], ms: w[1] }); return rows[rows.length - 1]; }
+async function measure(name, t) { $('now').textContent = name; await t?.on(); await wait(quick ? 1 : 10); const w = await work(quick ? 1 : 600), fps = await real(quick ? 1 : 900); t?.off(); rows.push({ name, fps, s: w[0], ms: w[1], part: w[2] }); return rows[rows.length - 1]; }
+/** Version and a fingerprint of the files actually served, so that two photographs can be told apart. */
+async function version() { const get = async p => { try { const r = await fetch(p, { cache: 'no-store' }); return r.ok ? await r.text() : ''; } catch { return ''; } }, [a, b] = await Promise.all([get('../package.json'), get('../sw.js')]); let h = 2166136261; for (const c of b) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return `${/"version": *"([^"]+)"/.exec(a)?.[1] || '?'}, build ${(h >>> 0).toString(16).padStart(8, '0')}`; }
 async function run() {
-  $('go').disabled = true; $('msg').textContent = 'Loading the game…'; const f = document.createElement('iframe'); f.allow = 'fullscreen'; f.src = `../index.html?debug&new&t=noon&w=clear&q=${q}`; document.body.prepend(f); W = f.contentWindow;
+  const started = performance.now(); $('go').disabled = true; $('msg').textContent = 'Loading the game…'; const f = document.createElement('iframe'); f.allow = 'fullscreen'; f.src = `../index.html?debug&new&t=noon&w=clear&q=${q}`; document.body.prepend(f); W = f.contentWindow;
   const t0 = performance.now(); let shut = false; while (!W.K) { if (!shut && W.Storage && W.location.href !== 'about:blank') { shut = true; W.Storage.prototype.setItem = W.Storage.prototype.removeItem = () => {}; } if (performance.now() - t0 > 180000) throw new Error('The game did not start.'); await sleep(shut ? 60 : 0); }
   const load = (performance.now() - t0) / 1000; K = W.K; K.set.ease = 0; K.set.fresh?.(); K.view.apply(['all']); if (!shut) throw new Error('Storage could not be protected.'); K.saves.set = async () => true; K.saves.del = async () => true; K.S.manual = true; K.set.set('adapt', false, true); K.set.set('stats', 'off', true); K.sound.play = () => {}; K.api.join(K.api.starters()[0]);
-  $('cover').className = 'run'; for (let i = 0; i < (quick ? 3 : 60); i++) { frame(1 / 30); await sleep(quick ? 0 : 16); } await K.view.animals.ready; await wait(quick ? 3 : 60);
-  // the same view for everyone: half way between looking along the ground and into the trees
-  const hz = await new Promise(ok => { const t = []; const g = n => { t.push(n); if (t.length < 40) W.requestAnimationFrame(g); else ok(1000 / med(t.slice(1).map((v, i) => v - t[i]))); }; W.requestAnimationFrame(g); });
-  const i = K.view.renderer.info.render, size = `${K.view.W}×${K.view.H}`, calls = i.calls, tri = i.triangles, L = tests(), n = L.length + 5; let k = 0; const go = async (...a) => { const r = await measure(...a); $('fill').style.width = 100 * ++k / n + '%'; return r; };
-  const a = await go('Everything on'), base = [[0, a]]; for (const [i, t] of L.entries()) { const r = await go(...t); r.i = i; if (i % 6 === 5) { const b = await go('again'); rows.pop(); base.push([i + .5, b]); } } const z = await go('Everything on, at the end'); base.push([L.length, z]);
-  await go('Preset Low', { on: async () => { K.set.set('preset', 'low', true); do await sleep(100); while (K.view.loading); }, off() {} });
-  const at = x => { let j = 0; while (j < base.length - 2 && base[j + 1][0] < x) j++; const [p, u] = base[j], [r, v] = base[j + 1], f = Math.min(1, Math.max(0, (x - p) / (r - p))); return u.ms + (v.ms - u.ms) * f; };
-  for (const r of rows) if (r.i !== undefined) r.save = at(r.i) - r.ms; const best = [...rows].filter(r => r.save > 0).sort((p, q) => q.save - p.save).slice(0, 4);
-  $('cover').className = ''; $('intro').remove(); f.remove(); const td = r => `<tr class="${r.save === undefined ? 'b' : best.includes(r) ? 'top' : ''}"><td>${r.name}</td><td>${r.fps.toFixed(0)}</td><td>${r.ms.toFixed(1)}</td><td>${r.s.toFixed(1)}</td><td>${r.save === undefined ? '' : (r.save >= 0 ? '−' : '+') + Math.abs(r.save).toFixed(1)}</td></tr>`;
-  $('res').innerHTML = `<h1>Speed test: ${q}</h1><table><tr><th>Switched off</th><th>FPS</th><th>ms total</th><th>ms script</th><th>change</th></tr>${rows.map(td).join('')}</table><small>${K.view.gpu.replace(/[<>&]/g, '')}. Screen ${innerWidth}×${innerHeight} at ${(devicePixelRatio || 1).toFixed(2)}, ${hz.toFixed(0)} Hz. Picture ${size}, ${calls} draw calls, ${(tri / 1000).toFixed(0)}k triangles. Loaded in ${load.toFixed(1)} s. ${frames} frames.</small><small>FPS cannot be higher than the screen's ${hz.toFixed(0)}. "ms total" is script plus graphics chip for one frame, waiting for the last pixel: 16.7 or less is needed for 60 FPS, 10 for 100. "change" is what the frame gets shorter; the four biggest are marked.</small>`;
+  $('cover').className = 'run'; for (let i = 0; i < (quick ? 3 : 30); i++) { frame(1 / 30); await sleep(quick ? 0 : 16); } await K.view.animals.ready;
+  // the same place and direction on every run and every phone
+  const spot = K.api.starters()[0], me = K.me, y = K.sim.g.at(spot.x, spot.z); Object.assign(me, { x: spot.x, z: spot.z, y, px: spot.x, pz: spot.z, py: y, speed: 0 }); K.cam.yaw = .6; K.cam.pitch = .22; K.cam.first = true; instrument(); await wait(quick ? 3 : 40);
+  const hz = await new Promise(ok => { const t = []; const g = n => { t.push(n); if (t.length < 30) W.requestAnimationFrame(g); else ok(1000 / med(t.slice(1).map((v, i) => v - t[i]))); }; W.requestAnimationFrame(g); });
+  const i = K.view.renderer.info.render, size = `${K.view.W}×${K.view.H}`, calls = i.calls, tri = i.triangles, L = tests(), n = L.length + 8; let k = 0; const go = async (...a) => { const r = await measure(...a); $('fill').style.width = Math.min(100, 100 * ++k / n) + '%'; return r; };
+  // everything on is measured again after every third test; the tests in between are compared with the two around them
+  const base = [], again = async x => { const r = await go('Everything on'); rows.pop(); base.push([x, r]); }, skipped = []; await again(-.5);
+  for (const [j, t] of L.entries()) { if (performance.now() - started > 62000) { skipped.push(t[0]); continue; } (await go(...t)).i = j; if (j % 3 === 2 || j === L.length - 1) await again(j + .5); }
+  if (base.length < 2) await again(L.length);
+  let low = null; if (performance.now() - started < 64000) low = await go('Preset Low', { on: async () => { K.set.set('preset', 'low', true); const t = performance.now(); do await sleep(100); while (K.view.loading && performance.now() - t < 3000); }, off() {} });
+  const at = (x, key) => { let j = 0; while (j < base.length - 2 && base[j + 1][0] < x) j++; const [p, u] = base[j], [r, v] = base[j + 1], f = Math.min(1, Math.max(0, (x - p) / (r - p))); return u[key] + (v[key] - u[key]) * f; };
+  const range = key => { const l = base.map(b => b[1][key]); return [Math.min(...l), Math.max(...l), l.reduce((a, b) => a + b, 0) / l.length]; }, ms = range('ms'), sc = range('s'), fp = range('fps'), spread = ms[1] - ms[0];
+  for (const r of rows) if (r.i !== undefined) r.save = at(r.i, 'ms') - r.ms; if (low) low.save = ms[2] - low.ms; const best = [...rows].filter(r => r.save > spread).sort((p, q) => q.save - p.save).slice(0, 4);
+  const take = Math.round((performance.now() - started) / 1000), ver = await version(); $('cover').className = ''; $('intro').remove(); f.remove();
+  const change = r => r.save === undefined ? '' : Math.abs(r.save) <= spread ? '≈' : (r.save > 0 ? '−' : '+') + Math.abs(r.save).toFixed(1);
+  const td = r => `<tr class="${best.includes(r) ? 'top' : ''}"><td>${r.name}</td><td>${r.fps.toFixed(0)}</td><td>${r.ms.toFixed(1)}</td><td>${r.s.toFixed(1)}</td><td>${change(r)}</td></tr>`;
+  const bt = `<tr class="b"><td>Everything on (${base.length}×)</td><td>${fp[2].toFixed(0)}</td><td>${ms[2].toFixed(1)}</td><td>${sc[2].toFixed(1)}</td><td></td></tr><tr><td>its spread</td><td>${fp[0].toFixed(0)}–${fp[1].toFixed(0)}</td><td>${ms[0].toFixed(1)}–${ms[1].toFixed(1)}</td><td>${sc[0].toFixed(1)}–${sc[1].toFixed(1)}</td><td>±${spread.toFixed(1)}</td></tr>`;
+  const parts = p => [p.sim - p.bots, p.bots, p.draw, p.hud], avg = key => base.reduce((a, b) => a + b[1].part[key], 0) / base.length, B = { sim: avg('sim'), bots: avg('bots'), draw: avg('draw'), hud: avg('hud') };
+  const split = (name, p, total) => { const v = parts(p); return `<tr><td>${name}</td>${[...v, Math.max(0, total - p.sim - p.draw - p.hud)].map(x => `<td>${x.toFixed(1)}</td>`).join('')}</tr>`; };
+  $('res').innerHTML = `<h1>Speed test: ${q}</h1><p>Version ${ver.replace(/[<>&]/g, '')}</p><table><tr><th>Switched off</th><th>FPS</th><th>ms total</th><th>ms script</th><th>change</th></tr>${bt}${rows.map(td).join('')}</table><small>≈ means the difference is smaller than the spread of “Everything on” and says nothing.${skipped.length ? ` Not measured, time ran out: ${skipped.join(', ')}.` : ''}</small>
+<h1>Script, ms per frame</h1><table><tr><th></th><th>world</th><th>bots</th><th>drawing</th><th>text on screen</th><th>rest</th></tr>${split(q, B, sc[2])}${low ? split('Low', low.part, low.s) : ''}</table><small>${K.view.gpu.replace(/[<>&]/g, '')}. Screen ${innerWidth}×${innerHeight} at ${(devicePixelRatio || 1).toFixed(2)}, ${hz.toFixed(0)} Hz. Picture ${size}, ${calls} draw calls, ${(tri / 1000).toFixed(0)}k triangles. Took ${take} s.</small>`;
   window.done = rows;
 }
 $('go').onclick = () => run().catch(e => { console.error(e); $('cover').className = ''; $('msg') && ($('msg').textContent = `The test stopped: ${e.message}`); });

@@ -2,7 +2,7 @@
 
 `node tools/speed.mjs [stand,run,drive,village,bots,fight] [--sec=30] [--profile] [--alloc] [--worst]` measures one frame's script (drawing calls are
 switched off). There is no phone here and the browser draws in software, so **none of this is a phone frame rate**. For that, open
-`tools/speedtest.html` on the phone: it runs about 40 s, turns each expensive thing off in turn and shows a table to photograph.
+`tools/speedtest.html` on the phone: it takes at most about 70 s, turns each expensive thing off in turn (in a fixed place, with "everything on" measured again after every third one) and shows a table to photograph: version, spread, and script split into world, bots, drawing and text.
 
 ## Before and after
 
@@ -31,6 +31,19 @@ Processor time per frame in ms and garbage, two runs of 15 s each (final version
 So script time did **not** change by more than the noise; draws, triangles and garbage did.
 
 A setting eased in play (one run each): shaders built 10 before, 1 after; worst following frame 168 ms before, 42 ms after.
+
+## Script, second round
+
+Profile of run, bots and drive: drawing submission in three.js is most of a frame (about 4 of 6 ms here), object matrices 0.4-0.9 ms,
+view updates about 1 ms, simulation and bots about 0.3 ms, text on screen next to nothing. So bots and HUD were left alone.
+
+Changed: object matrices are computed once a frame (not again for the mirror), parked cars and animals that wait their turn are not
+composed again, and drawing does not walk through animal bones. Counted in one standing view with 16 animals and 8 cars:
+`updateMatrix` calls a frame 1362 -> 614, matrix products 1743 -> 1014, one walk over the scene 0.058 -> 0.030 ms.
+
+Frame processor time, ms (two 10 s runs each, machine shared, load about 10): run 5.7, 4.7 -> 4.1, 5.3; bots 5.1, 4.5 -> 4.0, 5.1;
+drive 4.7, 4.2 -> 4.1, 4.3. **The gain (about 0.3 ms on average) is smaller than the spread between runs.** Script is still far above
+what a clearly higher frame rate needs; that would take fewer draws (merging car and animal parts), not attempted.
 
 ## Not reached
 
