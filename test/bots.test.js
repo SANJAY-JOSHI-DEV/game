@@ -6,6 +6,9 @@ import { STEP } from '../src/core/sim.js';
 import { isNew } from '../src/core/bots/social.js';
 import { DESIGNS } from '../src/core/bots/designs.js';
 import { sees } from '../src/core/combat/space.js';
+import { raid } from '../src/core/bots/land.js';
+import { takeOver } from '../src/core/bots/holding.js';
+import { HOLDS } from '../src/core/holds.js';
 import { hunt } from '../src/core/bots/hunt.js';
 import { alive } from '../src/core/wild.js';
 
@@ -67,6 +70,34 @@ test('with a bow in hand a bot stalks an animal, brings it down with arrows and 
   const h = new Host({ bots: 1, cars: false }), s = h.sim, b = s.list[0]; run(h, 2); const p = s.sys.combat.of(b); p.guns = { fists: 1, bat: 1, bow: [1, 30] };
   const c = [...s.wild.all].filter(c => c.k === 'stag' && alive(c)).sort((x, y) => Math.hypot(x.x - b.x, x.z - b.z) - Math.hypot(y.x - b.x, y.z - b.z))[0]; put(s, b, c.x, c.z - 14); b.bot.set('hunt', hunt, 150);
   const ev = run(h, 80, () => { b.food = 20; }); assert.ok(ev.some(e => e.type === 'arrow'), 'arrows fly'); assert.ok((b.score.hunted || 0) >= 1, `${b.bot.say} ${b.bot.goal?.type}`); assert.ok(s.sys.craft.bagOf(b).s.some(q => q && q[0] === 'hide'), 'hide in the bag');
+});
+/** A person and one raiding bot on open ground, the person with a patch of land of their own. */
+function neighbours(bots = 1) {
+  const h = new Host({ bots, cars: false }), j = h.join('a', { name: 'Asha' }), s = h.sim, a = s.get(j.id), list = s.list.filter(r => r.bot); run(h, 2);
+  for (const r of list) { r.bot.k.raid = 1; r.bot.drop(); r.bot.wait = 1e9; } return { h, s, a, list, b: list[0] };
+}
+const patch = (s, a, b) => { s.land.disc(a.id, b.home.x + 40, b.home.z, 18, () => true); put(s, a, a.home.x, a.home.z); };
+test('a raid on land is announced first, weapon out, and never falls on a newcomer', () => {
+  const { h, s, a, b } = neighbours(); patch(s, a, b); b.bot.about(a.id).first = s.time; b.bot.wait = 0; b.bot.set('raid', raid, 150); run(h, 4); assert.equal(b.contest, null); assert.notEqual(b.bot.say, 'Contesting land', 'left alone');
+  b.bot.about(a.id).first = s.time - 601; b.bot.drop(); b.bot.set('raid', raid, 150); let said = 0, began = 0;
+  run(h, 90, () => { if (b.bot.talk.some(e => e.key === 'warnRaid')) said ||= s.time; if (b.contest && !began) { began = s.time; assert.ok(s.sys.combat.of(b).w, 'weapon in hand'); } }); assert.ok(said, `warned ${b.bot.say} ${b.bot.goal?.type} ${b.x | 0},${b.z | 0} ${s.land.get(b.x, b.z)} ${s.land.areaOf(a.id)}`); assert.ok(began - said >= 15, `${began - said} s of warning`);
+});
+test('a raider walks to a rival place, warns and starts taking it', () => {
+  const { h, s, a, b } = neighbours(); const p = [...HOLDS].sort((x, y) => Math.hypot(x.x - b.x, x.z - b.z) - Math.hypot(y.x - b.x, y.z - b.z))[0]; s.sys.holds.give(p, a); put(s, a, a.home.x, a.home.z); b.bot.about(a.id).first = s.time - 601;
+  for (const q of HOLDS) if (q !== p) b.bot.bad.set(q.id, 1e9); put(s, b, p.flag[0] + 6, p.flag[1]); b.bot.wait = 0; b.bot.set('take', takeOver, 300); let warned = false, armed = false;
+  run(h, 60, () => { warned ||= b.bot.talk[0]?.key === 'warnRaid'; armed ||= !!s.sys.combat.of(b).w && s.sys.holds.of(p.id).by === b.id; }); assert.ok(warned && armed, `${warned} ${armed} ${b.bot.say}`); assert.equal(s.sys.holds.owner(p.id), b.id);
+});
+test('under fire a bot moves sideways and gets behind a wall', () => {
+  const { h, s, a, b } = neighbours(), [x, z] = open(s, 18); put(s, a, x, z); put(s, b, x, z + 14); b.bot.wait = 0;
+  for (let i = 3; i <= 5; i++) for (let k = 0; k < 3; k++) s.blocks.set(Math.floor(x) + i, Math.floor(s.g.raw(x + i, z + 12)) + k, Math.floor(z) + 12, { t: 'stone', o: 0, h: 0 });
+  b.bot.start(b, s, a, 60); let side = 0, hidden = 0, px = b.x;
+  run(h, 30, i => { const C = s.sys.combat; C.of(a).hp = 100; C.of(a).safe = 0; C.of(b).hp = 90; a.food = b.food = 20; if (i % 75 === 30) C.fight.hurt(b, 5, a, {}); side += Math.abs(b.x - px); px = b.x; if (!sees(s, a, b)) hidden++; });
+  assert.ok(side > 6, `${side.toFixed(1)} m sideways`); assert.ok(b.bot.ducked >= 1 && hidden > 30, `ducked ${b.bot.ducked}, out of sight ${hidden} steps`);
+});
+test('beaten off, a raider fetches a friend and both come back', () => {
+  const { h, s, a, list: [b, f] } = neighbours(2), [x, z] = open(s, 18); put(s, a, x, z); put(s, b, x, z + 14); put(s, f, x + 25, z + 30); b.bot.wait = f.bot.wait = 0; b.bot.about(a.id).first = s.time - 601; f.bot.k.social = 1; b.bot.rnd = () => .1;
+  b.bot.start(b, s, a, 60); s.sys.combat.of(b).hp = 15; let came = false;
+  run(h, 60, () => { const C = s.sys.combat; C.of(a).hp = 100; C.of(a).safe = 0; a.food = b.food = f.food = 20; came ||= f.bot.foe === a.id; }); assert.ok(came, `${b.bot.say} ${f.bot.say}`);
 });
 test('a newcomer is left alone for ten minutes', () => {
   const h = new Host({ bots: 2, cars: false }), j = h.join('a', { name: 'Asha' }), s = h.sim, a = s.get(j.id), b = s.list.find(r => r.bot); run(h, 2); assert.ok(isNew(b.bot, a)); b.bot.about(a.id).first = s.time - 601; assert.ok(!isNew(b.bot, a));

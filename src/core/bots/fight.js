@@ -21,14 +21,18 @@ export function* cover(b, foe) {
 function sideStep(b, ang, m) { const { r, sim } = b, x = r.x + Math.sin(ang) * 1.2, z = r.z + Math.cos(ang) * 1.2; if (footing(sim, r, x, z, r.y, .6) === null) return false; r.want.a = wrap(ang); r.want.m = m; r.want.s = false; return true; }
 export function disarm(b) { const p = sure(b); if (p.aim) b.cmd('aim', { f: null }); if (p.w) b.cmd('weapon', { w: null }); stop(b.r); b.foe = null; b.r.alarm = null; }
 export function* fight(b, g) {
-  const { r, sim } = b, C = sim.sys.combat; b.say = 'Fighting'; const skill = b.skill; let seen = false, seeAt = 0, next = 0, strafe = b.rnd() < .5 ? 1 : -1, turnAt = 0, last = sim.get(g.who) ? [sim.get(g.who).x, sim.get(g.who).z] : null, lostAt = sim.time, wasHp = sure(b).hp;
+  const { r, sim } = b, C = sim.sys.combat; b.say = 'Fighting'; const skill = b.skill; let seen = false, seeAt = 0, next = 0, strafe = b.rnd() < .5 ? 1 : -1, turnAt = 0, last = sim.get(g.who) ? [sim.get(g.who).x, sim.get(g.who).z] : null, lostAt = sim.time, wasHp = sure(b).hp, duck = 0;
   while (true) {
     const p = sim.get(g.who), q = sure(b); if (!p?.online || p.ko || sim.time > g.until || C.of(p).safe > sim.time || sim.friend(p.id, r.id)) break; const d = Math.hypot(p.x - r.x, p.z - r.z), a = Math.atan2(p.x - r.x, p.z - r.z); if (d > 80) break;
     if (q.hp < 24 + (1 - skill) * 14) { g.type = 'retreat'; yield* retreat(b, p); return; }
     if (sim.tick % 6 === r.id % 6) { const now = d < 60 && sees(sim, r, p); if (now && !seen) seeAt = sim.time + .85 - .6 * skill + b.rnd() * .3; seen = now; if (seen) { last = [p.x, p.z]; lostAt = sim.time; } }
     // a dive now and then when shot at
-    if (q.hp < wasHp && d > 6 && b.rnd() < skill * .35) { b.cmd('roll', { a: a + strafe * 1.57 }); } wasHp = q.hp;
+    if (q.hp < wasHp && d > 6 && b.rnd() < skill * .35) { b.cmd('roll', { a: a + strafe * 1.57 }); } const stung = q.hp < wasHp; wasHp = q.hp;
     const gun = gunFor(b), melee = !gun || d < 3.2;
+    // shot at with a gun in hand: get behind something for a moment, then come out again
+    if (stung && !melee && d > 6 && sim.time > duck && b.rnd() < .35 + skill * .5) {
+      duck = sim.time + 6; if (q.aim) b.cmd('aim', { f: null }); const c = yield* cover(b, p); if (c) { b.ducked = (b.ducked || 0) + 1; yield* walk(b, c[0], c[1], .7, 'run', 4); b.cmd('reload'); yield* pause(b, .7 + b.rnd() * (1.6 - skill), [p.x, p.z]); seen = false; lostAt = sim.time; } continue;
+    }
     if (melee) {
       if (q.aim) b.cmd('aim', { f: null }); draw(b, b.k.raid > .2 || b.k.build > 1 ? 'bat' : 'fists'); const W = WEAPONS[q.w || 'fists'];
       if (d < (W.range || 1.5) - .1) { stop(r); face(r, p.x, p.z, .4); r.face2 = a; r.turnT = sim.time + .3; if (sim.time > next) { next = sim.time + .65 + b.rnd() * .7 + (1 - skill) * .3; b.cmd('attack', { a: a + (b.rnd() - .5) * (1 - skill), id: p.id }); } }
