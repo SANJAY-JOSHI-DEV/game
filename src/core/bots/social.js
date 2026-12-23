@@ -1,7 +1,7 @@
 // Talking: what a bot remembers about people, how it answers, and when it says something on its own.
 import { STEP } from '../sim.js';
 import { intent, isHindi, line, findPlace, taskWord, areaText, TALKS } from '../chat.js';
-export const hour = sim => ((sim.time / 120) + 8.4) % 24;
+export const hour = sim => sim.hour();
 /** A real player is close enough to hear. */
 export const audience = (sim, r, R = 30) => { for (const p of sim.players.values()) if (!p.bot && p.online && Math.hypot(p.x - r.x, p.z - r.z) < R) return p; return null; };
 /** A person in their first ten minutes: left in peace unless they start something. */

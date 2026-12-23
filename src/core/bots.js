@@ -10,6 +10,7 @@ import { Walker, stop, face } from './bots/move.js';
 import { choose } from './bots/needs.js';
 import { fight, defend, disarm } from './bots/fight.js';
 import { follow } from './bots/life.js';
+import { nibble } from './bots/survive.js';
 import { DESIGNS } from './bots/designs.js';
 export const BOT_NAMES = ['Rowan', 'Isla', 'Kestrel', 'Bram', 'Juniper', 'Orin', 'Sable', 'Wren', 'Tamsin', 'Flint', 'Maren', 'Aldo'];
 /** How urgent a kind of task is; only something more urgent breaks into it. */
@@ -50,7 +51,7 @@ export class Bot {
     else if (r.car && g?.type !== 'drive') { r.want.th = 0; this.cmd('exit'); }
   }
   step(r, sim) {
-    this.r = r; this.sim = sim; this.now = sim.time; if (!this.asleep) this.chatter(r, sim); this.interrupt(r, sim);
+    this.r = r; this.sim = sim; this.now = sim.time; if (!this.asleep) this.chatter(r, sim); this.interrupt(r, sim); if (URGENT[this.goal?.type] !== 9) nibble(this);
     if (!this.goal) this.walker.door = null;
     if (this.wait > 0) { this.wait -= STEP; stop(r); return; } const urgent = this.goal && URGENT[this.goal.type] >= 7;
     if (r.busy > 0 && !urgent) return;

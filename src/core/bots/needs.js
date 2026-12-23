@@ -5,6 +5,7 @@ import { house, furnish, furniture, missing } from './build.js';
 import { sleep, rest, explore, drive, night } from './life.js';
 import { gather, obtain, mineOre, smelt, have, bag, hold, craft } from './gather.js';
 import { ammo } from './fight.js';
+import { larder, forage, cook, wantsBed, makeBed } from './survive.js';
 import { pause, walk } from './move.js';
 const carries = (b, k) => bag(b).some(s => s && s[0].startsWith(k));
 /** Tools and rounds, one step at a time: stone tools, a furnace and iron, iron tools, ammunition, a rifle. */
@@ -28,6 +29,10 @@ export const toolsWanted = b => !have(b, 'pick_stone') && !have(b, 'pick_iron') 
 export function choose(b) {
   const { r, sim } = b, k = b.k, A = sim.land.areaOf(r.id), done = b.house?.done, o = [], add = (score, type, run, limit = 240) => o.push({ score: score * (.85 + b.rnd() * .3), type, run, limit });
   const ready = t => (b.cool.get(t) ?? 0) <= sim.time;
+  const food = larder(b) + r.food;
+  if (food < 30 && ready('forage')) add(food < 14 ? 100 : 62, 'forage', forage, 200);
+  if (have(b, 'meat_raw') > 1 && b.furnaceAt() && ready('cook')) add(58, 'cook', cook, 90);
+  if (wantsBed(b) && ready('bed')) add(66, 'bed', makeBed, 90);
   if (night(sim)) add(done ? 95 : 55, 'sleep', sleep, 1500);
   if (A < 850 && ready('grow')) add(80, 'grow', grow, 90);
   if (!done && ready('house')) add(70, 'house', house, 420);
@@ -46,7 +51,7 @@ export function choose(b) {
   add(12, 'rest', rest, 40);
   o.sort((p, q) => q.score - p.score); const t = o[0];
   // the same thing does not come straight back
-  b.cool.set(t.type, sim.time + ({ rest: 90, explore: 420, drive: 500, raid: 200, grow: 20, tools: 25, walls: 15 }[t.type] || 8));
+  b.cool.set(t.type, sim.time + ({ rest: 90, explore: 420, drive: 500, raid: 200, forage: 45, grow: 20, tools: 25, walls: 15 }[t.type] || 8));
   return t;
 }
 export { PIECES, pause, walk, hold };

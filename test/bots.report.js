@@ -3,12 +3,12 @@ import { Host } from '../src/core/host.js';
 import { STEP } from '../src/core/sim.js';
 export function report({ minutes = 20, bots = 7, cars = true, host, each } = {}) {
   const h = host || new Host({ bots, cars }), s = h.sim, list = s.list.filter(r => r.bot), T = new Map(list.map(r => [r.id, { stuck: 0, idle: 0, sec: 0, blocks: 0, eaten: 0, fights: 0, last: -99, x: r.x, z: r.z, want: 0, did: -99 }]));
-  const command = s.command.bind(s); s.command = (id, c) => { const q = command(id, c), t = T.get(id); if (t && q.ok) { if (c.t !== 'say' && c.t !== 'aim') t.did = s.time; if (c.t === 'block' || c.t === 'c_place') t.blocks++; if (c.t === 'c_eat' || c.t === 'eat') t.eaten++; } return q; };
+  const command = s.command.bind(s); s.command = (id, c) => { const q = command(id, c), t = T.get(id); if (t && q.ok) { if (c.t !== 'say' && c.t !== 'aim') t.did = s.time; if (c.t === 'block' || c.t === 'c_place') t.blocks++; } return q; };
   let cpu = 0, worst = 0, over = 0, inBot = 0; for (const r of list) { const step = r.bot.step.bind(r.bot); r.bot.step = (a, b) => { const c = process.cpuUsage(); step(a, b); const d = process.cpuUsage(c); inBot += (d.user + d.system) / 1000; }; }
   const N = Math.round(minutes * 60 / STEP), times = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     inBot = 0; const w = performance.now(); h.step(); times[i] = performance.now() - w; cpu += inBot; if (inBot > worst) worst = inBot; if (inBot > 8) over++;
-    for (const e of s.drain()) if ((e.type === 'shot' || e.type === 'swing') && T.has(e.id)) { const t = T.get(e.id); if (s.time - t.last > 20) t.fights++; t.last = s.time; }
+    for (const e of s.drain()) if (e.type === 'ate' && T.has(e.id)) T.get(e.id).eaten++; else if ((e.type === 'shot' || e.type === 'swing') && T.has(e.id)) { const t = T.get(e.id); if (s.time - t.last > 20) t.fights++; t.last = s.time; }
     for (const r of list) T.get(r.id).want += r.want.m > .3 ? 1 : 0;
     if (i % 30 === 29) for (const r of list) { const t = T.get(r.id), moved = Math.hypot(r.x - t.x, r.z - t.z), quiet = s.time - t.did > 4 && !(r.busy > 0) && !r.ko && !r.car, asleep = r.asleep || r.bot.asleep; t.sec++; if (moved < .25 && t.want > 20 && !r.ko) t.stuck++; if (moved < .3 && quiet && !asleep && s.time - t.last > 5) t.idle++; t.x = r.x; t.z = r.z; t.want = 0; }
     each?.(i, h);

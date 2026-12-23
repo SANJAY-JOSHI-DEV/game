@@ -63,14 +63,14 @@ export function* place(b, item, x, y, z, f = 0) {
   if (Math.hypot(x + .5 - r.x, z + .5 - r.z) > 4 || Math.hypot(x + .5 - r.x, z + .5 - r.z) < 1) { const p = spotBy(sim, r, x + .5, z + .5, 2); if (!p || !(yield* walk(b, p[0], p[1], .8))) return false; }
   stop(r); face(r, x + .5, z + .5, 1); yield* pause(b, .4); return b.cmd('c_place', { x, y, z, i, f }).ok;
 }
-/** Raw iron to bars at the bot's own furnace. */
-export function* smelt(b, at) {
-  const { sim } = b; const [x, y, z] = at; b.say = 'Smelting iron';
+/** Raw iron to bars (or raw meat to a meal) at the bot's own furnace. */
+export function* smelt(b, at, what = 'raw_iron', say = 'Smelting iron') {
+  const { sim } = b; const [x, y, z] = at; b.say = say;
   if (Math.hypot(x + .5 - b.r.x, z + .5 - b.r.z) > 3.5) { const p = spotBy(sim, b.r, x + .5, z + .5, 2); if (!p || !(yield* walk(b, p[0], p[1], 1))) return false; }
   if (!b.cmd('c_use', { x, y, z }).ok) return false; const box = () => sim.sys.craft.open(b.r);
   const move = k => { const i = bag(b).findIndex(q => q && matches(k, q[0])); return i >= 0 && b.cmd('c_quick', { a: ['b', i] }).ok; };
-  const B = box(); if (!B) return false; if (B.s[2]) b.cmd('c_quick', { a: ['c', 2] }); const raw = have(b, 'raw_iron') + (B.s[0]?.[1] || 0); if (!raw) { b.cmd('c_close'); return false; }
-  move('raw_iron'); if (!box()?.s[1] && !move('coal')) { if (!(yield* obtain(b, '#planks', 4))) return false; b.cmd('c_use', { x, y, z }); move('#planks'); }
+  const B = box(); if (!B) return false; if (B.s[2]) b.cmd('c_quick', { a: ['c', 2] }); const raw = Math.min(8, have(b, what) + (B.s[0]?.[1] || 0)); if (!raw) { b.cmd('c_close'); return false; }
+  if (B.s[0] && B.s[0][0] !== what) b.cmd('c_quick', { a: ['c', 0] }); move(what); if (!box()?.s[1] && !move('coal')) { if (!(yield* obtain(b, '#planks', 4))) return false; b.cmd('c_use', { x, y, z }); move('#planks'); }
   face(b.r, x + .5, z + .5, 1); yield* pause(b, raw * SMELT_TIME + 1); if (!b.cmd('c_use', { x, y, z }).ok) return false; if (box()?.s[2]) b.cmd('c_quick', { a: ['c', 2] }); b.cmd('c_close'); return true;
 }
 export { stackOf };

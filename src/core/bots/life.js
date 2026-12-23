@@ -6,14 +6,16 @@ import { collect, have, bag } from './gather.js';
 import { toWorld } from './designs.js';
 import { designFor, spot } from './build.js';
 import { hour, audience } from './social.js';
-export const night = sim => { const h = hour(sim); return h >= 22 || h < 5; };
-/** Indoors and down until morning (or until woken). */
+import { bedOf } from './survive.js';
+export const night = sim => { const h = hour(sim); return h >= 21 || h < 5.5; };
+/** To bed, or indoors and down, until morning or until woken. */
 export function* sleep(b) {
-  const { r, sim } = b; b.say = 'Going to bed'; b.mention('night', 200);
-  if (b.house?.done) { const D = designFor(b.house), [x, z] = toWorld(b.house, D, D.w >> 1, D.d >> 1); if (dist(r, x + .5, z + .5) > 1.5) { if (!(yield* walk(b, x + .5, z + .5, 1, 'brisk', 120))) yield* walk(b, r.home.x, r.home.z, 3, 'brisk', 60); } } else yield* walk(b, r.home.x + 1, r.home.z + 1, 2.5, 'brisk', 120);
-  b.say = 'Sleeping'; b.asleep = true; stop(r); b.cmd('emote', { e: 'sit' });
-  while (night(sim) && !(r.alarm && sim.time - r.alarm.t < 5)) { stop(r); if (!r.emote) b.cmd('emote', { e: 'sit' }); yield; }
-  b.asleep = false; b.cmd('emote', { e: null }); yield* pause(b, 1.5);
+  const { r, sim } = b; b.say = 'Going to bed'; b.mention('night', 200); const bed = bedOf(b); let lying = false;
+  if (bed) { const q = spotBy(sim, r, bed[0] + .5, bed[2] + .5, 1.4); if (q) yield* walk(b, q[0], q[1], .8, 'brisk', 150); if (dist(r, bed[0] + .5, bed[2] + .5) < 5) lying = b.cmd('c_use', { x: bed[0], y: bed[1], z: bed[2] }).ok && !!r.sleep; }
+  if (!lying) { if (b.house?.done) { const D = designFor(b.house), [x, z] = toWorld(b.house, D, D.w >> 1, D.d >> 1); if (dist(r, x + .5, z + .5) > 1.5) { if (!(yield* walk(b, x + .5, z + .5, 1, 'brisk', 150))) yield* walk(b, r.home.x, r.home.z, 3, 'brisk', 60); } } else yield* walk(b, r.home.x + 1, r.home.z + 1, 2.5, 'brisk', 120); stop(r); b.cmd('emote', { e: 'sit' }); }
+  b.say = 'Sleeping'; b.asleep = true;
+  while (night(sim) && !(r.alarm && sim.time - r.alarm.t < 5) && (!lying || r.sleep)) { stop(r); if (!lying && !r.emote) b.cmd('emote', { e: 'sit' }); yield; }
+  b.asleep = false; if (r.sleep) b.cmd('wake'); b.cmd('emote', { e: null }); yield* pause(b, 1.5);
 }
 export function* rest(b) {
   const { r } = b; b.say = 'Resting'; if (b.house?.done) { const D = designFor(b.house), [x, z] = toWorld(b.house, D, (D.w >> 1) + (b.rnd() < .5 ? 2 : -2), D.d + 1); yield* walk(b, x + .5, z + .5, 1.5, 'walk', 60); } else yield* walk(b, r.home.x + 3, r.home.z + 2, 2.5, 'walk', 60);
