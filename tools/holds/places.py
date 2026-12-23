@@ -245,7 +245,7 @@ def lowwalls(M,P):
         for i in range(n):
             p,l,h=a+S*L*i/n,L/n,(hs[i]+hs[i+1])/2
             for s in(1,-1):
-                N=np.cross(S*s,UP);W=Side((p if s>0 else p+S*l)+N*t,S*s,l);st=(1.0,.97,.91);(stones(M,W,-.3,h,[],st,.36,.62,corner=False) if Q[0]==0 else face(M,W.at(0,-.3),W.S,UP,l,h+.3,SLATE,(1,1,1),cell=2))
+                N=np.cross(S*s,UP);W=Side((p if s>0 else p+S*l)+N*t,S*s,l);st=(1.0,.97,.91);(stones(M,W,-.3,h,[],st,.40,.78,corner=False) if Q[0]==0 else face(M,W.at(0,-.3),W.S,UP,l,h+.3,SLATE,(1,1,1),cell=2))
                 if Q[0]==0 and i in(0,n-1): e=(i==0)==(s>0);E=Side(W.at(0 if e else l,0,-2*t if e else 0),W.N if e else -W.N,2*t);stones(M,E,-.3,h,[],st,.36,.55) if e and s>0 and i==0 or (not e and s>0 and i==n-1) else 0
             if Q[0]==0: 
                 x=0

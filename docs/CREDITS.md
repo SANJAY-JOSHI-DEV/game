@@ -20,6 +20,8 @@ Every downloaded file is listed here. Nothing comes from an existing game.
 | Tree crown shapes | Leaf and branch positions measured from Poly Haven: jacaranda_tree, island_tree_01, island_tree_02, fir_tree_01, pine_sapling_medium (`tools/env/crowns.py`) | CC0 |
 | Tree bark | Poly Haven: jolcham_oak_bark_01, pine_bark | CC0 |
 | Building materials | Poly Haven: castle_wall_slates, medieval_blocks_05, white_rough_plaster, old_planks_02, weathered_brown_planks, roof_07, roof_slates_02, thatch_roof_angled, cobblestone_floor_08 | CC0 |
+| The 14 ready-made houses with furniture and yards | Own models, built by the scripts in `tools/holds` | own work |
+| Wood, paint, stone, tin, rust, cloth and moss of these houses | Poly Haven: [rough_wood](https://polyhaven.com/a/rough_wood), [wood_table_worn](https://polyhaven.com/a/wood_table_worn), [wood_peeling_paint_weathered](https://polyhaven.com/a/wood_peeling_paint_weathered), [rock_boulder_dry](https://polyhaven.com/a/rock_boulder_dry), [worn_corrugated_iron](https://polyhaven.com/a/worn_corrugated_iron), [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02), [hessian_230](https://polyhaven.com/a/hessian_230), [mossy_rock](https://polyhaven.com/a/mossy_rock); sawn log ends are computed | CC0 |
 | Tools | Poly Haven: rusted_spade_01, wooden_axe_03, picke_dirty_01, wooden_hammer_01 | CC0 |
 | Boulders and cliffs | Poly Haven: rock_moss_set_01, rock_face_01, rock_face_02 | CC0 |
 | Props | Poly Haven: covered_car, street_lamp_01, wooden_crate_01, wooden_crate_02, wine_barrel_01, stone_fire_pit, large_castle_door, old_tyre, concrete_road_barrier_02, tree_stump_01, tree_stump_02, dead_tree_trunk_02, dry_branches_medium_01, wooden_bucket_01, wooden_lantern_01 | CC0 |

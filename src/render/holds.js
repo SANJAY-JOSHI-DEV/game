@@ -1,9 +1,10 @@
 // Draws the ready-made houses (models by tools/holds): one mesh for everything solid, one for panes, one for cloth, one for the mill wheel.
 // Near places load when you come closer than LOAD metres; from afar all stand there with a few hundred triangles each.
 import * as THREE from 'three';
-import { U, patch } from './shared.js';
-import { model, packed, textureArray } from '../assets.js';
-import { HOLDS, PLANS, toWorld } from '../core/holds.js';
+import { U, patch, colorOf } from './shared.js';
+import { model, textureArray } from '../assets.js';
+import { unpack } from './unpack.js';
+import { HOLDS, PLANS, toWorld, holdRay } from '../core/holds.js';
 
 const LOAD = 170, DROP = 300, NEAR = 34, MID = 105, N = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 /** Texture of a corner: layers 0-9 are the kit sheets, 16-24 the sheets of assets/holds, 30 plain, 32 glass, 40 flag. */
@@ -37,39 +38,46 @@ export class Holds {
     for (const o of this.list) {
       const P = PLANS[o.id], uni = { ...U0, ...o.uni }, mk = (T, x, key, cut = {}) => { const m = new T({ vertexColors: false, ...x }); m.userData.uniforms = uni; return patch(m, { key: 'hold' + key, lamps: true, vertHead: VHEAD.replace('uniform float uTime; uniform vec3 uWind;', 'uniform float uTime; uniform vec3 uWind; attribute vec4 color;'), vert: VERT, head: HEAD, map: MAP, rough: ROUGH, normal: NORMAL, emissive: FLAME, ao: AO, ...cut }); };
       o.uni.uPole.value.set(P.flag[0], P.flag[1], 1, 0); o.root = new THREE.Group(); o.root.position.set(o.h.x, o.h.y, o.h.z); o.root.rotation.y = o.h.yaw; o.root.updateMatrixWorld(true); o.root.matrixAutoUpdate = false; this.group.add(o.root);
-      o.mat = { solid: mk(THREE.MeshStandardMaterial, {}, 's'), cloth: mk(THREE.MeshStandardMaterial, { side: THREE.DoubleSide }, 'c'), glass: mk(THREE.MeshStandardMaterial, { transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .06 }, 'g', { map: 'float kl=32.; float fr=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.); diffuseColor=vec4(.05,.065,.07,mix(.30,.85,fr));', rough: 'float roughnessFactor=.07;', normal: '', ao: '', emissive: 'float gl=uOwn*uNight; diffuseColor.a=mix(diffuseColor.a,.62,gl); totalEmissiveRadiance+=vec3(1.,.50,.17)*gl*(.75+.5*texture2D(uNoise,vK*.4).r)*1.5;' }) }; o.mat.wheel = o.mat.solid; o.far = this.pack([parts[o.id]], o); this.show(o, 2);
+      o.mat = { solid: mk(THREE.MeshStandardMaterial, {}, 's'), cloth: mk(THREE.MeshStandardMaterial, { side: THREE.DoubleSide }, 'c'), glass: mk(THREE.MeshStandardMaterial, { transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: .06 }, 'g', { map: 'float kl=32.; float fr=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),3.); diffuseColor=vec4(.05,.065,.07,mix(.30,.85,fr));', rough: 'float roughnessFactor=.07;', normal: '', ao: '', emissive: 'float gl=uOwn*uNight; diffuseColor.a=mix(diffuseColor.a,.62,gl); totalEmissiveRadiance+=vec3(1.,.50,.17)*gl*(.75+.5*texture2D(uNoise,vK*.4).r)*1.5;' }) }; o.mat.wheel = o.mat.solid; o.far = this.small(parts[o.id], o); this.show(o, 2);
       const l = [...P.rooms.map(r => [(r.u0 + r.u1) / 2, r.y + 1.9, (r.v0 + r.v1) / 2]), ...P.things.filter(t => t[0] === 'lamp').map(t => [t[1] + Math.sin(t[3]) * .36, (t[4] || 0) + 1.8, t[2] + Math.cos(t[3]) * .36])]; o.lamps = l.map(p => { const [x, z] = toWorld(o.id, p[0], p[2]); return [x, o.h.y + p[1], z]; });
+      o.smoke = P.things.filter(t => t[0] === 'hearth' || t[0] === 'stove').map(([k, u, v, a]) => { const c = Math.cos(a), s = Math.sin(a), d = k === 'stove' ? [.12 * c - .12 * s, -.12 * s - .12 * c] : [0, 0], [x, z] = toWorld(o.id, u + d[0], v + d[1]), top = o.h.y + 20 - holdRay(x, o.h.y + 20, z, 0, -1, 0, 20); return [x, top + (k === 'stove' ? 1.05 : 1.25), z]; });
       if (o.own) this.paint(o);
     }
+    const gl = v.renderer, was = gl.getRenderTarget(); if (v.post?.rt) gl.setRenderTarget(v.post.rt); try { this.group.traverse(m => { m.visible = true; }); await gl.compileAsync(this.group, v.camera, v.scene); } catch { /* compiled when first seen */ } finally { gl.setRenderTarget(was); for (const o of this.list) this.show(o, 2); }
     this.done = true;
   }
-  /** Joins the detail levels of one place: `levels` = [{ solid, glass, cloth, wheel }], one buffer per kind, each level a range of its index. */
-  pack(levels, o) {
-    const out = {}; for (const k of ['solid', 'glass', 'cloth', 'wheel']) {
-      const l = levels.map(p => p[k]).filter(Boolean); if (!l.length) continue; const g = new THREE.BufferGeometry(), n = l.reduce((s, m) => s + m.geometry.attributes.position.count, 0), names = Object.keys(l[0].geometry.attributes), range = []; for (const a of names) { const f = l[0].geometry.attributes[a], T = f.array.constructor, w = f.isInterleavedBufferAttribute ? 4 : f.itemSize, d = new T(n * w); let at = 0; for (const m of l) { const q = m.geometry.attributes[a], s = q.isInterleavedBufferAttribute ? q.data.stride : q.itemSize; if (s === w) d.set(q.array.subarray(0, q.count * w), at * w); else for (let i = 0; i < q.count; i++) for (let j = 0; j < q.itemSize; j++) d[(at + i) * w + j] = q.array[i * s + j + (q.offset || 0)]; at += q.count; } g.setAttribute(a, new THREE.BufferAttribute(d, w, f.normalized)); }
-      const ix = l.reduce((s, m) => s + m.geometry.index.count, 0), I = n > 65535 ? new Uint32Array(ix) : new Uint16Array(ix); let b = 0, i = 0; for (const m of l) { const q = m.geometry.index.array; range.push([i, q.length]); for (let j = 0; j < q.length; j++) I[i++] = q[j] + b; b += m.geometry.attributes.position.count; }
-      g.setIndex(new THREE.BufferAttribute(I, 1)); const m = new THREE.Mesh(g, o.mat[k]); m.matrixAutoUpdate = false; m.matrix.copy(l[0].matrixWorld); if (k === 'cloth') { const a = g.attributes.position, f = new Float32Array(a.count * 3), t = new THREE.Vector3(); for (let j = 0; j < a.count; j++) t.fromBufferAttribute(a, j).applyMatrix4(m.matrix).toArray(f, j * 3); g.setAttribute('position', new THREE.BufferAttribute(f, 3)); m.matrix.identity(); } /* flags move in metres */ const W = PLANS[o.id].wheel; if (k === 'wheel') { m.userData.base = l[0].matrixWorld.clone(); m.userData.at = new THREE.Matrix4().makeTranslation(W.u, W.y, W.v); }
-      g.computeBoundingSphere(); if (k === 'cloth') g.boundingSphere.radius *= 1.25; m.receiveShadow = k !== 'glass'; m.castShadow = k === 'solid' || k === 'wheel'; m.renderOrder = k === 'glass' ? 3 : 0;
-      // The light sees the simpler version: its range is set just before the shadow map draws it.
-      if (range.length > 1) { const s = range[1]; m.onBeforeShadow = () => g.setDrawRange(s[0], s[1]); m.onAfterShadow = () => { const r = range[Math.min(o.lod, 1)] || s; g.setDrawRange(r[0], r[1]); }; } m.userData.range = range; m.visible = false; o.root.add(m); m.updateMatrixWorld(true); out[k] = m;
-    } return out;
+  mesh(k, g, o, m, range) {
+    const x = new THREE.Mesh(g, o.mat[k]); x.matrixAutoUpdate = false; x.matrix.copy(m); if (k === 'wheel') { const W = PLANS[o.id].wheel; x.userData.base = m.clone(); x.userData.at = new THREE.Matrix4().makeTranslation(W.u, W.y, W.v); }
+    x.receiveShadow = k !== 'glass'; x.castShadow = k === 'solid' || k === 'wheel'; x.renderOrder = k === 'glass' ? 3 : 0; x.userData.range = range;
+    // The light sees the simpler version: its range is set just before the shadow map draws it.
+    if (range.length > 1) { const s = range[1]; x.onBeforeShadow = () => g.setDrawRange(s[0], s[1]); x.onAfterShadow = () => { const q = range[Math.min(o.lod, 1)]; g.setDrawRange(q[0], q[1]); }; } x.visible = false; o.root.add(x); x.updateMatrixWorld(true); return x;
+  }
+  /** Meshes of the far version, which all stand in one file. */
+  small(parts, o) { const out = {}; for (const k in parts) { const m = parts[k], g = m.geometry; if (k === 'cloth') { const a = g.attributes.position, f = new Float32Array(a.count * 3), t = new THREE.Vector3(); for (let j = 0; j < a.count; j++) t.fromBufferAttribute(a, j).applyMatrix4(m.matrixWorld).toArray(f, j * 3); g.setAttribute('position', new THREE.BufferAttribute(f, 3)); m.matrixWorld.identity(); } g.computeBoundingSphere(); if (k === 'cloth') g.boundingSphere.radius *= 1.3; out[k] = this.mesh(k, g, o, m.matrixWorld, [[0, g.index.count]]); } return out; }
+  /** Meshes of the near versions, from the arrays of unpack.js: each detail level is a range of the index. */
+  big(P, o) { const out = {}; for (const k in P) { const q = P[k], g = new THREE.BufferGeometry(); for (const a in q.at) g.setAttribute(a, new THREE.BufferAttribute(q.at[a].a, q.at[a].w, q.at[a].norm)); g.setIndex(new THREE.BufferAttribute(q.index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(...q.ball), q.ball[3] * (k === 'cloth' ? 1.3 : 1.02)); out[k] = this.mesh(k, g, o, new THREE.Matrix4().compose(new THREE.Vector3(...q.t), new THREE.Quaternion(), new THREE.Vector3(...q.s)), q.range); } return out; }
+  /** Arrays of one place, unpacked beside the game. */
+  arrays(id) {
+    const url = new URL(`../../assets/holds/${id}.bin`, import.meta.url).href; if (this.worker === undefined) { this.wait = new Map(); try { const w = this.worker = new Worker(new URL('./unpack.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { const p = this.wait.get(data.id); this.wait.delete(data.id); data.r ? p?.[0](data.r) : p?.[1](new Error(data.e)); }; w.onerror = () => { this.worker = null; for (const [i, p] of this.wait) unpack(p[2]).then(p[0], p[1]); this.wait.clear(); }; } catch { this.worker = null; } }
+    return this.worker ? new Promise((ok, no) => { this.wait.set(id, [ok, no, url]); this.worker.postMessage({ id, url }); }) : unpack(url);
   }
   show(o, lod) {
     o.lod = lod; for (const k in o.far) o.far[k].visible = lod === 2; for (const k in o.geo || {}) { const m = o.geo[k], r = m.userData.range[Math.min(lod, m.userData.range.length - 1)]; m.visible = lod < 2; if (lod < 2) m.geometry.setDrawRange(r[0], r[1]); }
   }
   async fetch(o) {
-    o.busy = true; try { const g = await packed(`holds/${o.id}.bin`), L = [{}, {}]; g.scene.updateMatrixWorld(true); g.scene.traverse(m => { if (m.isMesh) L[+m.name.slice(-1)][m.name.slice(0, -1)] = m; }); o.geo = this.pack(L, o); o.fresh = true; } catch (e) { console.warn('house', o.id, e.message); o.wait = 600; } finally { o.busy = false; }
+    o.busy = true; try { const P = await this.arrays(o.id), G = this.big(P, o); for (const k in G) { const m = G[k]; m.frustumCulled = false; m.castShadow = false; m.geometry.setDrawRange(0, 0); m.visible = true; await new Promise(r => (this.next ||= []).push(r)); m.visible = false; m.frustumCulled = true; m.castShadow = k === 'solid' || k === 'wheel'; } o.geo = G; o.fresh = true; /* one mesh a frame goes to the graphics chip, drawn with nothing in it */ } catch (e) { console.warn('house', o.id, e.message); o.wait = 600; } finally { o.busy = false; }
   }
   /** Owner of a place: flag in his colour, fire and lamps lit; null = free. */
   setHold(id, hex) { const o = this.by.get(id); if (!o || o.own === (hex ?? null)) return; o.own = hex ?? null; if (o.root) this.paint(o); }
   paint(o) { const c = o.uni.uFlag.value; if (o.own === null) c.setRGB(.62, .56, .44); else c.set(o.own); o.uni.uOwn.value = o.own === null ? 0 : 1; this.lit = null; }
   frame(dt, camera) {
-    if (!this.done) return; const p = camera.position, view = this.view, n = view.sky?.night || 0, w = U.uWind.value, far = Math.max(260, (view.structs?.view || 420) * 1.6); this.night.value = Math.min(1, Math.max(0, n)); this.t = (this.t || 0) + dt;
+    if (!this.done) return; const p = camera.position, view = this.view, n = view.sky?.night || 0, w = U.uWind.value, far = Math.max(260, (view.structs?.view || 420) * 1.6); this.night.value = Math.min(1, Math.max(0, n)); this.t = (this.t || 0) + dt; this.next?.shift()?.(); const own = view.sim.sys?.holds?.owner ? view.sim.sys.holds : null; if (own && (this.k = (this.k || 0) + 1) % 20 === 1) for (const o of this.list) { const id = own.owner(o.id), p = id && view.sim.get(id); this.setHold(o.id, p ? colorOf(p).css : null); }
     for (const o of this.list) {
       const d = Math.hypot(p.x - o.x, p.z - o.z); o.root.visible = d < far; if (!o.root.visible && !o.geo) continue;
       if (!o.geo && !o.busy && d < LOAD && !(o.wait-- > 0)) this.fetch(o); if (o.geo && d > DROP) { this.show(o, 2); for (const k in o.geo) { o.root.remove(o.geo[k]); o.geo[k].geometry.dispose(); } o.geo = null; continue; }
       const back = o.lod < 2 ? 1.08 : 1, lod = !o.geo || d > MID * back ? 2 : d > NEAR * (o.lod === 0 ? 1.12 : 1) ? 1 : 0; if (lod !== o.lod || o.fresh) { o.fresh = false; this.show(o, lod); view.sh.force = true; }
       if (d < 260) { const a = Math.atan2(w.y, w.x) + .22 * Math.sin(this.t * .31 + o.x) + .1 * Math.sin(this.t * .9), c = Math.cos(o.h.yaw), s = Math.sin(o.h.yaw), x = Math.cos(a), z = Math.sin(a); o.uni.uPole.value.z = x * c - z * s; o.uni.uPole.value.w = x * s + z * c; }
+      if (o.own !== null && d < 150 && o.smoke?.length && (o.puff = (o.puff || 0) - dt) < 0 && view.fx) { o.puff = .34 / Math.max(.3, view.s.get('parts') ?? 1); const s = o.smoke[0], g = .9 + Math.random() * .2; view.fx.emit(s[0], s[1], s[2], w.x * .9 + (Math.random() - .5) * .25, 1.5 + Math.random() * .4, w.y * .9 + (Math.random() - .5) * .25, -.05, U.uHor.value, .62 * g, .34, 4.5 + Math.random() * 1.5, .42); }
       const W = (o.lod < 2 ? o.geo?.wheel : o.far.wheel); if (W && d < 260) { W.matrix.multiplyMatrices(W.userData.at, this.turn ||= new THREE.Matrix4()).multiply(W.userData.base); this.turn.makeRotationX(this.t * .42); W.updateMatrixWorld(true); }
     }
     const lit = n > .04; if (this.lit !== lit && view.structs) { this.lit = lit; for (const o of this.list) { if (lit && o.own !== null) view.structs.dynLamps.set('hold' + o.id, o.lamps); else view.structs.dynLamps.delete('hold' + o.id); } view.structs.lp = null; }
