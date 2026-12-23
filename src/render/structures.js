@@ -62,18 +62,34 @@ export class Props {
   constructor(scene, sim, models, old) {
     this.scene = scene; this.sets = []; this.last = new THREE.Vector2(1e9, 0); this.lamps = []; const by = {}, at = (x, z) => sim.g.raw(x, z), put = (k, x, z, yaw, o = {}) => { const e = new THREE.Euler(o.rx || 0, yaw, o.rz || 0, 'YXZ'), s = o.s || 1; (by[k] ||= []).push({ x, z, m: new THREE.Matrix4().compose(new THREE.Vector3(x, (o.y ?? at(x, z)) + (o.dy || 0), z), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(s, s, s)), s }); };
     const S = { log: 1, stumpA: 1, stumpB: 1 }; for (const p of landmarks().props) {
-      if (['well', 'bench', 'hay', 'sign', 'rail', 'parapet', 'windmill', 'lookout'].includes(p.kind)) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw);
+      if (['wild', 'well', 'bench', 'hay', 'sign', 'rail', 'parapet', 'windmill', 'lookout'].includes(p.kind)) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw);
       if (p.kind === 'fence') { const a = at(p.x - c * 1.15, p.z + n * 1.15), b = at(p.x + c * 1.15, p.z - n * 1.15); put('fence', p.x, p.z, p.yaw, { y: (a + b) / 2, rz: Math.atan2(b - a, 2.3) }); } else if (p.kind === 'streetlamp') { put(p.kind, p.x, p.z, p.yaw); this.lamps.push([p.x, at(p.x, p.z) + 3.35, p.z]); } else if (p.kind === 'tyre') put(p.kind, p.x, p.z, p.yaw, { rx: -Math.PI / 2, dy: .09 }); else if (p.kind === 'log') { const a = at(p.x - c * 1.5, p.z + n * 1.5), b = at(p.x + c * 1.5, p.z - n * 1.5); put(p.kind, p.x, p.z, p.yaw, { y: (a + b) / 2 + .16, rz: Math.atan2(b - a, 3) }); } else put(p.kind, p.x, p.z, p.yaw, { dy: S[p.kind] ? -.03 : 0 });
     }
     // rock faces frame the waterfall
     for (let i = 0; i < 15; i++) { const s = i % 2 ? 1 : -1, k = (i >> 1) + 1, z = FALLS.z + s * (3.4 + k * 2.6 + hash(i, 1, 70) * 1.5), x = FALLS.x + 1 + hash(i, 2, 70) * 3 + k * .25; put(i % 3 ? 'cliffA' : 'cliffB', x, z, Math.PI / 2 + (hash(i, 3, 70) - .5) * .9, { y: -1 + (i * 5.3) % 14, s: 1.8 + hash(i, 4, 70) * 1.3 }); }
     for (const k in by) { const G = models.filter(m => m.name.startsWith(k + '_')), near = G.filter(m => m.name.startsWith(k + '_0')), far = G.filter(m => m.name.startsWith(k + '_1')); const L = near.length ? [near, far.length ? far : near] : [[{ geometry: old.geo[k], material: old.mat }]]; const R = k === 'cliffA' || k === 'cliffB' || k === 'container' || k === 'hut' ? 420 : k === 'car' || k === 'streetlamp' || k === 'castledoor' ? 240 : 130;
-      this.sets.push({ list: by[k], R, near: k.startsWith('cliff') ? 45 : 15, lv: L.map(ms => ms.map(m => { const i = new THREE.InstancedMesh(m.geometry, this.mat(m.material), by[k].length); i.count = 0; i.frustumCulled = false; i.castShadow = i.receiveShadow = true; scene.add(i); return i; })) }); }
+      const mesh = (m, cast) => { const i = new THREE.InstancedMesh(m.geometry, this.mat(m.material), by[k].length); i.count = 0; i.visible = i.frustumCulled = i.matrixAutoUpdate = false; i.castShadow = cast; i.receiveShadow = !cast; if (cast) i.layers.set(2); /* layer 2: only in the shadow map */ scene.add(i); return i; };
+      let ball = 0; for (const m of L.flat()) { m.geometry.computeBoundingSphere(); const b = m.geometry.boundingSphere; ball = Math.max(ball, b.center.length() + b.radius); } for (const o of by[k]) { o.r = ball * o.s; o.y = o.m.elements[13]; o.d = 1e9; }
+      this.sets.push({ list: by[k], R, near: k.startsWith('cliff') ? 45 : 15, act: [], lv: L.map(ms => ms.map(m => mesh(m, false))), cast: L[L.length - 1].map(m => mesh(m, true)), seen: L.map(() => []), dark: [] }); }
   }
   mat(m) { this.mats ||= new Map(); let r = this.mats.get(m); if (r) return r; if (m.userData.patched) return m; r = m.clone(); r.userData.patched = true; const glass = m.transparent || m.name.toLowerCase().includes('glass') || m.name.toLowerCase().includes('light') || m.name.toLowerCase().includes('emi'); r.transparent = false; r.depthWrite = true; r.userData.uniforms = { uNight }; patch(r, { key: 'prop' + (glass ? 'G' : ''), lamps: true, head: 'uniform float uNight;', emissive: glass ? 'totalEmissiveRadiance+=vec3(1.,.55,.2)*uNight*7.;' : '' }); this.mats.set(m, r); return r; }
+  /** What is near enough to be drawn at all, and how finely. */
   update(cam, view, force) {
     if (!force && Math.hypot(cam.x - this.last.x, cam.z - this.last.y) < 3) return; this.last.set(cam.x, cam.z); const k = Math.min(1.4, view / 400);
-    for (const s of this.sets) { const n = s.lv.map(() => 0); for (const o of s.list) { const d = Math.hypot(o.x - cam.x, o.z - cam.z); if (d > s.R * k * (o.s > 1 ? 1.5 : 1)) continue; const l = s.lv.length > 1 && d > s.near * Math.max(.7, k) ? 1 : 0; for (const m of s.lv[l]) o.m.toArray(m.instanceMatrix.array, n[l] * 16); n[l]++; } s.lv.forEach((ms, l) => ms.forEach(m => { m.count = n[l]; m.visible = n[l] > 0; m.instanceMatrix.needsUpdate = true; })); }
+    for (const s of this.sets) { s.act.length = 0; for (const o of s.list) { const d = Math.hypot(o.x - cam.x, o.z - cam.z); if (d > s.R * k * (o.s > 1 ? 1.5 : 1)) continue; o.l = s.lv.length > 1 && d > s.near * Math.max(.7, k) ? 1 : 0; s.act.push(o); } }
+  }
+  /** Puts these things into these meshes. Nothing is sent to the graphics chip while the list stays the same. */
+  fill(meshes, list, was) {
+    let same = list.length === was.length; for (let i = 0; same && i < list.length; i++) same = list[i] === was[i]; if (same) return; was.length = 0; for (let i = 0; i < list.length; i++) was.push(list[i]);
+    for (const m of meshes) { const a = m.instanceMatrix; for (let i = 0; i < list.length; i++) list[i].m.toArray(a.array, i * 16); m.count = list.length; m.visible = list.length > 0; if (m.visible) { a.clearUpdateRanges(); a.addUpdateRange(0, list.length * 16); a.needsUpdate = true; } }
+  }
+  /** Every frame: only what is inside the picture. `tall` ignores the upper and lower edge, for reflections. */
+  cull(fr, tall) {
+    const T = this.tmp ||= [[], []]; for (const s of this.sets) { T[0].length = T[1].length = 0; for (const o of s.act) { let out = false; for (let i = 0; i < 5; i++) { if (tall && (i === 2 || i === 3)) continue; const p = fr.planes[i], n = p.normal; if (n.x * o.x + n.y * o.y + n.z * o.z + p.constant < -o.r) { out = true; break; } } if (!out) T[o.l].push(o); } for (let l = 0; l < s.lv.length; l++) this.fill(s.lv[l], T[l], s.seen[l]); }
+  }
+  /** Before the shadow map is drawn: only what can throw a shadow into the square around `f` with half size R, in its light version. */
+  shade(f, R, sun) {
+    const T = (this.tmp ||= [[], []])[0]; for (const s of this.sets) { T.length = 0; for (const o of s.act) { const x = o.x - f.x, y = o.y - f.y, z = o.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; if (Math.hypot(x - sun.x * k, y - sun.y * k, z - sun.z * k) < R * 1.42 + o.r) T.push(o); } this.fill(s.cast, T, s.dark); }
   }
 }
 export function oldMaterial(map, normalMap) { const m = patch(new THREE.MeshStandardMaterial({ map, normalMap, side: THREE.DoubleSide }), { key: 'props', lamps: true, vertHead: 'attribute vec4 color; varying vec4 vC;', vert: 'vC=color;', head: 'varying vec4 vC;', map: '#include <map_fragment>\n{ float g=texture2D(uNoise,vW.xz*.6+vW.y*.8).r; diffuseColor.rgb*=mix(.35,1.,vC.g)*(.55+.9*vC.r)*(.75+.5*g); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.058,.02),smoothstep(.5,.75,g)*vC.b*.7); }', rough: 'float roughnessFactor=mix(.90,.55,step(.25,vMapUv.x)*step(vMapUv.x,.75));', ao: 'reflectedLight.indirectDiffuse*=vC.g; reflectedLight.indirectSpecular*=vC.g;' }); m.userData.patched = true; return m; }

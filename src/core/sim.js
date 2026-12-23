@@ -9,7 +9,7 @@ import { PEOPLE, personOf } from './people.js';
 import { Blocks, BLOCKS, INFO, KINDS, YMAX } from './blocks.js';
 import { JUMP_COST } from './survive.js';
 import { tidy, HEAR } from './chat.js';
-import { GOALS, oldStep } from './goals.js';
+import { GOALS, GUIDE, oldStep } from './goals.js';
 import { newBall, roll } from './ball.js';
 import { newCar, drive, stance, room, CAR } from './car.js';
 import { Wild } from './wild.js';
@@ -21,9 +21,9 @@ export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
 export const COLORS = 8;
 const TURN = 8, PAD = .3, BUSY = { spade: 1.0, axe: .95, pick: 1.05, hammer: .85 }, HIT = .45, BAG = 400;
-const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', pick: 'cmdPick', enter: 'cmdEnter', exit: 'cmdExit', horn: 'cmdHorn', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay' };
+const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', pick: 'cmdPick', enter: 'cmdEnter', exit: 'cmdExit', horn: 'cmdHorn', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay', skip: 'cmdSkip' };
 /** What someone who was knocked out may still do. */
-const CALM = new Set(['say', 'look', 'allow', 'aim']), DOZE = new Set(['say', 'look', 'allow', 'aim', 'wake', 'input', 'weapon', 'c_close']);
+const CALM = new Set(['say', 'look', 'allow', 'aim', 'skip']), DOZE = new Set(['skip', 'say', 'look', 'allow', 'aim', 'wake', 'input', 'weapon', 'c_close']);
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const num = (v, a, b, d = 0) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), no = why => ({ ok: false, why }), yes = o => ({ ok: true, ...o });
 
@@ -147,6 +147,8 @@ export class Sim {
   cmdPick(r) { if (r.busy > 0 || r.car || r.air) return no('Busy'); if (r.speed > 5) return no('Slow down first'); const o = this.loose(r), w = this.whyLoose(r, o); if (w) return no(w); r.busy = LOOSE.time; r.act = { tool: 'grab', id: o.id, item: o, t: r.busy * .5 }; r.face = Math.atan2(o.x - r.x, o.z - r.z); this.emit({ type: 'act', id: r.id, tool: 'grab', x: o.x, z: o.z }); return yes(); }
   cmdEmote(r, c) { if (r.car || r.air) return no('Not now'); r.emote = ['wave', 'clap', 'cheer', 'dance', 'sit'].includes(c.e) ? c.e : null; return yes(); }
   cmdTool(r, c) { if (!Object.hasOwn(TOOLS, c.tool)) return no('Unknown tool'); if (r.busy > 0) return no('Busy'); r.tool = c.tool; return yes(); }
+  /** The start guide can be put away; nothing is paid for a step that was skipped. */
+  cmdSkip(r) { if (r.goal >= GUIDE) return no('Nothing to skip'); r.goal = GUIDE; return yes(); }
   cmdLook(r, c) { r.look = (r.bot || r.botState ? cleanLook : heroLook)(c.look); if (Number.isInteger(c.color)) r.color = ((c.color - 1) % COLORS + COLORS) % COLORS + 1; if (typeof c.name === 'string') r.name = clean(c.name); this.emit({ type: 'look', id: r.id }); return yes(); }
   cmdAllow(r, c) { if (!this.get(c.id) || c.id === r.id) return no('Unknown player'); r.allow = r.allow.filter(i => i !== c.id); if (c.on) r.allow.push(c.id); return yes(); }
   /** What the current tool would act on right now. */

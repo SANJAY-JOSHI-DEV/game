@@ -78,3 +78,10 @@ test('a place pays a little to its owner who visits, up to a limit; chest and be
 test('walking does not claim the land of a place that nobody has taken', () => {
   const { s, a } = world(), h = ALL.find(q => q.id === 'mill'); stand(s, a, [h.x + h.r - 2, h.z]); for (let i = 0; i < 90; i++) { s.input(a.id, { a: -Math.PI / 2, m: 1 }); s.step(); } assert.ok(placeAt(a.x, a.z)); assert.equal(s.land.get(a.x, a.z), 0);
 });
+test('every place has its model: unpacks, three detail levels within their budget, together below 7 MB', async () => {
+  const { unpack } = await import('../src/render/unpack.js'), fs = await import('fs'), dir = new URL('../assets/holds/', import.meta.url), was = globalThis.fetch; globalThis.fetch = async u => new Response(fs.readFileSync(new URL(u)));
+  try {
+    let sum = 0; for (const f of fs.readdirSync(dir)) sum += fs.statSync(new URL(f, dir)).size; assert.ok(sum < 7 * 1048576, `${sum}`);
+    for (const q of HOLDS) { const P = await unpack(new URL(`${q.id}.bin`, dir).href), tri = l => Object.values(P).reduce((s, m) => s + m.range[Math.min(l, m.range.length - 1)][1] / 3, 0); assert.ok(P.solid && P.glass && P.cloth, q.id); assert.ok(tri(0) <= 90000 && tri(1) <= 15000, `${q.id} ${tri(0)} ${tri(1)}`); assert.ok(P.solid.ball.every(Number.isFinite)); const n = P.solid.at.position.a.length / P.solid.at.position.w; assert.ok(P.solid.index.every(i => i < n)); }
+  } finally { globalThis.fetch = was; }
+});

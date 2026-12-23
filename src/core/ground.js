@@ -4,7 +4,7 @@ import { Holes } from './holes.js';
 export const tkey = (tx, tz) => (tx + 4096) * 8192 + tz + 4096;
 export const LIMIT = 6;                                               // metres a player may dig or raise
 export class Ground {
-  constructor() { this.tiles = new Map(); this.items = new Map(); this.lying = new Map(); this.edits = new Map(); this.floors = []; this.version = 0; this.holes = new Holes((x, z) => this.raw(x, z)); }
+  constructor() { this.tiles = new Map(); this.verts = new Map(); this.items = new Map(); this.lying = new Map(); this.edits = new Map(); this.floors = []; this.version = 0; this.holes = new Holes((x, z) => this.raw(x, z)); }
   put(t) {
     const e = this.edits, w = TILE + 1; if (e.size) for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const d = this.delta(t.tx * TILE + i, t.tz * TILE + j); if (d) { t.H[j * w + i] += d; if (i < TILE && j < TILE) this.bare(t, i, j, d); } }
     this.tiles.set(tkey(t.tx, t.tz), t); return t;
@@ -14,11 +14,16 @@ export class Ground {
   trees(tx, tz) { const k = tkey(tx, tz); let l = this.items.get(k); if (!l) this.items.set(k, l = scatterTile(tx, tz)); return l; }
   loose(tx, tz) { const k = tkey(tx, tz); let l = this.lying.get(k); if (!l) this.lying.set(k, l = looseTile(tx, tz, this.trees(tx, tz))); return l; }
   delta(ix, iz) { const e = this.edits.get(tkey(Math.floor(ix / TILE), Math.floor(iz / TILE))); return e ? e[(iz & 63) * 64 + (ix & 63)] : 0; }
-  /** Terrain only. Uses loaded tiles, or the world function where nothing is loaded. */
+  /** The height at a whole-metre corner, worked out once: what a tile holds, without building the tile. */
+  vert(i, j) {
+    const k = tkey(i >> 6, j >> 6); let a = k === this.vk ? this.va : this.verts.get(k); if (!a) this.verts.set(k, a = new Float32Array(4096).fill(NaN)); this.vk = k; this.va = a;
+    const q = (j & 63) << 6 | i & 63; let h = a[q]; if (h !== h) { a[q] = height(i, j); h = a[q]; } return h;
+  }
+  /** Terrain only. Uses loaded tiles; where nothing is loaded, the same corners, so a server stands where a phone does. */
   raw(x, z) {
     const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE), t = this.tiles.get(tkey(tx, tz)), i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j;
     if (t) { const w = TILE + 1, q = (j - tz * TILE) * w + i - tx * TILE, H = t.H; return lerp(lerp(H[q], H[q + 1], f), lerp(H[q + w], H[q + w + 1], f), g); }
-    let h = height(x, z); if (this.edits.size) h += lerp(lerp(this.delta(i, j), this.delta(i + 1, j), f), lerp(this.delta(i, j + 1), this.delta(i + 1, j + 1), f), g); return h;
+    let h = lerp(lerp(this.vert(i, j), this.vert(i + 1, j), f), lerp(this.vert(i, j + 1), this.vert(i + 1, j + 1), f), g); if (this.edits.size) h += lerp(lerp(this.delta(i, j), this.delta(i + 1, j), f), lerp(this.delta(i, j + 1), this.delta(i + 1, j + 1), f), g); return h;
   }
   /** Walking surface: bridge deck, built floor or terrain. With `max`, upper floors of ready-made places count as far as they are not above it. */
   at(x, z, max) {

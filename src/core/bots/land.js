@@ -1,4 +1,5 @@
 // Land: claiming more next to one's own, taking over what nobody guards (with fair warning), and walls round home.
+import { gunFor } from './fight.js';
 import { PIECES, outline } from '../build.js';
 import { walk, pause, face, stop } from './move.js';
 import { gather, chop } from './gather.js';
@@ -26,8 +27,9 @@ export function* raid(b) {
   if (!(yield* walk(b, t.x, t.z, 1.2, 'jog', 90))) return; if (sim.land.get(r.x, r.z) !== t.o) return;
   if (audience(sim, r, 60) && !p.bot || !p.bot && p.online) { b.speak('warnRaid', p, {}, !!b.about(p.id).hi, .1); yield* pause(b, 18); if (sim.land.get(r.x, r.z) !== t.o || b.about(t.o).peace) return; }
   else if (p.bot && audience(sim, r, 30)) b.speak('warnRaid', p, {}, false, .1);
-  stop(r); while (r.speed > .1) yield; if (!b.cmd('contest').ok) return; while (r.contest) { stop(r); face(r, r.x + Math.sin(sim.time * .7), r.z + Math.cos(sim.time * .7), .05); yield; }
-  if (sim.land.get(t.x, t.z) === r.id) b.mention('won', 60); yield* pause(b, 1);
+  // the weapon comes out, so anyone can see what is going on
+  stop(r); while (r.speed > .1) yield; b.cmd('weapon', { w: gunFor(b) || 'bat' }); if (!b.cmd('contest').ok) { b.cmd('weapon', { w: null }); return; } while (r.contest) { stop(r); face(r, r.x + Math.sin(sim.time * .7), r.z + Math.cos(sim.time * .7), .05); yield; }
+  b.cmd('weapon', { w: null }); if (sim.land.get(t.x, t.z) === r.id) b.mention('won', 60); yield* pause(b, 1);
 }
 /** The ring of walls round home, with a gate. */
 export function ring(b) {

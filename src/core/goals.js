@@ -2,12 +2,12 @@
 /** The first six are the start guide, shown as "Step 1 of 6"; the rest are things to aim for afterwards. */
 export const GUIDE = 6;
 export const GOALS = [
-  { text: '1/6 Claim 500 m² of land', n: 500, at: (s, r) => s.land.areaOf(r.id), give: { wood: 20 }, unit: 'm²' },
-  { text: '2/6 Dig 3 blocks', n: 3, at: (s, r) => r.score.dug || 0, give: { wood: 20, stone: 20 } },
-  { text: '3/6 Build 12 blocks', n: 12, at: (s, r) => r.score.laid || 0, give: { wood: 30, stone: 30 } },
-  { text: '4/6 Take a place (flag)', n: 1, at: (s, r) => s.sys.holds.mine(r.id).length, give: { wood: 40 } },
+  { text: '1/6 Walk 10 metres', n: 10, at: (s, r) => Math.hypot(r.x - r.home.x, r.z - r.home.z), give: {} },
+  { text: '2/6 Claim 500 m² of land', n: 500, at: (s, r) => s.land.areaOf(r.id), give: { wood: 20 }, unit: 'm²' },
+  { text: '3/6 Chop a tree or dig', n: 1, at: (s, r) => (r.score.trees || 0) + (r.score.dug || 0), give: { wood: 20, stone: 20 } },
+  { text: '4/6 Build 6 blocks', n: 6, at: (s, r) => r.score.laid || 0, give: { wood: 30, stone: 30 } },
   { text: '5/6 Eat something', n: 1, at: (s, r) => r.score.meals || (s.sys.craft.bagOf(r).creative ? 1 : 0), give: { stone: 40 } },
-  { text: '6/6 Guard it: set a door', n: 1, at: (s, r) => r.score.doors || 0, give: { wood: 40, stone: 40 } },
+  { text: '6/6 Set a door or take a place', n: 1, at: (s, r) => (r.score.doors || 0) + (r.score.takeover || 0) + s.sys.holds.mine(r.id).length, give: { wood: 40, stone: 40 } },
   { text: 'Chop down 2 trees', n: 2, at: (s, r) => r.score.trees || 0, give: { stone: 20 } },
   { text: 'Break 2 boulders', n: 2, at: (s, r) => r.score.rocks || 0, give: { wood: 20 } },
   { text: 'Put up 2 structures with Build', n: 2, at: (s, r) => r.score.built || 0, give: { wood: 40, stone: 40 } },

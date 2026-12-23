@@ -42,6 +42,7 @@ export class Rubble {
 
 /** How a dropped item looks: texture layer and half sizes. */
 function lump(k) {
+  if (k === 'backpack') return [L.planks, .2, .24, .14];
   if (k === 'stick') return [L.planks, .03, .24, .03]; if (ITEMS[k].tool) return [L[ITEMS[k].tier === 1 ? 'planks' : ITEMS[k].tier === 2 ? 'cobble' : 'iron_block'], .05, .24, .05]; if (k === 'iron') return [L.iron_block, .14, .06, .09]; if (k === 'gold') return [L.gold_block, .14, .06, .09];
   const ore = { coal: 'coal_ore', raw_iron: 'iron_ore', raw_gold: 'gold_ore' }[k]; if (ore) return [L[ore], .1, .1, .1]; const p = ITEMS[k].place;
   return [L[p] ?? L[{ log: 'bark', log_pine: 'bark_pine', grass: 'grass_side', door: 'door_low', chest: 'chest_front', furnace: 'furnace_front', brick: 'brick' }[p] || (p[0] === 'c' ? 'cobble' : 'planks')], .14, .14, .14];

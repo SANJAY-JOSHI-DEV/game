@@ -76,6 +76,8 @@ export class CraftView {
       const x = p[0] + d[0] * t, y = p[1] + d[1] * t, z = p[2] + d[2] * t, i = Math.floor(x), j = Math.floor(z), dug = H.size ? H.get(i, j) : null;
       if (dug ? H.earth(x, y, z) : y < sim.g.at(x, z)) {
         const top = H.level(i, j) - 1, cube = { x: i, y: Math.min(Math.floor(y), top), z: j }, wx = Math.floor(was[0]), wz = Math.floor(was[2]), inHole = H.size && H.get(wx, wz);
+        // right through the edge at the bottom of a hole: the cube behind is not open yet, the floor of the hole is meant
+        if (inHole && (wx !== i || wz !== j) && Math.floor(y) < Math.floor(was[1]) && H.solid(wx, Math.floor(y), wz)) Object.assign(cube, { x: wx, y: Math.floor(y), z: wz });
         best = { kind: 'ground', d: t, x, z, cube, cell: inHole && !H.solid(wx, Math.floor(was[1]), wz) ? { x: wx, y: Math.floor(was[1]), z: wz } : this.floorCell(i, j) }; break;
       }
       was = [x, y, z];
