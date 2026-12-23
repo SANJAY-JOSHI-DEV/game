@@ -12,11 +12,11 @@ const FILES = {"index.html":"6d2270af71403a3a",
 "src/app/layout.js":"7d707d31dca0b665",
 "src/app/perf.js":"90b119b78c215ab3",
 "src/app/remote.js":"2a0a172f9beef7ca",
-"src/app/settings.js":"c8616a2d08406469",
+"src/app/settings.js":"7da6c08479ee598c",
 "src/app/shell.js":"bef733232448ff46",
 "src/app/storage.js":"2728ce4fa43a55b7",
 "src/app/ui.js":"9b102b232ec95261",
-"src/app/view.js":"c34fbd65580920fe",
+"src/app/view.js":"52be951563402cee",
 "src/assets.js":"893fe742f01cd629",
 "src/audio/bank.js":"2cb4e19cba9e2f5f",
 "src/audio/ground.js":"c7b77fd5c347cccc",
@@ -214,7 +214,7 @@ const FILES = {"index.html":"6d2270af71403a3a",
 "assets/sound/vehicle.mp3":"ddb3b0a1a8fa44c9",
 "assets/sound/voice.mp3":"64106eaf049bc05c",
 "assets/sound/work.mp3":"d4e5bf1da013677d",
-"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 48265229;
+"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 48265745;
 /*end*/
 const STORE = 'kabza-files', BASE = new URL('./', self.location).href, CODE = /\.(html|css|js|json|webmanifest)$/, at = p => new URL(p === 'index.html' ? './' : p, BASE).href, key = p => `${BASE}${p}?v=${FILES[p]}`;
 const mark = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(v => v.toString(16).padStart(2, '0')).join('');

@@ -66,20 +66,23 @@ export class Settings {
     this.store = store; this.device = device; if (store.get('level') && !store.get('levelV')) store.del('level'); /* learnt from versions that drew far more: measured afresh from the next visit on */ store.set('levelV', '7'); this.v = {}; this.steps = EASE.length; this.ease = Math.min(EASE.length, Math.max(0, +store.get('ease') || 0)); this.subs = []; let old = {}; try { old = JSON.parse(store.get('settings') || '{}') || {}; } catch { /* damaged save */ }
     for (const s of SCHEMA) if (s.type !== 'action') this.v[s.id] = valid(s, old[s.id]) ? old[s.id] : s.def; this.layout = layoutOf(old.layout); if (this.v.preset !== 'custom') this.fill(this.v.preset);
   }
-  get(id) { let v = this.v[id]; for (let i = 0; i < this.ease; i++) if (EASE[i][id]) v = EASE[i][id](v); return v; }
-  relax(n) { this.ease = n; this.store.set('ease', String(n)); }
+  /** What is in force now: the player's choices, eased where the phone needs it. Read every frame, so it is only made anew after a change. */
+  get now() { if (!this.eased) { const o = this.eased = { ...this.v }; for (let i = 0; i < this.ease; i++) for (const k in EASE[i]) o[k] = EASE[i][k](o[k]); } return this.eased; }
+  get(id) { return this.now[id]; }
+  fresh() { this.eased = null; }
+  relax(n) { this.ease = n; this.fresh(); this.store.set('ease', String(n)); }
   get canLighten() { return this.ease < EASE.length || this.v.preset === 'auto' && LEVELS.indexOf(this.device.level) > 0; }
   /** One step lighter without touching what the player chose; automatic graphics then learn a lighter level. False when nothing is left. */
   lighten() { if (this.ease < EASE.length) { this.relax(this.ease + 1); const ch = Object.keys(EASE[this.ease - 1]); for (const f of this.subs) f(ch, this.v); return true; } return this.lighter(); }
   on(fn) { this.subs.push(fn); }
   resolved(name) { const p = PRESETS[name === 'auto' ? this.device.level : name], o = { ...p }; delete o.px; const dpr = this.device.dpr; o.scale = Math.round(Math.min(name === 'extreme' ? (dpr < 2 ? 1.5 : 1) : 1, Math.max(dpr <= 1 ? .7 : .3, p.px / dpr)) * 20) / 20; if (o.aa === 'msaa8' && this.device.samples < 8) o.aa = 'msaa4'; return o; }
-  fill(name) { Object.assign(this.v, this.resolved(name)); }
+  fill(name) { this.fresh(); Object.assign(this.v, this.resolved(name)); }
   set(id, val, quiet) {
-    const s = BY[id]; if (!s || !valid(s, val)) return false; if (this.v[id] === val) return true; const ch = [id]; this.v[id] = val; if (this.ease && (id === 'preset' || id === 'fps' || GFX.includes(id))) { this.relax(0); ch.push(...GFX); } if (id === 'preset' && val !== 'custom') { this.fill(val); ch.push(...GFX); } else if (GFX.includes(id) && this.v.preset !== 'custom') { this.v.preset = 'custom'; ch.push('preset'); } if (!quiet) this.save(); for (const f of this.subs) f(ch, this.v); return true;
+    const s = BY[id]; if (!s || !valid(s, val)) return false; if (this.v[id] === val) return true; const ch = [id]; this.v[id] = val; this.fresh(); if (this.ease && (id === 'preset' || id === 'fps' || GFX.includes(id))) { this.relax(0); ch.push(...GFX); } if (id === 'preset' && val !== 'custom') { this.fill(val); ch.push(...GFX); } else if (GFX.includes(id) && this.v.preset !== 'custom') { this.v.preset = 'custom'; ch.push('preset'); } if (!quiet) this.save(); for (const f of this.subs) f(ch, this.v); return true;
   }
   /** Automatic graphics only: one level lighter, remembered for the next visit. */
-  lighter() { const i = LEVELS.indexOf(this.device.level); if (this.v.preset !== 'auto' || i < 1) return false; this.device.level = LEVELS[i - 1]; this.store.set('level', this.device.level); this.fill('auto'); for (const f of this.subs) f(['preset', ...GFX], this.v); return true; }
-  reset(sec) { const ch = []; if (!sec || sec === 'graphics') this.relax(0); for (const s of SCHEMA) if (s.type !== 'action' && (!sec || s.sec === sec)) { this.v[s.id] = s.def; ch.push(s.id); } if (!sec || sec === 'graphics') this.fill('auto'); if (!sec || sec === 'controls') { this.layout = { tall: {}, wide: {} }; ch.push('layout'); } this.save(); for (const f of this.subs) f(ch, this.v); }
+  lighter() { const i = LEVELS.indexOf(this.device.level); if (this.v.preset !== 'auto' || i < 1) return false; this.device.level = LEVELS[i - 1]; this.store.set('level', this.device.level); this.fill('auto'); /* textures stay as loaded: swapping them would stop the picture, the smaller ones come with the next visit */ const ch = ['preset', ...GFX.filter(k => k !== 'tex' && k !== 'aniso')]; for (const f of this.subs) f(ch, this.v); return true; }
+  reset(sec) { this.fresh(); const ch = []; if (!sec || sec === 'graphics') this.relax(0); for (const s of SCHEMA) if (s.type !== 'action' && (!sec || s.sec === sec)) { this.v[s.id] = s.def; ch.push(s.id); } if (!sec || sec === 'graphics') this.fill('auto'); if (!sec || sec === 'controls') { this.layout = { tall: {}, wide: {} }; ch.push('layout'); } this.fresh(); this.save(); for (const f of this.subs) f(ch, this.v); }
   save() { this.store.set('settings', JSON.stringify({ ...this.v, layout: this.layout })); }
 }
 /** Rough first guess of what this device can do; the player can always change it. */
