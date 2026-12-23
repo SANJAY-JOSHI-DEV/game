@@ -10,11 +10,11 @@ def garments(D,sex):
     """Name -> how to make it, so that one can be cut again without the others."""
     k=D.k;male=sex=='male';g={};nk=D.neck;slope=lambda p,y0,s: y0-s*(p[...,2]-nk[2])
     if male:
-        g['pants']=lambda: D.pants(D.hip+.045*k,.150*k,loose=.010,girth=.035,length=1.10,hemr=.056,frames=40);g['shirt']=lambda: D.top(D.sh[1]-.11*k,lambda p:slope(p,nk[1]+.020*k,.36),cuff=1.93,off=.0045,loose=.002,arm=.05,sleeve=1.10,wave=.003,log='shirt')
+        g['pants']=lambda: D.pants(D.hip+.045*k,.150*k,loose=.010,girth=.035,length=1.10,hemr=.056,frames=40);g['shirt']=lambda: D.top(D.sh[1]-.11*k,lambda p:slope(p,nk[1]+.020*k,.36),cuff=1.93,off=.0045,loose=.002,arm=.03,sleeve=1.07,wave=.003,log='shirt')
         g['vest']=lambda: D.top(D.hip+.030*k,lambda p:slope(p,nk[1]+.004*k,.42)-(p[...,2]>nk[2])*.070*k*np.exp(-(p[...,0]/(.030*k))**2),off=.013,loose=.009,length=1.035,hole=.30,mass=.6,tension=30,bend=4,wave=.003,seed=6,log='vest')
     else:
         g['pants']=lambda: D.pants(D.hip+.055*k,.150*k,loose=.0015,girth=.0,length=1.035,hemr=.050,frames=24);g['shirt']=lambda: D.top(D.hip+.010*k,lambda p:slope(p,nk[1]-.055*k,.30),off=.0045,loose=.002,length=1.02,hole=.30,wave=.002,keep=lambda v,a,t:v[:,2]>nk[2]-.055*k,log='shirt')
-        g['jacket']=lambda: D.top(D.hip+.045*k,lambda p:slope(p,nk[1]+.006*k,.40),cuff=1.62,off=.014,loose=.012,arm=.17,length=1.05,sleeve=1.13,gap=lambda y:.050*k+.030*k*S(D.sh[1]-.05,D.sh[1]-.35,y)+0*y,mass=.5,tension=24,bend=1.6,wave=.004,frames=44,log='jacket')
+        g['jacket']=lambda: D.top(D.hip+.045*k,lambda p:slope(p,nk[1]+.006*k,.40),cuff=1.62,off=.010,loose=.007,arm=.08,length=1.035,sleeve=1.08,gap=lambda y:.050*k+.030*k*S(D.sh[1]-.05,D.sh[1]-.35,y)+0*y,mass=.5,tension=24,bend=1.6,wave=.004,frames=44,log='jacket')
     return g
 class Wear(Full):
     def __init__(s,D,g,sex):
