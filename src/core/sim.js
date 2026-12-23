@@ -207,7 +207,7 @@ export class Sim {
   // ---- step
   step() {
     this.time += STEP; this.tick++; this.stepCars(); this.wild?.step(); this.sys.step(); this.stepBalls(); if (this.tick % 15 === 0) for (const r of this.players.values()) if (r.online && !r.bot) this.checkGoal(r); this.shove(); for (const r of this.players.values()) {
-      if (!r.online || r.car) continue; r.px = r.x; r.pz = r.z; r.py = r.y; r.pdir = r.dir; if (r.bot && !r.ko) r.bot.step(r, this); if (r.busy > 0) { r.busy -= STEP; if (r.act && (r.act.t -= STEP) <= 0) this.strike(r); }
+      if (!r.online) continue; if (r.car) { if (r.bot && !r.ko) r.bot.step(r, this); continue; } r.px = r.x; r.pz = r.z; r.py = r.y; r.pdir = r.dir; if (r.bot && !r.ko) r.bot.step(r, this); if (r.busy > 0) { r.busy -= STEP; if (r.act && (r.act.t -= STEP) <= 0) this.strike(r); }
       this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z) && !holdAt(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
     }
     if (this.tick % 150 === 0) for (const [id, t] of this.gone) if (id[0] === '~') { if (this.time - t > LOOSE.back) { this.gone.delete(id); this.emit({ type: 'back', lie: id }); } } else if (this.time - t > REGROW) { const [tx, tz] = id.split(',').map(Number), o = this.g.trees(tx, tz).find(q => q.id === id); if (!o || this.list.some(p => p.online && Math.hypot(p.x - o.x, p.z - o.z) < 14) || this.touching(o.x, o.z) || this.land.get(o.x, o.z)) continue; this.gone.delete(id); this.emit({ type: 'regrow', item: o }); }

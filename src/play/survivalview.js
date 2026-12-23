@@ -20,9 +20,9 @@ export class SurvivalView {
   body() { return this.c.bodies.get(this.c.me.id); }
   event(e) {
     const { me, ui, sound } = this.c; if (!me || !this.on) return;
-    if (e.type === 'ate' && e.id === me.id) { sound.play('take', .5); ui.got(`Ate ${ITEMS[e.k]?.name.toLowerCase() || 'food'}`); }
-    if (e.type === 'foraged' && e.id === me.id) this.body()?.play?.('pickup');
-    if (e.type === 'bedset' && e.id === me.id) ui.say('This is your bed now. You wake up here. Sleep in it at night', 3200);
+    if (e.type === 'ate' && e.id === me.id) { sound.play('eat', .9); ui.got(`Ate ${ITEMS[e.k]?.name.toLowerCase() || 'food'}`); }
+    if (e.type === 'foraged' && e.id === me.id) { this.body()?.play?.('pickup'); sound.play('pickup', .8); }
+    if (e.type === 'bedset' && e.id === me.id) sound.play('bed', .8), ui.say('This is your bed now. You wake up here. Sleep in it at night', 3200);
     if (e.type === 'morning') { this.dawn.classList.remove('go'); void this.dawn.offsetWidth; this.dawn.classList.add('go'); ui.say('Good morning', 2400); }
   }
   frame(dt) {

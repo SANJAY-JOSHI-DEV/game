@@ -21,7 +21,7 @@ export class HoldsView {
   send(o) { const q = this.c.send(o); if (!q.ok && q.why && !(this.warned > performance.now())) { this.warned = performance.now() + 1400; this.c.ui.say(q.why, 1800, true); } return q; }
   event(e) {
     const { sim, me, sound, ui } = this.c; if (!me) return;
-    if (e.type === 'hold') { const n = holdOf(e.hold)?.name; if (e.id === me.id) { sound.play('take'); ui.say(`${n} is yours now`, 3000); } else if (e.from === me.id) { sound.play('alarm'); ui.say(`${sim.get(e.id)?.name} took your ${n}`, 3800, true); } }
+    if (e.type === 'hold') { const n = holdOf(e.hold)?.name; if (e.id === me.id) { sound.play('takeover'); ui.say(`${n} is yours now`, 3000); } else if (e.from === me.id) { sound.play('alarm'); ui.say(`${sim.get(e.id)?.name} took your ${n}`, 3800, true); } }
   }
   frame(dt) {
     if (!this.on) return; const { me, sim, view, S } = this.c, H = this.sys;

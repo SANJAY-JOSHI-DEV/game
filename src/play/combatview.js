@@ -40,7 +40,7 @@ export class CombatView {
   attack(first) {
     if (!this.armed) { this.fire = false; return; } const { sim, me, send, cam, ui, ctl } = this.c, p = this.p, W = WEAPONS[p.w], t = sim.time; if (p.cool > t || p.load || me.roll || me.climb) return; let a, q = 0, v = this.lock; if (W.melee) { v = this.target(W); a = v ? Math.atan2(v.x - me.x, v.z - me.z) : ctl.size > .2 ? cam.yaw + Math.atan2(-ctl.x, -ctl.y) : cam.yaw; } else { if (v) { a = Math.atan2(v.x - me.x, v.z - me.z); q = Math.atan2(v.y + 1.3 - me.y - 1.42, Math.hypot(v.x - me.x, v.z - me.z)); } else [a, q] = this.sight(); if (!p.guns[p.w]?.[0] && !p.guns[p.w]?.[1] && !first) return; }
     // the bow is drawn while Fire is held and lets go when it is lifted (`frame`)
-    if (p.w === 'bow' && this.draws === undefined) { if (first && p.guns.bow?.[0]) { this.pull = 0; this.c.bodies.get(me.id)?.play?.('bowDraw'); return; } if (!first || p.guns.bow?.[1]) return; }
+    if (p.w === 'bow' && this.draws === undefined) { if (first && p.guns.bow?.[0]) { this.pull = 0; this.c.bodies.get(me.id)?.play?.('bowDraw'); this.noise('bowDraw', .7); return; } if (!first || p.guns.bow?.[1]) return; }
     const r = send({ t: 'attack', a: wrap(a), p: Math.round(q * 1000) / 1000, id: v?.animal ? undefined : v?.id, d: this.draws }); if (!r.ok && r.why === 'No ammo left' && !this.dry) { this.dry = true; ui.say('No ammo left. Craft more from your bag', 1800, true); this.noise('empty', .6); } if (r.ok && !W.melee) this.face = [a, q];
   }
   // ---- what happened
