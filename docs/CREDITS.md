@@ -11,6 +11,7 @@ Every downloaded file is listed here. Nothing comes from an existing game.
 | Crouch, sneak, jump, climb and pick-up movements | Keyed in this project (`tools/people/moves.py`) on top of the Rocketbox idle and walk | MIT base, own work |
 | Meadow flowers, app icons, windmill, lookout, parapet | Own work (`tools/flowers.py`, `tools/icons.mjs`, `src/render/kit.js`) | Part of this project |
 | Path, forest floor, rock ground | Poly Haven: rocky_trail, forest_leaves_04, rock_face_03 | CC0 |
+| Building blocks: sand, red brick, dark wood | Poly Haven: [sand_01](https://polyhaven.com/a/sand_01), [red_brick](https://polyhaven.com/a/red_brick), [wood_planks_dirt](https://polyhaven.com/a/wood_planks_dirt) | CC0 |
 | Leaves, ferns, flowers, bushes | Poly Haven: tree_small_02, island_tree_02, fir_sapling_medium, fern_02, nettle_plant, searsia_lucida, grass_medium_02, periwinkle_plant, flower_empodium, celandine_01, dandelion_01 | CC0 |
 | Tree crown shapes | Leaf and branch positions measured from Poly Haven: jacaranda_tree, island_tree_01, island_tree_02, fir_tree_01, pine_sapling_medium (`tools/env/crowns.py`) | CC0 |
 | Tree bark | Poly Haven: jolcham_oak_bark_01, pine_bark | CC0 |
