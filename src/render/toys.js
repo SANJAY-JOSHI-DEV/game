@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patch } from './shared.js';
 import { BALL_R } from '../core/ball.js';
+import { ITEMS } from '../core/craft/items.js';
+import { L } from '../play/craft/textures.js';
 const lerp = (a, b, t) => a + (b - a) * t;
 export class Balls {
   constructor(scene, sim) {
@@ -35,5 +37,25 @@ export class Rubble {
   burst(x, y, z, c, n, { spread = .5, up = 2.6, out = 1.8, size = .07, flat = 1 } = {}) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = Math.random(); this.add(x + Math.cos(a) * r * spread, y + (Math.random() - .5) * spread, z + Math.sin(a) * r * spread, Math.cos(a) * out * r, up * (.35 + Math.random()), Math.sin(a) * out * r, c, size * (.4 + Math.random()), flat); } }
   update(dt) {
     if (!this.p.length) { this.m.count = 0; return; } this.p = this.p.filter(o => (o.t -= dt) > 0); let i = 0; for (const o of this.p) { o.vy -= 14.5 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.a += o.w * dt; o.b += o.w * .7 * dt; const g = this.sim.floorAt(o.x, o.z, o.y + .5) + o.s * .5; if (o.y < g) { o.y = g; if (o.vy < -.8) { o.vy *= -.34; o.w *= .5; } else { o.vy = 0; o.w *= .7; } o.vx *= .62; o.vz *= .62; } const k = o.s * Math.min(1, o.t * 2.2); M4.compose(P.set(o.x, o.y, o.z), Q.setFromEuler(E.set(o.a, o.b, 0)), SC.set(k, k * o.f, k * (2 - o.f))); this.m.setMatrixAt(i, M4); this.m.instanceColor.setXYZ(i++, ...o.c); } this.m.count = i; this.m.instanceMatrix.needsUpdate = this.m.instanceColor.needsUpdate = true;
+  }
+}
+
+/** How a dropped item looks: texture layer and half sizes. */
+function lump(k) {
+  if (k === 'stick') return [L.planks, .03, .24, .03]; if (ITEMS[k].tool) return [L[ITEMS[k].tier === 1 ? 'planks' : ITEMS[k].tier === 2 ? 'cobble' : 'iron_block'], .05, .24, .05]; if (k === 'iron') return [L.iron_block, .14, .06, .09]; if (k === 'gold') return [L.gold_block, .14, .06, .09];
+  const ore = { coal: 'coal_ore', raw_iron: 'iron_ore', raw_gold: 'gold_ore' }[k]; if (ore) return [L[ore], .1, .1, .1]; const p = ITEMS[k].place;
+  return [L[p] ?? L[{ log: 'bark', log_pine: 'bark_pine', grass: 'grass_side', door: 'door_low', chest: 'chest_front', furnace: 'furnace_front', brick: 'brick' }[p] || (p[0] === 'c' ? 'cobble' : 'planks')], .14, .14, .14];
+}
+/** Things lying about after digging and chopping: small turning pieces, all in one mesh. */
+export class Drops {
+  constructor(scene, sim, material, Buf) { this.sim = sim; this.Buf = Buf; this.m = new THREE.Mesh(new THREE.BufferGeometry(), material); this.m.frustumCulled = false; this.m.castShadow = true; this.m.visible = false; scene.add(this.m); this.unit = new Map(); }
+  update(cam) {
+    const list = [...(this.sim.sys.craft.drops.values())].filter(d => Math.hypot(d.x - cam.x, d.z - cam.z) < 45); this.m.visible = !!list.length; if (!list.length) return;
+    const B = new this.Buf(), t = performance.now() / 1000;
+    for (const d of list) {
+      const [layer, hx, hy, hz] = lump(d.k), y = d.y + hy + .1 + Math.sin(t * 2.4 + d.id) * .06, a = t * 1.3 + d.id, c = Math.cos(a), s = Math.sin(a), copies = d.n > 16 ? 3 : d.n > 1 ? 2 : 1;
+      for (let k = 0; k < copies; k++) { const from = B.p.length / 3; for (let f = 0; f < 6; f++) B.face(0, 0, 0, f, [-hx, -hy, -hz, hx, hy, hz], layer, hx * 2, null); for (let i = from * 3; i < B.p.length; i += 3) { const px = B.p[i] + k * .09, pz = B.p[i + 2] + k * .07, nx = B.n[i], nz = B.n[i + 2]; B.p[i] = d.x + px * c + pz * s; B.p[i + 1] += y + k * .07; B.p[i + 2] = d.z - px * s + pz * c; B.n[i] = nx * c + nz * s; B.n[i + 2] = -nx * s + nz * c; } }
+    }
+    this.m.geometry.dispose(); this.m.geometry = B.geometry();
   }
 }
