@@ -6,9 +6,9 @@ import { maxHp } from '../core/build.js';
 import { drive, newCar } from '../core/car.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), LATE = .16;
 export const niceCode = c => `${c.slice(0, 3)} ${c.slice(3)}`;
-const ask = async (path, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 7000); try { const r = await fetch(path, { ...o, signal: c.signal }); return r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : null; } catch { return null; } finally { clearTimeout(t); } };
+const ask = async (path, o) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 7000); try { const r = await fetch(path, { ...o, signal: c.signal }); return r.ok && (r.headers.get('content-type') || '').includes('json') ? await r.json() : null; } catch (e) { return e.name === 'AbortError' ? undefined : null; } finally { clearTimeout(t); } };
 /** Is there a room server behind this copy of the game? */
-export const hasServer = async () => (await ask('/api/ok'))?.game === 'kabza-kar';
+export const hasServer = async () => { for (let i = 0; i < 4; i++) { const q = await ask('/api/ok'); if (q !== undefined) return q?.game === 'kabza-kar'; /* no answer yet: a slow line or a busy phone, ask again */ } return false; };
 export const newRoom = async () => (await ask('/api/room', { method: 'POST' }))?.code || null;
 export const roomInfo = code => ask(`/api/room/${code}`);
 const WHY = { old: 'The game was updated. Reload the page', full: 'This room is full', gone: 'No room with this code', elsewhere: 'You joined from another tab or phone', idle: 'You were away for 10 minutes', flood: 'The connection was closed' };

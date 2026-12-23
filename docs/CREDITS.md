@@ -28,6 +28,60 @@ Every downloaded file is listed here. Nothing comes from an existing game.
 | Barlow Condensed font | Jeremy Tribby, from `@fontsource/barlow-condensed` | OFL 1.1 (`assets/fonts/OFL-Barlow.txt`) |
 | three.js, meshopt decoder | [three.js](https://threejs.org) | MIT (`vendor/three/LICENSE`) |
 | Grass, tree shapes, houses, bridges, castle, container, fence, blocks, football | Made in this project, code in `src/` and `tools/` | This project |
-| Tool swings, sky, water, all sounds | Made by code | This project |
+| Tool swings, sky, water | Made by code | This project |
+| Game sounds (`assets/sound`) | Cut from the CC0 recordings listed under [Sounds](#sounds); owl and fox calls are made by code | CC0 sources |
 
 Any Poly Haven item opens at `https://polyhaven.com/a/<name>`; the whole library is [CC0](https://polyhaven.com/license).
+
+## Sounds
+
+Each file in `assets/sound` is a pack cut from several recordings; `tools/sound/recipes.py` says which take comes from where. All are CC0; the same list is in `assets/sound/LICENSE.txt`.
+
+| Recording | Author | Source | Licence |
+|---|---|---|---|
+| 100 CC0 metal and wood SFX | rubberduck | [OpenGameArt](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | CC0 |
+| 100 CC0 SFX | rubberduck | [OpenGameArt](https://opengameart.org/content/100-cc0-sfx) | CC0 |
+| 100 CC0 SFX #2 | rubberduck | [OpenGameArt](https://opengameart.org/content/100-cc0-sfx-2) | CC0 |
+| 12 wet towel hitting/falling/punching floor sounds | qubodup | [OpenGameArt](https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds) | CC0 |
+| 15 vocal male strain/hurt/pain/jump sounds | qubodup | [OpenGameArt](https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds) | CC0 |
+| 37 hits/punches | Independent.nu | [OpenGameArt](https://opengameart.org/content/37-hitspunches) | CC0 |
+| 40 CC0 water / splash / slime SFX | rubberduck | [OpenGameArt](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) | CC0 |
+| 50 RPG sound effects | Kenney | [OpenGameArt](https://opengameart.org/content/50-rpg-sound-effects) | CC0 |
+| 75 CC0 breaking / falling / hit sfx | rubberduck | [OpenGameArt](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | CC0 |
+| 80 CC0 RPG SFX | rubberduck | [OpenGameArt](https://opengameart.org/content/80-cc0-rpg-sfx) | CC0 |
+| 85 Short music jingles | Kenney | [OpenGameArt](https://opengameart.org/content/85-short-music-jingles) | CC0 |
+| Ambient Bird Sounds | isaiah658 | [OpenGameArt](https://opengameart.org/content/ambient-bird-sounds) | CC0 |
+| Car engine start 01 | looneybits | [OpenGameArt](https://opengameart.org/content/car-engine-start-01) | CC0 |
+| Car Sound Effects Pack (Low Quality) | GGBotNet | [OpenGameArt](https://opengameart.org/content/car-sound-effects-pack-low-quality) | CC0 |
+| Car_door_SFX | looneybits | [OpenGameArt](https://opengameart.org/content/cardoorsfx) | CC0 |
+| CC0 Nature, Rain & Water Ambiences (11 Long Field Recordings · 52 min) | yorgen | [OpenGameArt](https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min) | CC0 |
+| Crash Collision | qubodup | [OpenGameArt](https://opengameart.org/content/crash-collision) | CC0 |
+| Different steps on wood, stone, leaves, gravel and mud | TinyWorlds | [OpenGameArt](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud) | CC0 |
+| Door Open, Door Close Set | qubodup | [OpenGameArt](https://opengameart.org/content/door-open-door-close-set) | CC0 |
+| equipment clicks III | LFA | [OpenGameArt](https://opengameart.org/content/equipment-clicks-iii) | CC0 |
+| Fantozzi's Footsteps (Grass/Sand & Stone) | Fantozzi | [OpenGameArt](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | CC0 |
+| Female Hurt Grunts & Groans | Nocturnal_Vanguard | [OpenGameArt](https://opengameart.org/content/female-hurt-grunts-groans) | CC0 |
+| Female RPG Voice Starter Pack | cicifyre | [OpenGameArt](https://opengameart.org/content/female-rpg-voice-starter-pack) | CC0 |
+| Gun reload sounds | SpringySpringo | [OpenGameArt](https://opengameart.org/content/gun-reload-sounds) | CC0 |
+| Horse Trotting | EZduzziteh | [OpenGameArt](https://opengameart.org/content/horse-trotting) | CC0 |
+| Interface Sounds | Kenney | [OpenGameArt](https://opengameart.org/content/interface-sounds) | CC0 |
+| open chest SFX | Oiboo | [OpenGameArt](https://opengameart.org/content/open-chest-sfx) | CC0 |
+| racing car engine sound loops | domasx2 | [OpenGameArt](https://opengameart.org/content/racing-car-engine-sound-loops) | CC0 |
+| Shovel Sound | themightyglider | [OpenGameArt](https://opengameart.org/content/shovel-sound) | CC0 |
+| SuperTuxKart sound effects | Scribe | [OpenGameArt](https://opengameart.org/content/supertuxkart-sound-effects) | CC0 |
+| Swishes Sound Pack | artisticdude | [OpenGameArt](https://opengameart.org/content/swishes-sound-pack) | CC0 |
+| The Free Firearm Sound Library | Ben Jaszczak, et al. | [OpenGameArt](https://opengameart.org/content/the-free-firearm-sound-library) | CC0 |
+| tree chop fall thud | kheetor | [OpenGameArt](https://opengameart.org/content/tree-chop-fall-thud) | CC0 |
+| UI Sound Effects (Button Clicks, User Feedback, Notifications) | Robin Lamb | [OpenGameArt](https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications) | CC0 |
+| Various Sound Effects | Spring Spring | [OpenGameArt](https://opengameart.org/content/various-sound-effects-0) | CC0 |
+| Wind | IgnasD | [OpenGameArt](https://opengameart.org/content/wind) | CC0 |
+| horse neigh shortened.wav | shadoWisp | [freesound preview 269571](https://cdn.freesound.org/previews/269/269571_4564240-hq.mp3) | CC0 |
+| Horse Snort.wav | black_trillium | [freesound preview 397236](https://cdn.freesound.org/previews/397/397236_4889106-hq.mp3) | CC0 |
+| cows_mooing_mono_4824.wav | Mystikuum | [freesound preview 401636](https://cdn.freesound.org/previews/401/401636_1643758-hq.mp3) | CC0 |
+| Horse(snort)_3.wav | o_ciz | [freesound preview 475483](https://cdn.freesound.org/previews/475/475483_7009965-hq.mp3) | CC0 |
+| Horse | poodaddy69 | [freesound preview 521246](https://cdn.freesound.org/previews/521/521246_8923841-hq.mp3) | CC0 |
+| Cow Moo 2 | invertedturtle | [freesound preview 546479](https://cdn.freesound.org/previews/546/546479_11588763-hq.mp3) | CC0 |
+| Cow Moo | invertedturtle | [freesound preview 546481](https://cdn.freesound.org/previews/546/546481_11588763-hq.mp3) | CC0 |
+| horse.mp3 | 3bagbrew | [freesound preview 59569](https://cdn.freesound.org/previews/59/59569_571436-hq.mp3) | CC0 |
+| Deer_chucker_call_s | ferventtorpor | [freesound preview 696777](https://cdn.freesound.org/previews/696/696777_9391615-hq.mp3) | CC0 |
+| Moo 3 - Moo Moo the Cow | manofham | [freesound preview 700380](https://cdn.freesound.org/previews/700/700380_13818935-hq.mp3) | CC0 |

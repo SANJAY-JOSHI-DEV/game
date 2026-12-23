@@ -6,6 +6,7 @@ import { HOTBAR } from '../core/craft/bag.js';
 import { container } from '../core/craft.js';
 import { ready, icon as picture } from './craft/icons.js';
 import { Panel, slotFill } from './craft/panel.js';
+import { materialOf } from '../audio/ground.js';
 
 const DUST = { stone: [.34, .33, .31], cobble: [.3, .29, .27], dirt: [.2, .13, .07], grass: [.16, .18, .06], sand: [.55, .45, .27], gravel: [.3, .27, .23], coal_ore: [.1, .1, .11], iron_ore: [.45, .3, .2], gold_ore: [.6, .45, .1] };
 const dustOf = k => DUST[k] || (/planks|log|stairs|slab|chest|door|fence|ladder/.test(k) ? [.32, .2, .1] : DUST.stone);
@@ -133,20 +134,17 @@ export class CraftView {
     if (e.type === 'c_gone') { if (online) C.drops.delete(e.d); }
     if ((e.type === 'c_gone' || e.type === 'c_got') && own && e.k) { ui.got(`+${e.n} ${ITEMS[e.k].name}`); this.blip(); this.pop = e.k; if (set.get('buzz')) navigator.vibrate?.(8); }
     if (e.type === 'c_broke' && own) { this.say('Your tool broke', 1800, true); sound.play('break', .7); }
-    if (e.type === 'c_made' && own) { ui.got(e.k ? `+${e.n} ${ITEMS[e.k].name}` : 'Done'); sound.play('take', .7); }
+    if (e.type === 'c_made' && own) { ui.got(e.k ? `+${e.n} ${ITEMS[e.k].name}` : 'Done'); sound.play('craft', .8); }
     if (e.type === 'c_dig') {
       const v = own ? 1 : near(e) * .7, hard = !['dirt', 'grass', 'sand'].includes(e.k); if (e.box) { view.touch(e.box); for (let x = e.box.x0; x <= e.box.x1; x += 2) for (let z = e.box.z0; z <= e.box.z1; z += 2) view.blocks.touch(x, z); }
       sound.play(hard ? 'pick' : 'spade', v * (e.done ? 1 : .6)); if (v > .05) view.rubble.burst(e.x, sim.g.at(e.x, e.z) + .15, e.z, dustOf(e.k), e.done ? 16 : 4, { spread: .8, up: e.done ? 2.6 : 1.4, size: e.done ? .09 : .05 }); if (own && e.done && set.get('buzz')) navigator.vibrate?.(14);
     }
-    if (e.type === 'mine' && e.done) { if (own) { this.est = null; if (set.get('buzz')) navigator.vibrate?.(14); } if (near(e) > .05) { view.rubble.burst(e.x + .5, e.y + .5, e.z + .5, dustOf(e.k), own ? 22 : 10, { spread: .85, up: 2.4, out: 2, size: .085 }); sound.play('break', (own ? .8 : near(e) * .5)); } }
+    if (e.type === 'mine' && e.done) { if (own) { this.est = null; if (set.get('buzz')) navigator.vibrate?.(14); } if (near(e) > .05) { view.rubble.burst(e.x + .5, e.y + .5, e.z + .5, dustOf(e.k), own ? 22 : 10, { spread: .85, up: 2.4, out: 2, size: .085 }); sound.play('break', (own ? .8 : near(e) * .5), { material: materialOf(e.k) }); } }
     if (e.type === 'block' && me && Math.hypot(e.x - me.x, e.z - me.z) < 8 && e.id === me.id) { this.c.bodies.get(me.id)?.act('grab', .3); if (set.get('buzz')) navigator.vibrate?.(8); }
     if (e.type === 'enter' && own && this.on) this.exit();
   }
-  /** A small bright pop when something is picked up. */
-  blip() {
-    const s = this.c.sound, c = s.c; if (!c || c.state !== 'running' || this.c.set.get('mute') || !s.fx) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); this.tune = ((this.tune || 0) + 1) % 4;
-    o.frequency.setValueAtTime(420 + this.tune * 70, t); o.frequency.exponentialRampToValueAtTime(1100 + this.tune * 120, t + .07); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .13); o.connect(g).connect(s.fx); o.start(t); o.stop(t + .15);
-  }
+  /** Something is picked up. */
+  blip() { this.c.sound.play('pickup', .9); }
   /** Every frame while playing. */
   frame(dt) {
     const { me, view, S, cam } = this.c; if (!this.made || !me) return; if (this.panel.open) this.panel.render(); if (!this.on) return; if (me.car) { this.exit(); return; }
