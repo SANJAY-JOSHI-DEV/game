@@ -7,11 +7,12 @@ import { container } from '../core/craft.js';
 import { ready, icon as picture } from './craft/icons.js';
 import { Panel, slotFill } from './craft/panel.js';
 import { materialOf } from '../audio/ground.js';
+import { PartsView } from './partsview.js';
 
 const DUST = { stone: [.34, .33, .31], cobble: [.3, .29, .27], dirt: [.2, .13, .07], grass: [.16, .18, .06], sand: [.55, .45, .27], gravel: [.3, .27, .23], coal_ore: [.1, .1, .11], iron_ore: [.45, .3, .2], gold_ore: [.6, .45, .1] };
 const dustOf = k => DUST[k] || (/planks|log|stairs|slab|chest|door|fence|ladder/.test(k) ? [.32, .2, .1] : DUST.stone);
 export class CraftView {
-  constructor(ctx) { this.c = ctx; this.on = false; this.sel = 0; this.hold = { place: false, break: false, down: false }; this.t = { place: 0, break: 0, chip: 0 }; this.touch = null; this.est = null; this.target = null; this.rise = 0; this.hudKey = ''; this.made = false; this.purse = null; this.pred = []; }
+  constructor(ctx) { this.c = ctx; this.on = false; this.sel = 0; this.hold = { place: false, break: false, down: false }; this.t = { place: 0, break: 0, chip: 0 }; this.touch = null; this.est = null; this.target = null; this.rise = 0; this.hudKey = ''; this.made = false; this.parts = new PartsView(ctx, this); this.purse = null; this.pred = []; }
   craft() { return this.c.sim.sys.craft; }
   /** Called once, when the player enters the world. */
   start(me) {
@@ -28,9 +29,9 @@ export class CraftView {
     this.bar = E.chot; this.bar.append(...this.slots);
     const btn = (id, label, sym, fn) => h('button.rb.cbtn', { id, type: 'button', onclick: () => { this.c.api.click(); fn(); } }, icon(sym), h('span', {}, label));
     this.flyBtn = btn('cFly', 'Fly', 'jump', () => { const q = this.craft().bagOf(this.c.me); this.send({ t: 'c_fly', on: !q.fly }); this.hudKey = ''; });
-    this.tools = E.ctools; this.tools.append(btn('cBag', 'Bag', 'bag', () => this.openPanel(this.purse ? 'stock' : 'bag')), btn('cCraft', 'Craft', 'hammer', () => this.openPanel('craft')), btn('cWalls', 'Walls', 'build', () => this.c.api.walls()), btn('cDone', 'Exit', 'x', () => this.exit()), this.flyBtn);
+    this.tools = E.ctools; this.tools.append(btn('cBag', 'Bag', 'bag', () => this.openPanel(this.purse ? 'stock' : 'bag')), btn('cCraft', 'Craft', 'hammer', () => this.openPanel('craft')), btn('cParts', 'Parts', 'window', () => this.parts.open()), btn('cWalls', 'Walls', 'build', () => this.c.api.walls()), btn('cDone', 'Exit', 'x', () => this.exit()), this.flyBtn);
     this.label = h('p', { id: 'cLabel', role: 'status' }); this.name = h('p', { id: 'cName' });
-    ui.hud.append(this.bar, this.tools, this.label, this.name);
+    ui.hud.append(this.bar, this.tools, this.label, this.name); this.parts.build();
     const self = this; this.panel = new Panel(ui.root, { me: () => this.c.me, craft: () => this.craft(), send: o => this.send(o), sel: () => this.purse ? -1 : this.sel, select: i => this.select(i), purse: () => this.purse, stock: k => { this.purse = k; this.hudKey = ''; this.showName(BLOCKS[k].name); this.panel.close(); }, get online() { return self.c.online; }, closed: tab => { if (tab === 'chest' || tab === 'furnace') this.send({ t: 'c_close' }); this.c.api.menu(false); } });
     // touches on the world: a tap places or opens, holding still breaks
     const look = document.getElementById('look'), drag = ctl.on.drag, clear = () => { clearTimeout(this.touch?.timer); this.touch = null; };
@@ -50,7 +51,7 @@ export class CraftView {
     if (!this.told && !bag.s.some(Boolean)) { this.told = true; this.say('Hold Break on a tree to chop it. Tap to place.', 4200); }
   }
   exit() {
-    if (!this.on) return; const { cam, ui, view, me } = this.c; this.on = false; this.panel.close(); this.hold.place = this.hold.break = this.hold.down = false; this.touch = null;
+    if (!this.on) return; const { cam, ui, view, me } = this.c; this.on = false; this.panel.close(); this.parts.close(); this.hold.place = this.hold.break = this.hold.down = false; this.touch = null;
     if (me && this.craft().bagOf(me).fly) this.send({ t: 'c_fly', on: false }); document.documentElement.classList.remove('crafting'); cam.aim = false; ui.el.cross.hidden = true; view.blocks.aim(null, null); view.blocks.crack(null); ui.layout();
   }
   /** What the body shows in the hand while building. */
@@ -58,7 +59,7 @@ export class CraftView {
   say(text, ms = 1600, bad) { this.c.ui.say(text, ms, bad); }
   /** Sends one order; in a room the refusal comes back later and is shown by the game. */
   send(o, quiet) { const q = this.c.send(o); if (!q.ok && !quiet && q.why !== 'Busy') { this.say(q.why, 1500, true); this.c.sound.play('no', .5); } return q; }
-  select(i) { this.sel = i; this.purse = null; this.hudKey = ''; const s = this.craft().hand(this.craft().bagOf(this.c.me))[i]; this.showName(s ? ITEMS[s[0]].name : ''); }
+  select(i) { if (this.parts.id) this.parts.close(); this.sel = i; this.purse = null; this.hudKey = ''; const s = this.craft().hand(this.craft().bagOf(this.c.me))[i]; this.showName(s ? ITEMS[s[0]].name : ''); }
   showName(t) { this.name.textContent = t; this.name.classList.remove('show'); void this.name.offsetWidth; this.name.classList.add('show'); }
   held() { return this.craft().held(this.c.me, this.sel); }
   openPanel(tab) { this.c.api.menu(true); this.panel.show(tab); }
@@ -100,7 +101,7 @@ export class CraftView {
     const x = -Math.sin(this.c.cam.yaw), z = -Math.cos(this.c.cam.yaw); return FACE.reduce((b, [a, c], i) => a * x + c * z > FACE[b][0] * x + FACE[b][1] * z ? i : b, 0);
   }
   place(t, say) {
-    if (!t || !this.c.me) return; const use = this.usable(t);
+    if (!t || !this.c.me) return; const use = this.usable(t); if (this.parts.id && !use) { if (say) this.parts.set(); return; }
     if (use) { if (!say) return; const q = this.send({ t: 'c_use', x: t.hit.x, y: t.hit.y, z: t.hit.z }); if (q.ok && container(t.hit.b.t)) { this.panel.asked = performance.now(); this.openPanel(use === 'campfire' ? 'furnace' : use); } if (q.ok && use === 'door') this.c.sound.play('door', .8); this.hold.place = false; return; }
     const item = this.purse || this.held(); if (FOOD[item]) { if (say && !this.hold.place) this.say('Hold the Eat button to eat', 1400); return; } if (!item || !placed(item)) { if (say) this.say('Choose a block in the bar', 1400, true); return; } if (!t.cell) { if (say) this.say('Aim at the ground or a block', 1400, true); return; }
     const o = { ...t.cell, i: this.sel, f: this.facing(t, item) };
@@ -168,7 +169,8 @@ export class CraftView {
     const breaking = (this.hold.break || this.touch?.digging) && !this.panel.open;
     if (breaking && this.t.break <= 0) { const q = this.dig(t); this.t.break = t?.kind === 'tree' ? .4 : .11; if (q?.done) this.t.break = bag.creative ? .16 : .24; }
     // outline, ghost, cracks
-    const hit = t?.kind === 'block' ? t.hit : null, cell = !breaking && !use && kind && t?.cell ? t.cell : null; let why = null; if (cell) why = this.why(cell, this.facing(t, item), kind);
+    const part = this.parts.id && !use && !breaking ? this.parts.frame(t, bag) : (this.parts.ghost.visible = false);
+    const hit = t?.kind === 'block' ? t.hit : null, cell = !part && !breaking && !use && kind && t?.cell ? t.cell : null; let why = null; if (cell) why = this.why(cell, this.facing(t, item), kind);
     view.blocks.aim(hit, cell, !why, cell && INFO[kind].shape ? this.ghostBox(kind) : null);
     if (t?.kind === 'ground' && !cell) view.blocks.mark(t.cube, sim.g.holes.get(t.cube.x, t.cube.z) ? 0 : sim.g.raw(t.cube.x + .5, t.cube.z + .5));
     let p = 0, at = null;
@@ -179,8 +181,9 @@ export class CraftView {
     view.blocks.crack(at, p);
     // labels and buttons
     let text = ''; if (t?.kind === 'tree') text = `${breaking ? '' : 'Hold Break: '}${t.o.kind.startsWith('rock') ? 'Boulder' : 'Tree'}`; else if (breaking && p > 0 && t?.kind === 'ground') text = `Digging ${Math.round(p * 100)}%`; else if (breaking && hit) text = ''; else if (use) text = { door: 'Tap to open or close the door', chest: 'Chest', furnace: 'Furnace', campfire: 'Camp fire: cook here', bed: 'Tap to sleep or set your home', plant: 'Tap to pick' }[use]; else if (why) text = why; else if (this.purse && cell) text = `${BLOCKS[this.purse].name}: ${[BLOCKS[this.purse].wood && BLOCKS[this.purse].wood + ' wood', BLOCKS[this.purse].stone && BLOCKS[this.purse].stone + ' stone'].filter(Boolean).join(' and ')}`;
+    if (part) text = this.parts.why;
     if (this.label.textContent !== text) this.label.textContent = text;
-    const verb = use ? { bed: 'Sleep', plant: 'Pick' }[use] || 'Open' : FOOD[item] ? 'Eat' : 'Place'; if (this.placeText.textContent !== verb) this.placeText.textContent = verb; this.placeBtn.classList.toggle('off', !use && !FOOD[item] && (!cell && !this.hold.place || !!why));
+    const verb = use ? { bed: 'Sleep', plant: 'Pick' }[use] || 'Open' : FOOD[item] ? 'Eat' : this.parts.id ? 'Build' : 'Place'; if (this.placeText.textContent !== verb) this.placeText.textContent = verb; this.placeBtn.classList.toggle('off', part ? !!this.parts.why : !use && !FOOD[item] && (!cell && !this.hold.place || !!why));
     const key = `${this.sel}|${this.purse}|${bag.v}|${bag.creative}|${bag.fly}|${JSON.stringify(bag.creative ? bag.c : bag.s.slice(0, HOTBAR))}`;
     if (key !== this.hudKey) { this.hudKey = key; const hand = C.hand(bag); this.slots.forEach((el, i) => { slotFill(el, hand[i]); el.setAttribute('aria-pressed', !this.purse && i === this.sel); if (this.pop && hand[i]?.[0] === this.pop) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); this.pop = null; } }); const u = item ? picture(item) : ''; this.placeIcon.replaceChildren(u ? h('img', { src: u, alt: '' }) : icon('cube')); this.flyBtn.hidden = !bag.creative; this.flyBtn.setAttribute('aria-pressed', bag.fly); this.downBtn.hidden = !bag.fly; document.documentElement.classList.toggle('flying', bag.fly); }
     const rise = bag.fly ? S.jump ? 1 : this.hold.down ? -1 : 0 : 0; if (rise !== this.rise) { this.rise = rise; this.send({ t: 'c_rise', v: rise }, true); }
