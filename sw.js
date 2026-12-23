@@ -33,14 +33,14 @@ const FILES = {"index.html":"6d2270af71403a3a",
 "src/core/bots/fight.js":"042d3318926285ae",
 "src/core/bots/gather.js":"ad72be8a06e3e954",
 "src/core/bots/holding.js":"e66150c58fdce080",
-"src/core/bots/hunt.js":"e97b1756b3cdbc0a",
+"src/core/bots/hunt.js":"66facae200322b7a",
 "src/core/bots/land.js":"7c80818d5f66fbe3",
 "src/core/bots/life.js":"928273e0e38e4fef",
 "src/core/bots/move.js":"df5f2a1a834238b9",
 "src/core/bots/needs.js":"cc50fdb49d4c924e",
 "src/core/bots/persona.js":"6136eefc1928010b",
 "src/core/bots/social.js":"86a9030cd4848e05",
-"src/core/bots/survive.js":"b126a1ce81e54962",
+"src/core/bots/survive.js":"26846aa5ac91285c",
 "src/core/bots.js":"53b3c54c46ac5eed",
 "src/core/build.js":"8181f0a74685caf5",
 "src/core/car.js":"b626c47a875d014f",
@@ -288,7 +288,7 @@ const FILES = {"index.html":"6d2270af71403a3a",
 "assets/sound/vehicle.mp3":"ddb3b0a1a8fa44c9",
 "assets/sound/voice.mp3":"64106eaf049bc05c",
 "assets/sound/work.mp3":"d4e5bf1da013677d",
-"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 57659369;
+"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 57660101;
 /*end*/
 const STORE = 'kabza-files', BASE = new URL('./', self.location).href, CODE = /\.(html|css|js|json|webmanifest)$/, at = p => new URL(p === 'index.html' ? './' : p, BASE).href, key = p => `${BASE}${p}?v=${FILES[p]}`;
 const mark = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(v => v.toString(16).padStart(2, '0')).join('');
