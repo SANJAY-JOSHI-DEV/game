@@ -3,6 +3,7 @@ import { STEP, wrap, HOME_R, CONTEST } from './sim.js';
 import { hash, common, place } from './world.js';
 import { Nav } from './path.js';
 import { intent, isHindi, line, findPlace, taskWord, areaText, TALKS } from './chat.js';
+import { sees } from './city/space.js';
 import { outline, PIECES, perimeter } from './build.js';
 export const BOT_NAMES = ['Rowan', 'Isla', 'Kestrel', 'Bram', 'Juniper', 'Orin', 'Sable', 'Wren', 'Tamsin', 'Flint', 'Maren', 'Aldo'];
 /** Temperament: how much each bot likes to expand, build and raid, and which shape its walls take. */
@@ -43,9 +44,21 @@ export class Bot {
   line(r, sim, p) { const d = Math.hypot(p[0] - r.x, p[1] - r.z); if (d > 9) return false; for (let t = .8; t < d; t += .8) { const x = r.x + (p[0] - r.x) * t / d, z = r.z + (p[1] - r.z) * t / d; if (sim.clearance(x, z, r) < 0 || !sim.dry(x, z)) return false; } return Math.abs(sim.g.at(p[0], p[1]) - sim.g.at(r.x, r.z)) < d * .7; }
   fail() { this.path = null; this.goal = null; this.wait = .5; this.fails++; }
   step(r, sim) {
-    this.chatter(r, sim); if (this.look && this.look.until > sim.time && !(r.busy > 0) && this.goal?.type !== 'defend') { const p = sim.get(this.look.id); if (p && (this.goal?.type !== 'follow' || Math.hypot(p.x - r.x, p.z - r.z) < 4.5)) { this.stop(r); if (r.speed < .3) r.dir = wrap(r.dir + Math.max(-.16, Math.min(.16, wrap(Math.atan2(p.x - r.x, p.z - r.z) - r.dir) * .3))); return; } }
-    const al = r.alarm; if (al && sim.time - al.t < 14 && Math.hypot(al.x - r.x, al.z - r.z) < 260 && this.goal?.type !== 'defend') { this.goal = { type: 'defend', until: sim.time + 40 }; this.path = null; }
+    this.chatter(r, sim); if (this.look && this.look.until > sim.time && !(r.busy > 0) && this.goal?.type !== 'defend' && this.goal?.type !== 'fight') { const p = sim.get(this.look.id); if (p && (this.goal?.type !== 'follow' || Math.hypot(p.x - r.x, p.z - r.z) < 4.5)) { this.stop(r); if (r.speed < .3) r.dir = wrap(r.dir + Math.max(-.16, Math.min(.16, wrap(Math.atan2(p.x - r.x, p.z - r.z) - r.dir) * .3))); return; } }
+    const al = r.alarm; if (al && sim.time - al.t < 14 && Math.hypot(al.x - r.x, al.z - r.z) < 260 && this.goal?.type !== 'defend' && this.goal?.type !== 'fight') { this.goal = { type: 'defend', until: sim.time + 40 }; this.path = null; }
     if (this.wait > 0) { this.wait -= STEP; this.stop(r); return; } if (r.busy > 0) return; if (!this.goal) this.think(r, sim); if (!this.goal) return; this.goal.t = (this.goal.t || 0) + STEP; if (this.goal.t > 90) { this.fail(); return; } this[this.goal.type](r, sim, this.goal);
+  }
+  // ---- fighting: only against someone who hit them or keeps taking their land, and only for a while
+  /** Hurt by somebody. Bots never pick on people who left them alone. */
+  hit(r, sim, by) { if (!by || by.role || by.bot && this.k.raid < .1) return; this.wronged(by, 1); this.start(r, sim, by, 26); }
+  start(r, sim, by, sec) { this.foe = by.id; if (this.goal?.type !== 'fight') { this.path = null; this.goal = { type: 'fight', who: by.id }; } this.goal.until = sim.time + sec; this.wait = 0; }
+  fight(r, sim, g) {
+    this.say = 'Fighting'; g.t = 0; const C = sim.sys.city, p = sim.get(g.who), q = C.of(r), stop = () => { this.goal = null; this.foe = null; this.path = null; r.alarm = null; sim.command(r.id, { t: 'weapon', w: null }); this.stop(r); }; if (!p?.online || p.ko || sim.time > g.until || C.of(p).safe > sim.time) { stop(); return; } const d = Math.hypot(p.x - r.x, p.z - r.z), a = Math.atan2(p.x - r.x, p.z - r.z); if (d > 75) { stop(); return; }
+    if (q.hp < 22) { g.run = true; this.go(r, sim, r.home.x + 2, r.home.z + 2, 2, true); if (!this.goal) this.goal = g; return; }
+    if (sim.tick % 9 === 0) g.see = d < 60 && sees(sim, r, p); const G = q.guns.pistol, armed = C.of(p).w === 'pistol' || C.of(p).w === 'rifle' || p.car, want = G && G[0] + G[1] > 0 && (armed || g.hot) && d > 3 ? 'pistol' : this.k.raid > .2 ? 'bat' : 'fists'; if (q.w !== want) { if (sim.time > (g.swap || 0)) { g.swap = sim.time + 1; sim.command(r.id, { t: 'weapon', w: want }); } }
+    if (q.w === 'pistol' && g.see && d < 24) { this.stop(r); this.path = null; r.miss = .035 + Math.min(.09, d * .003) + p.speed * .008; if (sim.time > (g.next || 0)) { g.next = sim.time + .75 + this.rnd() * .9; sim.command(r.id, { t: 'attack', a, p: 0, id: p.id }); } r.face2 = a; r.turnT = sim.time + .3; return; }
+    if (q.w !== 'pistol' && d < 1.45) { this.stop(r); this.path = null; r.face2 = a; r.turnT = sim.time + .3; if (sim.time > (g.next || 0)) { g.next = sim.time + .75 + this.rnd() * .8; sim.command(r.id, { t: 'attack', a, id: p.id }); } return; }
+    if (d < 7 && this.line(r, sim, [p.x, p.z])) { this.path = null; r.want.a = a; r.want.m = 1; r.want.s = d > 4; return; } if (!this.path || Math.hypot(p.x - g.x, p.z - g.z) > 4) { g.x = p.x; g.z = p.z; } this.go(r, sim, g.x, g.z, 1.2, d > 8); if (!this.goal) { if ((g.lost = (g.lost || 0) + 1) > 3) stop(); else { this.goal = g; this.wait = 0; } }
   }
   // ---- choosing what to do
   think(r, sim) {
@@ -80,7 +93,7 @@ export class Bot {
   /** The closest cell of a rival that no building protects. */
   weak(r, sim) { let b = null, s = 150; for (let i = 0; i < 120; i++) { const a = this.rnd() * 6.283, d = 20 + this.rnd() * 130, x = r.home.x + Math.cos(a) * d, z = r.home.z + Math.sin(a) * d, o = sim.land.get(x, z); if (!o || o === r.id || sim.friend(o, r.id) || this.mem.get(o)?.peace || d > s || sim.guard(x, z)) continue; s = d; b = { x, z, o }; } return b; }
   raid(r, sim, g) { this.say = 'Contesting land'; if (r.contest) { this.stop(r); return; } if (g.sent) { this.goal = null; this.wait = 1; return; } if (this.go(r, sim, g.x, g.z, 1.2, true)) { this.stop(r); if (r.speed > .1) return; g.sent = 1; if (!sim.command(r.id, { t: 'contest' }).ok) this.goal = null; } }
-  defend(r, sim, g) { this.say = 'Defending'; const a = r.alarm, p = sim.get(a.by); if (sim.time > g.until || !p || (sim.time - a.t > 14 && !p.contest)) { this.goal = null; r.alarm = null; return; } if (this.go(r, sim, a.x, a.z, 4, true)) { this.stop(r); this.goal.t = 0; r.dir = wrap(r.dir + Math.max(-.12, Math.min(.12, wrap(Math.atan2(p.x - r.x, p.z - r.z) - r.dir)))); } }
+  defend(r, sim, g) { this.say = 'Defending'; const a = r.alarm, p = sim.get(a.by); if (sim.time > g.until || !p || (sim.time - a.t > 14 && !p.contest)) { this.goal = null; r.alarm = null; return; } if (this.go(r, sim, a.x, a.z, 4, true)) { if (a.why !== 'gone' && (p.contest || a.why === 'attack' && sim.time - a.t < 3) && Math.hypot(p.x - r.x, p.z - r.z) < 12 && !p.bot) { g.warn = (g.warn || 0) + STEP; if (g.warn > 3.5) { this.start(r, sim, p, 18); return; } } this.stop(r); this.goal.t = 0; r.dir = wrap(r.dir + Math.max(-.12, Math.min(.12, wrap(Math.atan2(p.x - r.x, p.z - r.z) - r.dir)))); } }
   rest(r, sim, g) { this.say = 'Resting'; if (this.go(r, sim, g.x, g.z, 3)) { this.goal = null; this.wait = 3 + this.rnd() * 7; if (r.tool !== 'hands') sim.command(r.id, { t: 'tool', tool: 'hands' }); } }
 }
 export { HOME_R, CONTEST, common, place, perimeter };
