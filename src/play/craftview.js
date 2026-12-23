@@ -27,7 +27,7 @@ export class CraftView {
     this.bar = h('div.chot', { role: 'group', 'aria-label': 'Hotbar' }, this.slots);
     const btn = (id, label, fn) => h('button.cbtn', { id, type: 'button', onclick: () => { this.c.api.click(); fn(); } }, label);
     this.flyBtn = btn('cFly', 'Fly', () => { const b = this.craft().bagOf(this.c.me); this.send({ t: 'c_fly', on: !b.fly }); this.hudKey = ''; });
-    this.tools = h('div.ctools', {}, btn('cBag', 'Bag', () => this.openPanel('bag')), btn('cCraft', 'Craft', () => this.openPanel('craft')), btn('cWalls', 'Walls', () => { this.exit(); this.c.api.build(true); }), btn('cDone', 'Done', () => this.exit()), this.flyBtn);
+    this.tools = h('div.ctools', {}, btn('cBag', 'Bag', () => this.openPanel('bag')), btn('cCraft', 'Craft', () => this.openPanel('craft')), btn('cWalls', 'Walls', () => { this.exit(); this.c.api.build(true); }), btn('cDone', 'Exit', () => this.exit()), this.flyBtn);
     this.label = h('p', { id: 'cLabel', role: 'status' }); this.name = h('p', { id: 'cName' });
     E.acts.append(this.placeBtn, this.breakBtn, this.downBtn); ui.hud.append(this.bar, this.tools, this.label, this.name);
     const self = this; this.panel = new Panel(ui.root, { me: () => this.c.me, craft: () => this.craft(), send: o => this.send(o), sel: () => this.sel, select: i => this.select(i), get online() { return self.c.online; }, closed: tab => { if (tab === 'chest' || tab === 'furnace') this.send({ t: 'c_close' }); this.c.api.menu(false); } });
