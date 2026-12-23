@@ -25,7 +25,7 @@ def macro(sex,muscle='max',weight='average',height=0.,prop=.5,age='young',race='
         if height: o.append((f'macrodetails/height/{sex}-{age}-{m[k]}-{weight}weight-{"max" if height>0 else "min"}height',abs(height)*w))
     return o
 class Human:
-    def __init__(s,targets,height=None):
+    def __init__(s,targets,height=None,lids=None):
         b=base();s.B=b;v=b.v.copy();s.missing=[]
         for n,w in targets:
             for q in ([n] if '{s}' not in n else [n.replace('{s}',c) for c in 'lr']):
@@ -38,6 +38,16 @@ class Human:
             a=np.array(w[n]);
             if len(a): s.W[a[:,0].astype(int),j]=a[:,1]
         s.W/=np.maximum(s.W.sum(1,keepdims=True),1e-6)
+        if lids: s.open(*lids)
+    def open(s,up,lo):
+        """Turns the lids about the eyeball until their edges stand at the wanted angles."""
+        from mathutils.bvhtree import BVHTree
+        from mathutils import Vector
+        for sd,sg in(('L',1),('R',-1)):
+            A=s.W[:,s.wn.index('orbicularis03.'+sd)];B_=s.W[:,s.wn.index('orbicularis04.'+sd)]
+            for _ in range(2):
+                m=s.fit('eyes/low-poly');e=m.v[m.v[:,0]*sg>0];c=(e.max(0)+e.min(0))/2;t=BVHTree.FromPolygons(s.v.tolist(),s.B.f[s.body_faces()].tolist());a=np.arange(-60,61.);free=np.array([t.ray_cast(Vector(c),Vector((0,np.sin(np.radians(x)),np.cos(np.radians(x)))),.03)[0] is None for x in a]);u0,l0=a[free].max(),a[free].min();el=lambda w:s.v[w>.5,1].mean();U,L_=(A,B_) if el(A)>el(B_) else (B_,A)
+                for w,g in((U,up-u0),(L_,lo-l0)): q=-np.radians(g)*np.clip(w*1.25,0,1);d=s.v-c;y=d[:,1]*np.cos(q)-d[:,2]*np.sin(q);z=d[:,1]*np.sin(q)+d[:,2]*np.cos(q);k=w>0;s.v[k,1]=(c[1]+y)[k];s.v[k,2]=(c[2]+z)[k]
     def body_faces(s): return np.nonzero(s.B.g==s.B.names.index('body'))[0]
     def head(s,b): return s.J[s.bones[b]['head']]
     def tail(s,b): return s.J[s.bones[b]['tail']]
