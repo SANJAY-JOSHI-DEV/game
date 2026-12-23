@@ -29,7 +29,8 @@ class Patches {
     hit.sort(near1); const cnt = this.l.map(() => 0); for (const [d, i, j] of hit) { let q = 0; while (q < this.l.length - 1 && d > this.l[q].end) q++; const L = this.l[q]; if (cnt[q] >= L.max) continue; const o = cnt[q]++ * 4, A = L.a.array, h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0; A[o] = i * S; A[o + 1] = j * S; A[o + 2] = h % 8; A[o + 3] = (h >>> 5) % 997 / 997; }
     this.l.forEach((L, q) => { L.g.instanceCount = cnt[q]; L.m.visible = cnt[q] > 0; if (cnt[q]) { L.a.clearUpdateRanges(); L.a.addUpdateRange(0, cnt[q] * 4); L.a.needsUpdate = true; } });
   }
-  dispose() { for (const L of this.l) { this.group.remove(L.m); L.g.dispose(); } this.l[0]?.m.material.dispose(); this.l = []; }
+  /** The material stays: making it again would build its shader again in the middle of play. */
+  dispose() { for (const L of this.l) { this.group.remove(L.m); L.g.dispose(); } this.l = []; }
 }
 const ball = new THREE.Sphere(), near1 = (a, b) => a[0] - b[0];
 /** Turns and mirrors a patch so that neighbours never look alike: cell = corner x, corner z, one of 8 turns, a random number. */
@@ -44,9 +45,9 @@ export class Grass extends Patches {
       const x = r() * S, z = r() * S, big = r(), n = big < .35 ? 1 : 3 + Math.round(big * 12), H = .62 + big * .5; for (let i = 0; i < n && B.length < N; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * (.03 + .11 * big), y = r() * 6.283; B.push([x + Math.cos(a) * d, z + Math.sin(a) * d, n > 1 ? a + (r() - .5) * 1.6 : y, .18 + r() * r() * 1.1, H * (.55 + r() * .65), r()]); }
     }
     for (let i = B.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[B[i], B[j]] = [B[j], B[i]]; }
-    const r0 = Math.min(8.5, R * .4), r1 = Math.min(17, R * .66), f1 = .36, f2 = .14; this.uni.uLod = { value: new THREE.Vector4(r0 - 3.2, r1 - 3.2, f1, f2) };
-    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.uni.uHole = uHole; m.userData.uniforms = this.uni;
-    patch(m, {
+    const r0 = Math.min(8.5, R * .4), r1 = Math.min(17, R * .66), f1 = .36, f2 = .14; (this.uni.uLod ||= { value: new THREE.Vector4() }).value.set(r0 - 3.2, r1 - 3.2, f1, f2);
+    const m = this.mat || new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.uni.uHole = uHole; m.userData.uniforms = this.uni;
+    if (!this.mat) patch(this.mat = m, {
       key: 'grass2', vertHead: `attribute vec4 cell; attribute vec4 blade; attribute vec2 wild; uniform vec4 uC,uLod; varying vec3 vG; varying vec3 vB; varying vec2 vL; varying vec3 vGn; varying vec3 vGc; ${VHEAD} ${CELL_GLSL(S)} ${HOLE_GLSL}`,
       vert: /* glsl */`
         vec2 root=turn(blade.xy); float dd=distance(root,uC.xy),t=position.y; vec4 cv=fieldC(root); cv.a*=1.-.92*smoothstep(.25,.75,worn(cv.r,root));
@@ -80,11 +81,12 @@ export class Grass extends Patches {
 /** Ferns, flowers, bushes, tall and dry grass, ivy, dead twigs: cards from one atlas. */
 export class Flora extends Patches {
   constructor(scene, map, ground) { super(scene, ground, 8, 3); this.map = map; }
-  set(count, R, a2c) {
+  set(count, R) {
     this.dispose(); if (!count) return; const S = 8, N = Math.max(1, Math.round(count * S * S / (4 * R * R))); this.uni.uC.value.z = R;
     const r = rng(501), P = Array.from({ length: N }, () => [r(), r(), r(), r()]), mk = cards => { const pos = [], uv = [], of = [], idx = []; for (const p of P) for (let q = 0; q < cards; q++) { const a = q * (cards > 2 ? 2.094 : 1.571) + .3, c = Math.cos(a), s = Math.sin(a), k = pos.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [-1, 1], [1, 1]]) { const o = -.12 + y * .22; pos.push(c * x * .5 - s * o, y, s * x * .5 + c * o); uv.push(x * .5 + .5, y); of.push(...p); } idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('off', new THREE.Float32BufferAttribute(of, 4)); g.setIndex(idx); return g; };
-    const m = new THREE.MeshLambertMaterial({ map: this.map, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: a2c }); m.userData.uniforms = this.uni;
-    patch(m, {
+    // alpha to coverage stays on without multisampling as well: the edge is cut at the same place, and one shader serves both
+    const m = this.mat || new THREE.MeshLambertMaterial({ map: this.map, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: true }); m.userData.uniforms = this.uni;
+    if (!this.mat) patch(this.mat = m, {
       key: 'flora2', vertHead: `const vec2 SZ[8]=vec2[8](vec2(1.25,.66),vec2(.80,.64),vec2(1.35,1.65),vec2(1.05,.72),vec2(.66,.52),vec2(1.0,.70),vec2(.62,.30),vec2(.62,.46)); attribute vec4 cell; attribute vec4 off; uniform vec4 uC; varying vec3 vF; varying vec3 vP2; varying float vNy; ${VHEAD} ${CELL_GLSL(S)}`,
       vert: /* glsl */`
         vec2 w=turn(off.xy*${S}.); vec2 od=fract(off.zw+vec2(cell.w,cell.w*7.77)); float clump=texture2D(uNoise,w*.017+.21).b,sel=texture2D(uNoise,w*.0061+.63).r; vec4 cv=fieldC(w); float dd=length((w-uC.xy)/uC.z);
@@ -122,7 +124,7 @@ export class Trees {
     const wind = amp => /* glsl */`
       vec3 ip=vec3(instanceMatrix[3]); vec2 gw=gust(ip.xz); float sw=color.r; vec3 mv=vec3(gw.x,0.,gw.y)*sw*${amp}; mv+=vec3(sin(uTime*2.7+color.b*40.),sin(uTime*3.1+color.b*70.)*.6,cos(uTime*2.3+color.b*55.))*.035*sw*uWind.z; float cy=length(vec3(instanceMatrix[0])); vec3 rx=vec3(instanceMatrix[0])/cy,rz=vec3(instanceMatrix[2])/cy; transformed+=vec3(dot(mv,rx),mv.y,dot(mv,rz)); vA=color.g; vP=color.b; vI=fract(ip.x*.137+ip.z*.071);`;
     const vh = `attribute vec4 color; varying float vA,vP,vI,vNy; ${VHEAD}`;
-    this.leaf = patch(new THREE.MeshLambertMaterial({ map: tex.leaf, side: THREE.DoubleSide, alphaTest: .42 }), {
+    this.leaf = patch(new THREE.MeshLambertMaterial({ map: tex.leaf, side: THREE.DoubleSide, alphaTest: .42, alphaToCoverage: true }), {
       key: 'leaf', vertHead: vh, vert: wind('.5') + '{ vec3 cr=normalize(vec3(position.x,(position.y-5.)*.7+1.2,position.z)+1e-4); vNormal=normalize(normalMatrix*(mat3(instanceMatrix)*normalize(mix(normal,cr,.52)))); } vNy=normal.y;', head: 'uniform sampler2D uLN; varying float vA,vP,vI,vNy; float far; vec4 leafN;',
       map: '{ vec4 t=texture2D(map,vMapUv,-1.); vec2 px=vMapUv*1024.; float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))-1.); vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fa=abs(dot(fn,normalize(vViewPosition))); float nz=texture2D(uNoise,vMapUv*.9+vI).r; far=smoothstep(.4,2.2,mip); leafN=texture2D(uNoise,(abs(dFdx(vW.x))>abs(dFdx(vW.z))?vW.xy:vW.zy+.5)*.62,-.8); t.a*=(1.+mip*.20)*smoothstep(.16,.52,fa)*mix(1.,.58+.45*nz+.35*leafN.g,far); diffuseColor*=t; diffuseColor.rgb*=mix(1.,.38+1.24*leafN.r*(.55+.9*leafN.b),far)*mix(.72,1.08,vA); } { float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); vec3 leafy=mix(vec3(l)*vec3(1.10,1.,.62),diffuseColor.rgb,.62); float sp=texture2D(uNoise,vW.xz*.045+vW.y*.05).r; diffuseColor.rgb=leafy*mix(vec3(.80,.90,.86),vec3(1.20,1.06,.80),vI*.6+sp*.4)*(.72+.56*vP); }',
       normal: 'normal=normalize(normalize(vNormal)+vec3((texture2D(uLN,vMapUv).xy*2.-1.)*.85*(1.-far)+(vec2(leafN.g,leafN.a)-.5)*2.2*far,.10));', ao: LEAF_LIGHT('mix(.22,1.,vA)', '1.7'),
@@ -164,7 +166,7 @@ export class Trees {
     r.setRenderTarget(old); r.setClearColor(cc, ca); r.autoClear = ac;
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]); const n = this.max = 14000;
     this.ia = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.ib = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2); g.setAttribute('ia', this.ia); g.setAttribute('ib', this.ib);
-    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.alphaTest = .38; m.userData.uniforms = { uIA: { value: this.rtA.texture }, uIN: { value: this.rtN.texture }, uDim: { value: this.dim }, uCam: this.uCam = { value: new THREE.Vector3() } };
+    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.alphaTest = .38; m.alphaToCoverage = true; m.userData.uniforms = { uIA: { value: this.rtA.texture }, uIN: { value: this.rtN.texture }, uDim: { value: this.dim }, uCam: this.uCam = { value: new THREE.Vector3() } };
     patch(m, {
       key: 'impostor', vertHead: 'uniform float uTreeFar; attribute vec4 ia; attribute vec2 ib; uniform vec2 uDim[5]; uniform vec3 uCam; varying vec2 vI; varying vec4 vR; varying float vNy;',
       vert: `int kd=int(ib.x+.5); vec2 to=normalize(uCam.xz-ia.xz); vec3 rt=vec3(to.y,0.,-to.x); vec2 sz=uDim[kd]*ia.w; transformed=ia.xyz+rt*position.x*sz.x+vec3(0.,position.y*sz.y,0.); float an=atan(to.x,to.y)-ib.y; float v=mod(floor(-an/1.5708+.5),4.); vI=(vec2(v,ib.x)+vec2(position.x*.5+.5,position.y)*.98+.01)/vec2(4.,5.); vR=vec4(to,fract(ia.x*.137+ia.z*.071),ib.x); vNy=.5; float fd=smoothstep(uTreeFar,uTreeFar*.86,distance(ia.xz,uCam.xz)); transformed.y-=(1.-fd)*sz.y;`,
@@ -175,7 +177,7 @@ export class Trees {
     });
     this.impMat = m; this.imp = new THREE.Mesh(g, m); this.imp.frustumCulled = false; this.imp.renderOrder = 2; this.scene.add(this.imp);
   }
-  setQuality({ a2c, treeShadow, lod, view, density }) { this.leaf.alphaToCoverage = this.imp.material.alphaToCoverage = a2c; this.leaf.needsUpdate = this.imp.material.needsUpdate = true; this.lodScale = lod; this.density = density; if (view !== this.view) { this.view = view; this.c = [1e9, 1e9]; } U.uTreeFar.value = view; this.last.x = 1e9; this.shadows = treeShadow; if (!treeShadow) for (const k in this.cast) this.cast[k].visible = false; }
+  setQuality({ treeShadow, lod, view, density }) { this.lodScale = lod; this.density = density; if (view !== this.view) { this.view = view; this.c = [1e9, 1e9]; } U.uTreeFar.value = view; this.last.x = 1e9; this.shadows = treeShadow; if (!treeShadow) for (const k in this.cast) this.cast[k].visible = false; }
   refresh() { this.last.x = 1e9; }
   mat(it) { return new THREE.Matrix4().compose(new THREE.Vector3(it.x, it.y - (it.kind[0] === 'r' ? .12 * it.scale : .05), it.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), it.yaw), new THREE.Vector3(it.scale, it.scale, it.scale)); }
   /** Loads the scattered trees and rocks of the tiles in view, a few tiles per frame, nearest first. */

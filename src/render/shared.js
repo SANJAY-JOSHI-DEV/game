@@ -28,7 +28,7 @@ uniform sampler2D uNoise,uTerr,uFar,uFieldH,uFieldC;
 float fieldH(vec2 p){ return texture2D(uFieldH,(p+.5)/512.).r; }
 vec4 fieldC(vec2 p){ return texture2D(uFieldC,(p+.5)/512.); }
 float inWin(vec2 p){ vec2 d=abs(p-uWin.xy); return step(max(d.x,d.y),200.)*uWin.z; }
-vec3 lampLight(vec3 w,vec3 n){ vec3 c=vec3(0.); for(int i=0;i<6;i++){ vec3 d=uLamp[i].xyz-w; float q=dot(d,d); c+=vec3(1.,.55,.22)*uLamp[i].w*max(dot(n,d)/sqrt(q+.01),.0)/(1.+q*.22); } return c; }
+vec3 lampLight(vec3 w,vec3 n){ vec3 c=vec3(0.); if(uLamp[0].w<=0.) return c; /* by day: the nearest lamp comes first */ for(int i=0;i<6;i++){ vec3 d=uLamp[i].xyz-w; float q=dot(d,d); c+=vec3(1.,.55,.22)*uLamp[i].w*max(dot(n,d)/sqrt(q+.01),.0)/(1.+q*.22); } return c; }
 vec3 haze(vec3 r){ float s=max(dot(r,uSunDir),0.); return mix(uHor,uGlow,clamp(pow(s,5.)*.55*smoothstep(.75,.0,abs(r.y)),0.,1.)); }
 vec3 aerial(vec3 c,vec3 w){
   vec3 v=w-cameraPosition; float d=length(v); vec3 r=v/max(d,1e-3);
