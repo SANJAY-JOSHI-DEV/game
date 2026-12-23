@@ -1,0 +1,835 @@
+{
+ "bytes": 2759302,
+ "sounds": {
+  "click": {
+   "class": "ui",
+   "takes": 3,
+   "seconds": 0.05,
+   "lufs": [
+    -24.2,
+    -22.0
+   ],
+   "peak_db": -2.0
+  },
+  "no": {
+   "class": "ui",
+   "takes": 1,
+   "seconds": 0.1,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -6.8
+  },
+  "talk": {
+   "class": "ui",
+   "takes": 2,
+   "seconds": 0.21,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -2.0
+  },
+  "claim": {
+   "class": "ui",
+   "takes": 2,
+   "seconds": 0.81,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.6
+  },
+  "takeover": {
+   "class": "ui",
+   "takes": 1,
+   "seconds": 0.91,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -10.7
+  },
+  "lost": {
+   "class": "ui",
+   "takes": 1,
+   "seconds": 1.0,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -7.8
+  },
+  "alarm": {
+   "class": "ui",
+   "takes": 1,
+   "seconds": 0.9,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -6.2
+  },
+  "pickup": {
+   "class": "item",
+   "takes": 4,
+   "seconds": 0.76,
+   "lufs": [
+    -23.1,
+    -23.0
+   ],
+   "peak_db": -2.0
+  },
+  "step_grass": {
+   "class": "step",
+   "takes": 9,
+   "seconds": 2.55,
+   "lufs": [
+    -27.4,
+    -27.0
+   ],
+   "peak_db": -2.0
+  },
+  "step_dirt": {
+   "class": "step",
+   "takes": 7,
+   "seconds": 2.01,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -2.3
+  },
+  "step_stone": {
+   "class": "step",
+   "takes": 6,
+   "seconds": 1.98,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -7.4
+  },
+  "step_sand": {
+   "class": "step",
+   "takes": 6,
+   "seconds": 1.98,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -3.4
+  },
+  "step_wood": {
+   "class": "step",
+   "takes": 7,
+   "seconds": 1.43,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -3.5
+  },
+  "step_water": {
+   "class": "step",
+   "takes": 6,
+   "seconds": 1.69,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -3.1
+  },
+  "splash": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 1.56,
+   "lufs": [
+    -20.0,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "cloth": {
+   "class": "cloth",
+   "takes": 5,
+   "seconds": 2.29,
+   "lufs": [
+    -30.0,
+    -30.0
+   ],
+   "peak_db": -8.1
+  },
+  "thump": {
+   "class": "fight",
+   "takes": 4,
+   "seconds": 1.55,
+   "lufs": [
+    -18.1,
+    -18.0
+   ],
+   "peak_db": -2.0
+  },
+  "wind": {
+   "class": "bed",
+   "takes": 1,
+   "seconds": 4.6,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -18.8
+  },
+  "leaves": {
+   "class": "bed",
+   "takes": 1,
+   "seconds": 14.0,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -12.4
+  },
+  "birds": {
+   "class": "bed",
+   "takes": 1,
+   "seconds": 18.0,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -13.5
+  },
+  "crickets": {
+   "class": "bed",
+   "takes": 1,
+   "seconds": 12.0,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -16.1
+  },
+  "river": {
+   "class": "bed",
+   "takes": 1,
+   "seconds": 10.0,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -13.4
+  },
+  "falls": {
+   "class": "bed",
+   "takes": 1,
+   "seconds": 9.76,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -13.3
+  },
+  "rain": {
+   "class": "bed",
+   "takes": 1,
+   "seconds": 10.0,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -9.3
+  },
+  "campfire": {
+   "class": "bed",
+   "takes": 1,
+   "seconds": 9.0,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -3.9
+  },
+  "chop": {
+   "class": "work",
+   "takes": 5,
+   "seconds": 1.16,
+   "lufs": [
+    -19.1,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "pick": {
+   "class": "work",
+   "takes": 4,
+   "seconds": 1.36,
+   "lufs": [
+    -21.2,
+    -19.5
+   ],
+   "peak_db": -2.0
+  },
+  "shovel": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 1.73,
+   "lufs": [
+    -19.2,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "hammer": {
+   "class": "work",
+   "takes": 4,
+   "seconds": 0.8,
+   "lufs": [
+    -19.6,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "crack": {
+   "class": "work",
+   "takes": 4,
+   "seconds": 0.74,
+   "lufs": [
+    -19.9,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "treeFall": {
+   "class": "gun",
+   "takes": 1,
+   "seconds": 1.7,
+   "lufs": [
+    -12.7,
+    -12.7
+   ],
+   "peak_db": -2.0
+  },
+  "breakWood": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 0.64,
+   "lufs": [
+    -22.4,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "breakStone": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 1.66,
+   "lufs": [
+    -20.4,
+    -19.7
+   ],
+   "peak_db": -2.0
+  },
+  "breakEarth": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 1.14,
+   "lufs": [
+    -20.8,
+    -19.2
+   ],
+   "peak_db": -2.0
+  },
+  "breakGlass": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 1.42,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "breakSand": {
+   "class": "work",
+   "takes": 2,
+   "seconds": 1.05,
+   "lufs": [
+    -19.2,
+    -19.2
+   ],
+   "peak_db": -2.0
+  },
+  "breakMetal": {
+   "class": "work",
+   "takes": 2,
+   "seconds": 0.82,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -4.2
+  },
+  "placeWood": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 0.79,
+   "lufs": [
+    -19.1,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "placeStone": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 0.55,
+   "lufs": [
+    -21.5,
+    -19.2
+   ],
+   "peak_db": -2.0
+  },
+  "placeEarth": {
+   "class": "work",
+   "takes": 2,
+   "seconds": 0.5,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "placeGlass": {
+   "class": "work",
+   "takes": 2,
+   "seconds": 0.4,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "placeSand": {
+   "class": "work",
+   "takes": 2,
+   "seconds": 0.6,
+   "lufs": [
+    -19.5,
+    -19.1
+   ],
+   "peak_db": -2.0
+  },
+  "placeMetal": {
+   "class": "work",
+   "takes": 2,
+   "seconds": 0.4,
+   "lufs": [
+    -19.9,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "door": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 1.18,
+   "lufs": [
+    -19.2,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "chest": {
+   "class": "work",
+   "takes": 1,
+   "seconds": 1.3,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -5.8
+  },
+  "craft": {
+   "class": "work",
+   "takes": 2,
+   "seconds": 0.64,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -2.5
+  },
+  "jumpM": {
+   "class": "voice",
+   "takes": 3,
+   "seconds": 0.87,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -2.8
+  },
+  "hurtM": {
+   "class": "voice",
+   "takes": 5,
+   "seconds": 1.42,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -4.9
+  },
+  "jumpF": {
+   "class": "voice",
+   "takes": 3,
+   "seconds": 0.64,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -3.7
+  },
+  "hurtF": {
+   "class": "voice",
+   "takes": 5,
+   "seconds": 2.14,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -3.7
+  },
+  "eat": {
+   "class": "item",
+   "takes": 3,
+   "seconds": 1.01,
+   "lufs": [
+    -23.0,
+    -23.0
+   ],
+   "peak_db": -5.1
+  },
+  "drink": {
+   "class": "item",
+   "takes": 1,
+   "seconds": 1.42,
+   "lufs": [
+    -23.0,
+    -23.0
+   ],
+   "peak_db": -2.0
+  },
+  "swish": {
+   "class": "cloth",
+   "takes": 5,
+   "seconds": 0.53,
+   "lufs": [
+    -30.0,
+    -30.0
+   ],
+   "peak_db": -13.4
+  },
+  "punchHit": {
+   "class": "fight",
+   "takes": 5,
+   "seconds": 1.5,
+   "lufs": [
+    -18.0,
+    -18.0
+   ],
+   "peak_db": -2.0
+  },
+  "batHit": {
+   "class": "fight",
+   "takes": 4,
+   "seconds": 0.86,
+   "lufs": [
+    -19.3,
+    -18.0
+   ],
+   "peak_db": -2.0
+  },
+  "bowDraw": {
+   "class": "item",
+   "takes": 2,
+   "seconds": 0.65,
+   "lufs": [
+    -23.0,
+    -23.0
+   ],
+   "peak_db": -9.0
+  },
+  "bowShoot": {
+   "class": "fight",
+   "takes": 2,
+   "seconds": 0.13,
+   "lufs": [
+    -18.5,
+    -18.0
+   ],
+   "peak_db": -2.0
+  },
+  "arrowHit": {
+   "class": "fight",
+   "takes": 3,
+   "seconds": 0.51,
+   "lufs": [
+    -18.9,
+    -18.0
+   ],
+   "peak_db": -2.0
+  },
+  "pistol": {
+   "class": "gun",
+   "takes": 4,
+   "seconds": 1.7,
+   "lufs": [
+    -16.2,
+    -14.9
+   ],
+   "peak_db": -4.0
+  },
+  "pistolFar": {
+   "class": "gun",
+   "takes": 3,
+   "seconds": 3.32,
+   "lufs": [
+    -13.0,
+    -12.3
+   ],
+   "peak_db": -2.0
+  },
+  "rifle": {
+   "class": "gun",
+   "takes": 4,
+   "seconds": 2.23,
+   "lufs": [
+    -17.8,
+    -12.1
+   ],
+   "peak_db": -4.0
+  },
+  "rifleFar": {
+   "class": "gun",
+   "takes": 3,
+   "seconds": 4.44,
+   "lufs": [
+    -12.4,
+    -12.4
+   ],
+   "peak_db": -2.0
+  },
+  "reload": {
+   "class": "item",
+   "takes": 2,
+   "seconds": 2.74,
+   "lufs": [
+    -23.0,
+    -23.0
+   ],
+   "peak_db": -5.9
+  },
+  "empty": {
+   "class": "item",
+   "takes": 3,
+   "seconds": 0.36,
+   "lufs": [
+    -23.2,
+    -23.0
+   ],
+   "peak_db": -2.0
+  },
+  "hitDirt": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 0.52,
+   "lufs": [
+    -19.3,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "hitWood": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 0.43,
+   "lufs": [
+    -19.3,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "hitStone": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 0.45,
+   "lufs": [
+    -20.8,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "hitMetal": {
+   "class": "work",
+   "takes": 3,
+   "seconds": 0.74,
+   "lufs": [
+    -19.1,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "cow": {
+   "class": "animal",
+   "takes": 4,
+   "seconds": 8.92,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -9.4
+  },
+  "horse": {
+   "class": "animal",
+   "takes": 5,
+   "seconds": 7.39,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -2.3
+  },
+  "deer": {
+   "class": "animal",
+   "takes": 1,
+   "seconds": 1.29,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -6.7
+  },
+  "hoof": {
+   "class": "step",
+   "takes": 6,
+   "seconds": 0.74,
+   "lufs": [
+    -27.0,
+    -27.0
+   ],
+   "peak_db": -7.4
+  },
+  "crash": {
+   "class": "gun",
+   "takes": 2,
+   "seconds": 0.82,
+   "lufs": [
+    -13.9,
+    -13.7
+   ],
+   "peak_db": -2.0
+  },
+  "horn": {
+   "class": "car",
+   "takes": 1,
+   "seconds": 0.43,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -4.8
+  },
+  "carDoor": {
+   "class": "car",
+   "takes": 2,
+   "seconds": 0.87,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -2.4
+  },
+  "carStart": {
+   "class": "car",
+   "takes": 1,
+   "seconds": 1.63,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -9.4
+  },
+  "eng0": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 0.8,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.9
+  },
+  "eng1": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 0.61,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -11.5
+  },
+  "eng2": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 0.56,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -12.7
+  },
+  "eng3": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 0.57,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -13.1
+  },
+  "tyreDirt": {
+   "class": "tyre",
+   "takes": 1,
+   "seconds": 2.6,
+   "lufs": [
+    -24.0,
+    -24.0
+   ],
+   "peak_db": -10.2
+  },
+  "tyreGrass": {
+   "class": "tyre",
+   "takes": 1,
+   "seconds": 2.6,
+   "lufs": [
+    -24.0,
+    -24.0
+   ],
+   "peak_db": -3.7
+  },
+  "skid": {
+   "class": "tyre",
+   "takes": 1,
+   "seconds": 2.2,
+   "lufs": [
+    -24.0,
+    -24.0
+   ],
+   "peak_db": -13.2
+  }
+ }
+}

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { WEAPONS, KEYS, KICK, ROLL } from '../core/combat/data.js';
 import { free } from '../core/combat/space.js';
+import { PEOPLE } from '../core/people.js';
 import { Bodies } from './combat/bodies.js';
 import { Effects } from './combat/effects.js';
 import { CombatHud } from './combat/hud.js';
@@ -45,7 +46,7 @@ export class CombatView {
     if (e.type === 'swing') { const w = e.k === 3 ? 'bat' : 'fists'; b?.play(e.k === 3 ? (this.bat ^= 1) ? 'batA' : 'batB' : ['jab', 'cross', 'kick'][e.k], { hit: e.k === 2 ? KICK.hit : WEAPONS[w].hit }); this.noise('swing', e.k === 3 ? .8 : .5, at); }
     if (e.type === 'shot') { const w = KEYS[e.w]; if (b) { b.kick = 1; b.hot = Math.max(b.hot, 2.5); } const g = b?.muzzle?.(V); this.fx.shot(g && b.root.visible ? g : V.set(e.x, e.y - .1, e.z), e, w === 'rifle'); this.noise(LOUD[w] || 'pistol', 1, at && { x: e.x, z: e.z }); if (own) cam.shake = Math.max(cam.shake, w === 'rifle' ? .10 : .16); if (e.h === 1 || e.h === 3) this.noise(e.h === 3 ? 'metal' : 'dirt', .5, { x: e.X, z: e.Z }); }
     if (e.type === 'reload') { b?.play(b?.tool === 'rifle' ? 'rifleLoad' : 'gunLoad', { time: e.t }); this.noise('reload', .7, at); } if (e.type === 'roll') { b?.play('roll', { time: ROLL.time + .12 }); this.noise('roll', .6, at); }
-    if (e.type === 'hurt') { this.hits.set(e.id, { t: sim.time, k: e.hp / e.max }); b?.play(e.w === 'pistol' || e.w === 'rifle' || Math.random() < .5 ? 'hitChest' : 'hitHead'); if (b && e.out) b.hard = e.w === 'bat' || e.w === null; this.fx.thump(e.x, e.y, e.z, e.a, e.w === 'bat' ? 1.6 : 1); this.noise(e.w === 'pistol' || e.w === 'rifle' ? 'body' : e.w === 'bat' ? 'thud' : 'punch', .9, at); if (e.by === me.id) this.hud.hit(e.out); if (own) { this.hud.hurt(e.n, e.by ? e.a + Math.PI : null); cam.shake = Math.max(cam.shake, .3); this.noise('ouch', .5); this.lastBy = sim.get(e.by)?.name || ''; } }
+    if (e.type === 'hurt') { this.hits.set(e.id, { t: sim.time, k: e.hp / e.max }); b?.play(e.w === 'pistol' || e.w === 'rifle' || Math.random() < .5 ? 'hitChest' : 'hitHead'); if (b && e.out) b.hard = e.w === 'bat' || e.w === null; this.fx.thump(e.x, e.y, e.z, e.a, e.w === 'bat' ? 1.6 : 1); this.noise(e.w === 'pistol' || e.w === 'rifle' ? 'body' : e.w === 'bat' ? 'thud' : 'punch', .9, at); if (e.by === me.id) this.hud.hit(e.out); if (own) { this.hud.hurt(e.n, e.by ? e.a + Math.PI : null); cam.shake = Math.max(cam.shake, .3); this.noise('ouch', .5, { female: PEOPLE[me.look.person]?.sex === 'f' }); this.lastBy = sim.get(e.by)?.name || ''; } }
     if (e.type === 'down') { this.noise('fall', .8, at); if (own) { this.fire = this.aim = false; this.by = this.lastBy; if (ui.sheetName) ui.close(); this.noise('out', .8); } else if (e.by === me.id && sim.get(e.id)) ui.say(`${sim.get(e.id).name} is knocked out`, 1800); }
     if (e.type === 'back' && b) { b.down && b.fall(false); b.play('rise', { time: 1.25 }); if (own) { cam.first = true; cam.yaw = me.dir; ui.say('You are home and protected for a while', 2600); } } if (e.type === 'spared' && e.by === me.id && !(sim.time - (this.sp || -9) < 2)) { this.sp = sim.time; ui.say(`${sim.get(e.id)?.name || 'This player'} is protected for a moment`, 1500); }
   }
