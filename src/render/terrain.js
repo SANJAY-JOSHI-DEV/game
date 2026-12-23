@@ -7,9 +7,10 @@ uniform mediump sampler2DArray uGA,uGN;
 void addLayer(float l,float w,vec2 uv,vec2 dx,vec2 dy,inout vec3 a,inout vec3 n,inout float s){
   if(w<.02)return; vec3 m=textureGrad(uGN,vec3(uv,l),dx,dy).rgb; float k=w*(.18+m.b*m.b); a+=textureGrad(uGA,vec3(uv,l),dx,dy).rgb*k; n+=vec3(m.rg*2.-1.,m.b)*k; s+=k; }`;
 
+const VERTS = 33 * 33 + 128, INDICES = 32 * 32 * 6 + 128 * 6, SLOTS = 440, M = new THREE.Matrix4();
 export class Terrain {
   constructor(scene, chunkSource, arrays, ground) {
-    this.scene = scene; this.ground = ground; this.src = chunkSource; this.chunks = new Map(); this.pending = new Set(); this.k = 1.5; this.keep = 420; this.tick = 0; this.group = new THREE.Group(); scene.add(this.group);
+    this.scene = scene; this.ground = ground; this.src = chunkSource; this.chunks = new Map(); this.pending = new Set(); this.k = 1.5; this.keep = 420; this.tick = 0; this.group = new THREE.Group(); scene.add(this.group); this.free = [];
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.userData.uniforms = { uGA: { value: arrays.a }, uGN: { value: arrays.n } };
     this.mat = patch(m, {
       key: 'terrain', lamps: true, vertHead: 'attribute vec4 cover; varying vec4 vC; varying vec3 vN;', vert: 'vC=cover; vN=normal;',
@@ -47,14 +48,21 @@ export class Terrain {
   build(key, d) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3, true)); g.setAttribute('cover', new THREE.BufferAttribute(d.cov, 4, true)); g.setIndex(this.index(d.n));
     g.boundingBox = new THREE.Box3(new THREE.Vector3(0, d.min, 0), new THREE.Vector3(d.size, d.max, d.size)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const m = new THREE.Mesh(g, this.mat); m.position.set(d.x, 0, d.z); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.visible = false; m.userData.t = this.tick; this.group.add(m); this.chunks.set(key, m); if (d.size <= 128 && this.ground.edits.size) this.apply(m, d.x, d.z, d.x + d.size, d.z + d.size);
+    const slot = this.free.pop() ?? this.slot(g), B = this.batch; B.setGeometryAt(slot, g); B.setMatrixAt(slot, M.makeTranslation(d.x, 0, d.z)); B.setVisibleAt(slot, false);
+    const v = B._geometryInfo[slot].vertexStart, V = d.pos.length / 3, part = (n, k) => B.geometry.attributes[n].array.subarray(v * k, (v + V) * k), m = { slot, v, V, x: d.x, z: d.z, pos: part('position', 3), nor: part('normal', 3), cov: part('cover', 4), t: this.tick, on: false }; this.chunks.set(key, m); if (d.size <= 128 && this.ground.edits.size) this.apply(m, d.x, d.z, d.x + d.size, d.z + d.size);
+  }
+  /** All tiles live in one buffer and are drawn with one call. Every slot has room for the finest tile, so any slot fits any tile. */
+  slot(g) {
+    if (!this.batch) { const B = this.batch = new THREE.BatchedMesh(SLOTS, SLOTS * VERTS, SLOTS * INDICES, this.mat); B.receiveShadow = true; B.frustumCulled = false; B.renderOrder = 1; B.matrixAutoUpdate = false; this.group.add(B); this.size = SLOTS; this.used = 0; }
+    const B = this.batch; if (this.used === this.size) { this.size += SLOTS >> 1; B.setInstanceCount(this.size); B.setGeometrySize(this.size * VERTS, this.size * INDICES); const A = B.geometry.attributes; for (const c of this.chunks.values()) { c.pos = A.position.array.subarray(c.v * 3, (c.v + c.V) * 3); c.nor = A.normal.array.subarray(c.v * 3, (c.v + c.V) * 3); c.cov = A.cover.array.subarray(c.v * 4, (c.v + c.V) * 4); } }
+    this.used++; return B.addInstance(B.addGeometry(g, VERTS, INDICES));
   }
   /** Player terrain edits on top of the generated chunk: heights, normals and bare soil. */
   apply(m, x0, z0, x1, z1) {
-    const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.cover, G = this.ground, u = m.userData; let hit = false; const D = (x, z) => G.delta(Math.round(x), Math.round(z));
-    for (let i = 0; i < P.count; i++) { const x = P.getX(i) + m.position.x, z = P.getZ(i) + m.position.z; if (x < x0 - 1.5 || x > x1 + 1.5 || z < z0 - 1.5 || z > z1 + 1.5) continue; const d = D(x, z), gx = D(x + 1, z) - D(x - 1, z), gz = D(x, z + 1) - D(x, z - 1); if (!d && !gx && !gz && !u.base) continue;
-      u.base ||= { y: P.array.slice(), n: N.array.slice() }; const y0 = u.base.y[i * 3 + 1], ny = u.base.n[i * 3 + 1] / 127 || 1, sx = -u.base.n[i * 3] / 127 / ny + gx / 2, sz = -u.base.n[i * 3 + 2] / 127 / ny + gz / 2, l = 127 / Math.hypot(sx, 1, sz); P.array[i * 3 + 1] = y0 + d; N.array[i * 3] = -sx * l; N.array[i * 3 + 1] = l; N.array[i * 3 + 2] = -sz * l; const k = Math.min(1, Math.abs(d) * 3); C.array[i * 4] = Math.max(C.array[i * 4], 235 * k); C.array[i * 4 + 1] *= 1 - k; hit = true; }
-    if (hit) { P.needsUpdate = N.needsUpdate = C.needsUpdate = true; if (!u.wide) { u.wide = true; g.boundingBox.min.y -= 7; g.boundingBox.max.y += 7; g.boundingBox.getBoundingSphere(g.boundingSphere); } }
+    const P = m.pos, N = m.nor, C = m.cov, G = this.ground; let hit = false; const D = (x, z) => G.delta(Math.round(x), Math.round(z));
+    for (let i = 0; i < m.V; i++) { const x = P[i * 3] + m.x, z = P[i * 3 + 2] + m.z; if (x < x0 - 1.5 || x > x1 + 1.5 || z < z0 - 1.5 || z > z1 + 1.5) continue; const d = D(x, z), gx = D(x + 1, z) - D(x - 1, z), gz = D(x, z + 1) - D(x, z - 1); if (!d && !gx && !gz && !m.base) continue;
+      m.base ||= { y: P.slice(), n: N.slice() }; const y0 = m.base.y[i * 3 + 1], ny = m.base.n[i * 3 + 1] / 127 || 1, sx = -m.base.n[i * 3] / 127 / ny + gx / 2, sz = -m.base.n[i * 3 + 2] / 127 / ny + gz / 2, l = 127 / Math.hypot(sx, 1, sz); P[i * 3 + 1] = y0 + d; N[i * 3] = -sx * l; N[i * 3 + 1] = l; N[i * 3 + 2] = -sz * l; const k = Math.min(1, Math.abs(d) * 3); C[i * 4] = Math.max(C[i * 4], 235 * k); C[i * 4 + 1] *= 1 - k; hit = true; }
+    if (hit) { const A = this.batch.geometry.attributes; for (const [a, k] of [[A.position, 3], [A.normal, 3], [A.cover, 4]]) { a.addUpdateRange(m.v * k, m.V * k); a.needsUpdate = true; } if (!m.wide) { m.wide = true; const b = this.batch._geometryInfo[m.slot]; if (b.boundingSphere) b.boundingSphere.radius += 7; if (b.boundingBox) { b.boundingBox.min.y -= 7; b.boundingBox.max.y += 7; } } }
   }
   touch(b) { for (const [k, m] of this.chunks) { const [x, z, s] = k.split(',').map(Number); if (s <= 128 && x <= b.x1 + 1 && x + s >= b.x0 - 1 && z <= b.z1 + 1 && z + s >= b.z0 - 1) this.apply(m, b.x0, b.z0, b.x1, b.z1); } }
   /** Wanted leaves for the current focus. A parent stays visible until all its children have arrived. */
@@ -71,9 +79,9 @@ export class Terrain {
       want.push(key);
     };
     for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) visit(i * R, j * R, R);
-    const set = new Set(want); for (const [k, m] of this.chunks) { m.visible = set.has(k); }
+    const set = new Set(want); for (const [k, m] of this.chunks) { const v = set.has(k); if (v !== m.on) { m.on = v; this.batch.setVisibleAt(m.slot, v); } }
     this.tick++;
-    if (this.chunks.size >  this.keep) for (const [k, m] of this.chunks) if (!m.visible && this.tick - m.userData.t > 40  /* every tile of the walk above counts as used, visible or not */ && +k.split(',')[2] < 1024) { this.group.remove(m); m.geometry.dispose(); this.chunks.delete(k); }
+    if (this.chunks.size >  this.keep) for (const [k, m] of this.chunks) if (!m.on && this.tick - m.t > 40  /* every tile of the walk above counts as used, visible or not */ && +k.split(',')[2] < 1024) { this.free.push(m.slot); this.chunks.delete(k); }
   }
-  request(key, x, z, size) { const c = this.chunks.get(key); if (c) { c.userData.t = this.tick; return; } if (this.pending.has(key)) return; this.pending.add(key); this.src(x, z, size).then(d => { this.pending.delete(key); if (!this.dead) this.build(key, d); }); }
+  request(key, x, z, size) { const c = this.chunks.get(key); if (c) { c.t = this.tick; return; } if (this.pending.has(key)) return; this.pending.add(key); this.src(x, z, size).then(d => { this.pending.delete(key); if (!this.dead) this.build(key, d); }); }
 }

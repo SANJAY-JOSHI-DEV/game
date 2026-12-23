@@ -62,7 +62,7 @@ export function patch(mat, { vert = '', vertHead = '', head = '', map = '', roug
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${vertHead}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${vert}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz;}`);
+      .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\n#ifdef USE_BATCHING\nq=batchingMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz;}`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSL}\n${head}`);
     if (map) f = f.replace('#include <map_fragment>', map);
     if (rough) f = f.replace('#include <roughnessmap_fragment>', rough);
