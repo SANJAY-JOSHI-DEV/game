@@ -1,5 +1,6 @@
 // Instanced plants. Grass and flowers wrap around the camera on the GPU; trees and rocks are
 // binned by distance into full mesh / light mesh / baked impostor.
+import { uHole, HOLE_GLSL } from './holemask.js';
 import * as THREE from 'three';
 import { patch, U, GLSL } from './shared.js';
 import { TERRACE, TILE } from '../core/world.js';
@@ -44,15 +45,15 @@ export class Grass extends Patches {
     }
     for (let i = B.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0;[B[i], B[j]] = [B[j], B[i]]; }
     const r0 = Math.min(8.5, R * .4), r1 = Math.min(17, R * .66), f1 = .36, f2 = .14; this.uni.uLod = { value: new THREE.Vector4(r0 - 3.2, r1 - 3.2, f1, f2) };
-    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.userData.uniforms = this.uni;
+    const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); this.uni.uHole = uHole; m.userData.uniforms = this.uni;
     patch(m, {
-      key: 'grass2', vertHead: `attribute vec4 cell; attribute vec4 blade; attribute vec2 wild; uniform vec4 uC,uLod; varying vec3 vG; varying vec3 vB; varying vec2 vL; varying vec3 vGn; varying vec3 vGc; ${VHEAD} ${CELL_GLSL(S)}`,
+      key: 'grass2', vertHead: `attribute vec4 cell; attribute vec4 blade; attribute vec2 wild; uniform vec4 uC,uLod; varying vec3 vG; varying vec3 vB; varying vec2 vL; varying vec3 vGn; varying vec3 vGc; ${VHEAD} ${CELL_GLSL(S)} ${HOLE_GLSL}`,
       vert: /* glsl */`
         vec2 root=turn(blade.xy); float dd=distance(root,uC.xy),t=position.y; vec4 cv=fieldC(root); cv.a*=1.-.92*smoothstep(.25,.75,worn(cv.r,root));
         // blades leave one by one with distance, the rest widen
         float keepN=dd<uLod.y?mix(1.,uLod.z,smoothstep(2.,uLod.x,dd)):mix(uLod.z,uLod.w,smoothstep(uLod.y-4.,uLod.y,dd)); keepN=min(keepN,mix(1.,uLod.z,smoothstep(2.,uLod.x,dd))); keepN*=smoothstep(1.,.62,dd/uC.z);
         float rk=position.z,rnd=fract(wild.y+cell.w),keep=smoothstep(keepN,keepN*.82,rk)*smoothstep(rnd*.5,rnd*.5+.22,cv.a);
-        if(keep<.03){ transformed=vec3(0.,-99.,0.); vG=vec3(0.); vB=vec3(0.); vL=vec2(0.); vGn=vec3(0.,1.,0.); vGc=vec3(0.); }
+        if(keep<.03||dugAt(root)){ transformed=vec3(0.,-99.,0.); vG=vec3(0.); vB=vec3(0.); vL=vec2(0.); vGn=vec3(0.,1.,0.); vGc=vec3(0.); }
         else {
           vec4 big=texture2D(uNoise,root*.043),fine=texture2D(uNoise,root*.21+.3); float H=(.12+.23*cv.a)*wild.x*keep*(.45+.75*big.a+.45*fine.r); vec3 tn;float tc,tl; territory(root,tn,tc,tl); H*=(1.-.75*smoothstep(.05,.30,tl))*(1.-.35*cv.g);
           float yw=blade.z+cell.z*1.5708; vec2 dr=vec2(cos(yw),sin(yw)); float wide=(1.+.9*(1.-t))*.0036*(.7+.6*rnd)*(1.+min(dd*.10,3.4));
