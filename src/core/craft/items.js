@@ -45,6 +45,7 @@ export const RECIPES = {
   iron_block: R('iron_block', 1, { iron: 9 }), iron: R('iron', 9, { iron_block: 1 }), gold_block: R('gold_block', 1, { gold: 9 }), gold: R('gold', 9, { gold_block: 1 }),
   // straight to the weapon belt: arm = rounds, or the weapon itself with its first rounds
   ammo_pistol: { out: null, n: 24, need: { iron: 1, coal: 1 }, arm: 'pistol' }, rifle: { out: null, n: 30, need: { iron: 5, '#planks': 2, stick: 1 }, arm: 'rifle', whole: true }, ammo_rifle: { out: null, n: 30, need: { iron: 1, coal: 2 }, arm: 'rifle' },
+  bow: { out: null, n: 6, need: { stick: 3, string: 3 }, arm: 'bow', whole: true, icon: 'string' }, arrows: { out: null, n: 6, need: { stick: 1, cobble: 1 }, arm: 'bow', icon: 'stick' },
   timber: R(null, 1, { '#log': 1 }, null, { wood: 3 }), rubble: R(null, 1, { cobble: 1 }, null, { stone: 1 }),
 };
 export const SMELT_TIME = 4;

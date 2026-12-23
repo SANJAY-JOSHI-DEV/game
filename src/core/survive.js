@@ -18,6 +18,7 @@ const key = (x, y, z) => `${x},${y},${z}`;
 /** How often each thing is eaten first when the button does not name one: the best food last used up. */
 const BEST = ['meat_cooked', 'berries', 'mushroom', 'meat_raw'];
 
+const REACH = 2.2;
 export class Survive {
   constructor(sim) {
     this.sim = sim; this.remote = false; this.shift = 0; this.regrow = new Map(); this.cells = new Set(); this.packs = new Map(); this.sent = new Map();
@@ -53,7 +54,15 @@ export class Survive {
     for (let x = fl(r.x - R); x <= fl(r.x + R); x++) for (let z = fl(r.z - R); z <= fl(r.z + R); z++) { const e = Math.hypot(x + .5 - r.x, z + .5 - r.z); if (e >= d) continue; for (let y = fl(r.y) - 1; y <= fl(r.y) + 2; y++) { const b = B.get(x, y, z); if (b && Object.hasOwn(RIPE, b.t)) { d = e; best = { x, y, z, t: b.t }; break; } } }
     return best;
   }
-  forage(r) { const q = this.ripeNear(r); return q ? this.pick(r, q.x, q.y, q.z) : no('Nothing to pick here'); }
+  /** A fallen animal within reach. */
+  carcass(r) { return this.sim.wild?.carcass(r.x, r.z, REACH) || null; }
+  /** Meat and hide from a fallen animal; what the bag has no room for stays with it. */
+  skin(r, c) {
+    const S = this.sim, C = S.sys.craft, bag = C.bagOf(r); if (r.car || r.ko) return no('Not now'); if (r.cool > S.time) return no('Busy');
+    const got = []; if (!bag.creative) { ['meat_raw', 'hide'].forEach((k, i) => { const n = c.loot[i]; if (!n) return; const left = add(bag.s, k, n); c.loot[i] = left; if (left < n) { got.push([k, n - left]); S.emit({ type: 'c_got', id: r.id, k, n: n - left }); } }); if (!got.length) return no('Your bag is full'); C.touched(r); } else c.loot = [0, 0];
+    r.cool = S.time + .4; if (!c.loot[0] && !c.loot[1]) S.wild.taken(c); S.emit({ type: 'foraged', id: r.id, x: c.x, z: c.z }); S.count(r, 'hunted'); return yes({ got });
+  }
+  forage(r) { const c = this.carcass(r); if (c) return this.skin(r, c); const q = this.ripeNear(r); return q ? this.pick(r, q.x, q.y, q.z) : no('Nothing to pick here'); }
   pick(r, x, y, z) {
     const S = this.sim, C = S.sys.craft, b = [x, y, z].every(Number.isInteger) && S.blocks.get(x, y, z); if (!b || !INFO[b.t].plant) return no('Nothing to pick here'); if (r.car || r.ko) return no('Not now');
     if (!C.near(r, x, y, z)) return no('Too far away'); if (!Object.hasOwn(RIPE, b.t)) return no('Nothing is ripe yet'); const w = S.land.get(x + .5, z + .5); if (w && !S.friend(w, r.id)) return no(`This belongs to ${S.get(w).name}`); if (r.cool > S.time) return no('Busy');

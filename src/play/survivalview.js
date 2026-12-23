@@ -31,7 +31,7 @@ export class SurvivalView {
     if (this.sleep.hidden !== !me.sleep) this.sleep.hidden = !me.sleep;
     const food = me.food ?? FULL, k = `${Math.ceil(food)}`; if (k !== this.was) { this.was = k; this.num.textContent = k; this.bar.style.transform = `scaleX(${food / FULL})`; this.food.className = 'food' + (food <= WEAK ? ' bad' : food < FED ? ' mid' : ''); }
     const bag = this.craft.craft().bagOf(me), held = this.craft.on ? this.craft.held() : null, has = held && FOOD[held] ? held : bag.s.find(v => v && FOOD[v[0]])?.[0];
-    const free = !me.car && !me.ko && !me.sleep && !S.menu && !bag.creative, show = free && !!has && food < FULL - .5, ripe = free && !!sim.sys.survive.ripeNear(me);
+    const free = !me.car && !me.ko && !me.sleep && !S.menu, show = free && !bag.creative && !!has && food < FULL - .5, beast = free && !!sim.sys.survive.carcass(me), ripe = beast || free && !!sim.sys.survive.ripeNear(me); if (ripe) { const t = beast ? 'Take' : 'Pick'; if (this.pick.textContent !== t) this.pick.textContent = t; }
     if (this.eat.hidden !== !show) this.eat.hidden = !show; if (this.pick.hidden !== !ripe) this.pick.hidden = !ripe;
     let p = 0;
     if (this.press && show && (this.t -= dt) <= 0) { this.t = .1; const i = this.craft.on && held && FOOD[held] ? this.craft.sel : -1, q = this.send({ t: 'c_eat', i }); if (!q.ok) this.press = false; else { const now = performance.now(); if (now - (this.last || 0) > 450) { this.since = now; this.body()?.play?.('eat'); } this.last = now; if (q.done) { this.since = now; this.press = food + 2 < FULL && this.press; } } }

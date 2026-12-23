@@ -224,7 +224,7 @@ export class Craft {
   /** Weapons and rounds go to the belt, not into the bag. */
   arm(r, q, times) {
     const p = this.sim.sys.combat.of(r), b = this.bagOf(r), W = WEAPONS[q.arm]; let done = 0; if (q.whole ? p.guns[q.arm] : !p.guns[q.arm]) return no(q.whole ? 'You already have this' : `Make a ${W.name.toLowerCase()} first`);
-    for (; done < (q.whole ? 1 : times) && this.possible(r, q) > 0; done++) { const G = p.guns[q.arm]; if (G && G[1] >= W.max) break; for (const [k, v] of Object.entries(q.need)) take(b.s, k, v); if (G) G[1] = Math.min(W.max, G[1] + q.n); else p.guns[q.arm] = [q.n, 0]; }
+    for (; done < (q.whole ? 1 : times) && this.possible(r, q) > 0; done++) { const G = p.guns[q.arm]; if (G && G[1] >= W.max) break; for (const [k, v] of Object.entries(q.need)) take(b.s, k, v); if (G) G[1] = Math.min(W.max, G[1] + q.n); else { const in1 = Math.min(q.n, W.mag || q.n); p.guns[q.arm] = [in1, q.n - in1]; } }
     if (!done) return no(this.possible(r, q) > 0 ? 'You cannot carry more rounds' : 'You are missing materials'); this.touched(r); this.sim.emit({ type: 'c_made', id: r.id, k: null, n: q.n * done, arm: q.arm }); return yes({ made: done });
   }
   // ---- creative play (solo only: a room server never sets `solo`)
