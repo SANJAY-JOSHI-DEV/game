@@ -48,11 +48,11 @@ def paint(A,p,n,W,I):
         ch=face*np.maximum(ss(.02,-.05,hu),ss(-.02,-.05,hu+(hs-.55)*.10));c=mix(c,srgb('#efe9de'),ch*.95);k=np.maximum(legF*ss(.21,.12,y),legH*ss(.17,.09,y));c=mix(c,srgb('#1b1512'),k*.95);c=mix(c,srgb('#1c1613'),eara*(1-inner)*ss(.10,.4,et)*.95);c=mix(c,srgb('#d9c9b4'),inner*.8)
         c=mix(c,srgb('#7f4a28'),tail*ss(-.45,-.55,z)*.55);c=mix(c,srgb('#f3eee6'),tail*ss(-.615,-.645,z+.01*fine));c=mix(c,srgb('#4a2a18'),face*np.exp(-((hs-.62)**2/.012+(hu-.02)**2/.0015))*.5);nose=face*ss(.945,.965,hs);c=mix(c,srgb('#0e0b0a'),nose);gl+=nose*.8
     elif N=='boar':
-        c=mix(srgb('#5c4e40'),srgb('#41372e'),big);c=mix(c,srgb('#2b2420'),ss(.35,.95,n[:,1])*ss(.16,.02,ax)*.8*(1-head));c=mix(c,srgb('#6f5f4c'),ss(.2,.8,fine)*.35);c=mix(c,srgb('#564838'),under*.5);c=mix(c,srgb('#1b1613'),np.maximum(legF*ss(.40,.24,y),legH*ss(.36,.22,y))*.92)
-        c=mix(c,srgb('#7d6e5c'),face*np.exp(-((hs-.62)**2/.03+(hu+.10)**2/.006))*.55);c=mix(c,srgb('#2a221d'),face*ss(.55,.9,hs)*.65);c=mix(c,srgb('#1e1814'),face*np.exp(-((hs-.385)**2+(hu-.085)**2)/.004)*.7);c=mix(c,srgb('#231c18'),eara*(1-inner)*.8);c=mix(c,srgb('#5a4a3e'),inner*.6);nose=face*ss(.955,.975,hs);c=mix(c,srgb('#4a3a36'),nose);gl+=nose*.65;c=mix(c,srgb('#1d1714'),tail*ss(.60,.50,y))
+        c=mix(srgb('#4b443d'),srgb('#35302b'),big);c=mix(c,srgb('#2b2420'),ss(.35,.95,n[:,1])*ss(.16,.02,ax)*.8*(1-head));c=mix(c,srgb('#62584c'),ss(.2,.8,fine)*.35);c=mix(c,srgb('#4a4138'),under*.5);c=mix(c,srgb('#1b1613'),np.maximum(legF*ss(.40,.24,y),legH*ss(.36,.22,y))*.92)
+        c=mix(c,srgb('#7d6e5c'),face*np.exp(-((hs-.62)**2/.03+(hu+.10)**2/.006))*.55);c=mix(c,srgb('#2a221d'),face*ss(.55,.9,hs)*.65);c=mix(c,srgb('#1e1814'),face*np.exp(-((hs-.385)**2+(hu-.085)**2)/.004)*.7);c=mix(c,srgb('#231c18'),eara*(1-inner)*.8);c=mix(c,srgb('#5a4a3e'),inner*.6);nose=face*ss(.955,.975,hs);c=mix(c,srgb('#372c29'),nose);gl+=nose*.65;c=mix(c,srgb('#1d1714'),tail*ss(.60,.50,y))
     elif N=='bear':
-        c=mix(srgb('#5f4227'),srgb('#46301d'),big);c=mix(c,srgb('#7c5a37'),ss(.2,.9,n[:,1])*(.35+.4*fine)*(1-head));c=mix(c,srgb('#33221a'),np.maximum(legF*ss(.72,.35,y),legH*ss(.62,.30,y))*.8);c=mix(c,srgb('#3a2818'),under*.6);c=mix(c,srgb('#74532f'),w('neck1','neck2','neck3')*.35)
-        c=mix(c,srgb('#93714a'),face*ss(.52,.70,hs)*.75);c=mix(c,srgb('#33231a'),face*np.exp(-((hs-.475)**2+(hu-.075)**2)/.004)*.75);c=mix(c,srgb('#2c1e15'),inner*.7);nose=face*ss(.945,.965,hs)*ss(-.10,-.07,hu);c=mix(c,srgb('#0f0c0b'),nose);gl+=nose*.85
+        c=mix(srgb('#50402f'),srgb('#392d22'),big);c=mix(c,srgb('#6d5840'),ss(.2,.9,n[:,1])*(.35+.4*fine)*(1-head));c=mix(c,srgb('#2a2019'),np.maximum(legF*ss(.72,.35,y),legH*ss(.62,.30,y))*.8);c=mix(c,srgb('#32271d'),under*.6);c=mix(c,srgb('#5f4b36'),w('neck1','neck2','neck3')*.35)
+        c=mix(c,srgb('#80694d'),face*ss(.52,.70,hs)*.75);c=mix(c,srgb('#33231a'),face*np.exp(-((hs-.475)**2+(hu-.075)**2)/.004)*.75);c=mix(c,srgb('#2c1e15'),inner*.7);nose=face*ss(.945,.965,hs)*ss(-.10,-.07,hu);c=mix(c,srgb('#0f0c0b'),nose);gl+=nose*.85
     else:
         c=mix(srgb('#9a7f58'),srgb('#7c6241'),big);c=mix(c,srgb('#5d4830'),fine*ss(.0,.8,n[:,1])*.55);c=mix(c,srgb('#ebe4d6'),ss(-.15,-.7,n[:,1])*(1-legF)*(1-legH)*.9);c=mix(c,srgb('#b08a58'),w('neck1','neck2')*.4+np.maximum(legF,legH)*.35);c=mix(c,srgb('#d9cbb2'),face*np.exp(-((hs-.42)**2+(hu-.10)**2)/.018)*.6);c=mix(c,srgb('#1d1713'),eara*ss(.82,.90,et));c=mix(c,srgb('#cdb294'),inner*.55*(1-ss(.8,.9,et)));c=mix(c,srgb('#f1ede5'),tail*.95);c=mix(c,srgb('#2a211a'),tail*ss(.2,.7,n[:,1])*.9);nose=face*ss(.965,.985,hs)*ss(-.03,.0,hu);c=mix(c,srgb('#5a4034'),nose*.8);gl+=nose*.4
     m=A.get('mouth')
@@ -112,18 +112,18 @@ def hair(A,S):
     if N=='cow':
         for j in range(22): a=rng.uniform(0,6.28);b=V(np.cos(a)*.014,.68-rng.uniform(0,.06),-.97+np.sin(a)*.014);l=rng.uniform(.14,.24);lock([b]+[b+V(np.cos(a)*.03*np.sin(s*2.4),-l*s,np.sin(a)*.03*np.sin(s*2.4)) for s in(.33,.66,1)],.011,srgb('#241d19')*rng.uniform(.8,1.3),'tail3',V(np.cos(a),0,np.sin(a)+.001))
     if N in('boar','bear'): # shaggy coat: tufts laid along the hair over neck, shoulders, back and haunches, a bristle crest on the boar
-        v,f=S.surface(A['h']);Hd=A['H'];n=S.normal(v,A['h']*1.5);bn=['pelvis','loin','chest','neck1','neck2','neck3','humL','femL','scapL'];M=dict(boar=(230,.055,.0065),bear=(330,.095,.0105))[N];lo=A['fore']['P'][2][1]*(.80 if N=='bear' else .95)
-        d=np.linalg.norm(v-Hd(.42),axis=1);ok=np.flatnonzero((v[:,1]>lo)&(d>Hd.L*(.50 if N=='bear' else .62))&(v[:,0]>=0));at=v[ok];WW=S.weights(at,bn,A['k']*np.ones(len(bn)))
-        pr=.25+ss(.0,.35,at[:,2])+.5*ss(lo*1.5,lo,at[:,1]);pick=rng.choice(len(ok),M[0],replace=False,p=pr/pr.sum());base=srgb('#4c4035') if N=='boar' else srgb('#5c4128')
+        v,f=S.surface(A['h']);Hd=A['H'];n=S.normal(v,A['h']*1.5);bn=['pelvis','loin','chest','neck1','neck2','neck3','humL','femL','scapL'];M=dict(boar=(430,.075,.0042),bear=(520,.125,.0062))[N];lo=A['fore']['P'][2][1]*(.80 if N=='bear' else .95)
+        d=np.linalg.norm(v-Hd(.42),axis=1);ok=np.flatnonzero((v[:,1]>lo)&(v[:,2]<Hd.o[2]-.02)&(d>Hd.L*.45)&(v[:,0]>=0));at=v[ok];WW=S.weights(at,bn,A['k']*np.ones(len(bn)))
+        pr=.25+ss(.0,.35,at[:,2])+.5*ss(lo*1.5,lo,at[:,1]);pick=rng.choice(len(ok),M[0],replace=False,p=pr/pr.sum());base=srgb('#433d36') if N=='boar' else srgb('#46382a')
         for i in pick:
-            p,nn=at[i],n[ok[i]];b=bn[int(WW[i].argmax())];back=nz(V(.05*nn[0],-.55-.5*(p[1]<lo*1.4),-1.));t_=nz(back-nn*(back@nn));l=M[1]*rng.uniform(.7,1.4);P_=[p-nn*.006]+[p+t_*l*s+nn*(l*.20*np.sin(s*2.6)-.001) for s in(.4,.75,1.)];sd=nz(np.cross(t_,nn));g=rng.uniform(.75,1.35)*(1.1 if nn[1]>.3 else .9)
+            p,nn=at[i],n[ok[i]];b=bn[int(WW[i].argmax())];back=nz(V(.05*nn[0],-.55-.5*(p[1]<lo*1.4),-1.));t_=nz(back-nn*(back@nn));l=M[1]*rng.uniform(.7,1.4);P_=[p-nn*.006]+[p+t_*l*s+nn*(l*.13*np.sin(s*2.7)-.001) for s in(.55,1.)];g=rng.uniform(.70,1.25)*(1.1 if nn[1]>.3 else .85)
             for sx in(1,-1):
                 k0=len(out);lock([q*[sx,1,1] for q in P_],M[2]*rng.uniform(.8,1.3),base*g,b if sx>0 or b[-1]!='L' else b[:-1]+'R',nn*[sx,1,1]);out[k0]=(*out[k0],nz(nn*[sx,1,1]+V(0,.25,0)))
         if N=='boar':
-            zz=np.linspace(-.30,.60,84);top=[max((q for q in v[np.abs(v[:,2]-z)<.012] if abs(q[0])<.02),key=lambda q:q[1],default=None) for z in zz]
+            zz=np.linspace(-.34,.60,150);top=[max((q for q in v[np.abs(v[:,2]-z)<.012] if abs(q[0])<.02),key=lambda q:q[1],default=None) for z in zz]
             for z,c0 in zip(zz,top):
                 if c0 is None: continue
-                l=(.045+.075*ss(-.30,.15,z))*rng.uniform(.8,1.25);b='loin' if z<-.05 else 'chest' if z<.34 else 'neck1' if z<.44 else 'neck2' if z<.52 else 'neck3';x=rng.uniform(-.014,.014);a=V(x,c0[1]-.008,z);lock([a]+[a+V(x*1.2*s,l*s*.80,-l*s*s*.85) for s in(.4,.75,1.)],.0065,srgb('#1e1815')*rng.uniform(.8,1.7),b,V(1,.0,rng.uniform(-.8,.8)))
+                l=(.045+.045*ss(-.30,.15,z))*rng.uniform(.8,1.25);b='loin' if z<-.05 else 'chest' if z<.34 else 'neck1' if z<.44 else 'neck2' if z<.52 else 'neck3';x=rng.uniform(-.014,.014);a=V(x,c0[1]-.008,z);lock([a]+[a+V(x*1.2*s,l*s*.62,-l*s*.45-l*s*s*.5) for s in(.5,1.)],.0045,srgb('#1e1815')*rng.uniform(.8,1.7),b,V(1,.0,rng.uniform(-.8,.8)))
     return out
 def joints(A):
     J={};t=np.array(A['torso']);n=np.array(A['neck']);F,G=A['fore']['P'],A['hind']['P'];at=lambda T,i:V(0,np.interp(i,range(len(T)),T[:,1]),np.interp(i,range(len(T)),T[:,0]));m=len(n)-1
