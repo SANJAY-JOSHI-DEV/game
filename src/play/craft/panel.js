@@ -2,6 +2,7 @@
 import { h, icon } from '../../app/dom.js';
 import { ITEMS, RECIPES, BLOCK_ITEMS } from '../../core/craft/items.js';
 import { BAG, HOTBAR, count } from '../../core/craft/bag.js';
+import { BLOCKS } from '../../core/blocks.js';
 import { icon as picture } from './icons.js';
 const nameOf = k => k === '#planks' ? 'Any planks' : k === '#log' ? 'Any log' : ITEMS[k].name;
 /** A slot: picture, count, wear left. */
@@ -22,9 +23,9 @@ export class Panel {
   /** Redraws when something changed. */
   render() {
     if (!this.open) return; const { r, C, bag, box, hand } = this.state(); if ((this.tab === 'chest' || this.tab === 'furnace') && !box) { if (this.asked && performance.now() - this.asked < 2500) return; this.close(); return; } this.asked = 0;
-    const key = JSON.stringify([this.tab, hand, box, bag.creative, this.pick, r.inv.wood, r.inv.stone, this.v.sel()]); if (key === this.key || this.drag?.ghost) return; this.key = key; const at = this.scroll?.scrollTop || 0;
-    const tabs = box && this.tab !== 'craft' && this.tab !== 'bag' ? [[this.tab, this.tab === 'chest' ? 'Chest' : 'Furnace']] : [['bag', bag.creative ? 'All blocks' : 'Bag'], ...(bag.creative ? [] : [['craft', 'Crafting']])];
-    const body = this.tab === 'craft' ? this.recipes(C, r) : this.tab === 'chest' ? this.chest(box, hand) : this.tab === 'furnace' ? this.furnace(box, hand) : bag.creative ? this.creative(bag) : this.inventory(r, hand);
+    const key = JSON.stringify([this.tab, hand, box, bag.creative, this.pick, r.inv.wood, r.inv.stone, this.v.sel(), this.v.purse()]); if (key === this.key || this.drag?.ghost) return; this.key = key; const at = this.scroll?.scrollTop || 0;
+    const tabs = box && (this.tab === 'chest' || this.tab === 'furnace') ? [[this.tab, this.tab === 'chest' ? 'Chest' : 'Furnace']] : [['bag', bag.creative ? 'All blocks' : 'Bag'], ...(bag.creative ? [] : [['stock', 'Wood & stone'], ['craft', 'Crafting']])];
+    const body = this.tab === 'craft' ? this.recipes(C, r) : this.tab === 'stock' ? this.stock(r) : this.tab === 'chest' ? this.chest(box, hand) : this.tab === 'furnace' ? this.furnace(box, hand) : bag.creative ? this.creative(bag) : this.inventory(r, hand);
     this.scroll = h('div.cbody', {}, body);
     this.el.replaceChildren(h('div.cpanel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': tabs.find(t => t[0] === this.tab)?.[1] || 'Bag' }, h('header', {}, h('nav', {}, tabs.map(([k, l]) => h('button.ctab', { 'aria-pressed': k === this.tab, onclick: () => { this.tab = k; this.pick = null; this.render(); } }, l))), this.v.online || this.tab === 'chest' || this.tab === 'furnace' ? null : h('button.ctab.mode', { 'aria-pressed': bag.creative, onclick: () => { this.v.send({ t: 'c_mode', on: !bag.creative }); this.tab = 'bag'; this.pick = null; this.render(); } }, 'Creative'), h('button.rb', { 'aria-label': 'Close', onclick: () => this.close() }, icon('x'))), this.scroll));
     this.scroll.scrollTop = at;
@@ -37,16 +38,21 @@ export class Panel {
     const at = [...this.pick], half = Math.ceil(s[1] / 2);
     return h('div.cacts', {}, h('b', {}, ITEMS[s[0]].name), s[1] > 1 && h('button.ctab', { 'aria-pressed': this.pick[2] === half, onclick: () => { this.pick = [at[0], at[1], this.pick[2] ? undefined : half]; this.render(); } }, `Half (${half})`), at[0] === 'b' && h('button.ctab', { onclick: () => { this.v.send({ t: 'c_drop', i: at[1], n: this.pick[2] }); this.pick = null; this.render(); } }, 'Throw out'));
   }
-  inventory(r, hand) { return [h('p.cpurse', {}, h('span', {}, icon('wood'), `${r.inv.wood} timber`), h('span', {}, icon('stone'), `${r.inv.stone} rubble`)), ...this.bagGrids(hand), this.actions(hand, null)]; }
+  /** Blocks built straight from the wood and stone you carry; breaking one gives them back. */
+  stock(r) {
+    const cost = b => [b.wood && `${b.wood} wood`, b.stone && `${b.stone} stone`].filter(Boolean).join(', ');
+    return [h('p.cpurse', {}, h('span', {}, icon('wood'), `${r.inv.wood} wood`), h('span', {}, icon('stone'), `${r.inv.stone} stone`)), h('div.cstock', {}, Object.entries(BLOCKS).map(([k, b]) => { const pic = h('i.cslot'); slotFill(pic, [k, 1]); return h(`button.cpick${(!b.wood || r.inv.wood >= b.wood) && (!b.stone || r.inv.stone >= b.stone) ? '' : '.short'}`, { type: 'button', 'data-stock': k, 'aria-pressed': this.v.purse() === k, 'aria-label': `${b.name}, ${cost(b)}`, onclick: () => this.v.stock(k) }, pic, h('b', {}, b.name), h('small', {}, cost(b))); })), h('p.cnote', {}, 'Choose a block, then Place. Breaking it gives the wood and stone back.')];
+  }
+  inventory(r, hand) { return [h('p.cpurse', {}, h('span', {}, icon('wood'), `${r.inv.wood} wood`), h('span', {}, icon('stone'), `${r.inv.stone} stone`)), ...this.bagGrids(hand), this.actions(hand, null)]; }
   creative(bag) {
     const all = [...BLOCK_ITEMS, ...Object.keys(ITEMS).filter(k => !BLOCK_ITEMS.includes(k))];
     return [h('p.cnote', {}, 'Tap anything to put it in the chosen place of your bar. Nothing runs out.'), h('div.chotrow', {}, h('div.cgrid', {}, bag.c.map((s, i) => { const el = this.slot('h', i, s); el.setAttribute('aria-pressed', i === this.v.sel()); return el; }))), h('div.cgrid', {}, all.map(k => { const el = h('button.cslot', { type: 'button', 'data-give': k }); slotFill(el, [k, 1, ITEMS[k].wear]); return el; }))];
   }
   recipes(C, r) {
     const have = k => count(C.bagOf(r).s, k), list = Object.entries(RECIPES).map(([id, q]) => [id, q, C.possible(r, q)]).sort((a, b) => (b[2] > 0) - (a[2] > 0));
-    return [h('p.cpurse', {}, h('span', {}, icon('wood'), `${r.inv.wood} timber`), h('span', {}, icon('stone'), `${r.inv.stone} rubble`)), ...list.map(([id, q, n]) => {
-      const out = q.out || (q.give.wood ? 'log' : 'cobble'), title = q.out ? `${ITEMS[q.out].name}${q.n > 1 ? ` × ${q.n}` : ''}` : q.give.wood ? `Timber × ${q.give.wood}` : `Rubble × ${q.give.stone}`;
-      const need = [...Object.entries(q.need).map(([k, v]) => h(`span${have(k) >= v ? '' : '.no'}`, {}, `${v} ${nameOf(k)}`, h('small', {}, ` (${have(k)})`))), ...Object.entries(q.purse || {}).map(([k, v]) => h(`span${r.inv[k] >= v ? '' : '.no'}`, {}, `${v} ${k === 'wood' ? 'timber' : 'rubble'}`, h('small', {}, ` (${r.inv[k]})`)))];
+    return [h('p.cpurse', {}, h('span', {}, icon('wood'), `${r.inv.wood} wood`), h('span', {}, icon('stone'), `${r.inv.stone} stone`)), ...list.map(([id, q, n]) => {
+      const out = q.out || (q.give.wood ? 'log' : 'cobble'), title = q.out ? `${ITEMS[q.out].name}${q.n > 1 ? ` × ${q.n}` : ''}` : q.give.wood ? `Wood × ${q.give.wood}` : `Stone × ${q.give.stone}`;
+      const need = [...Object.entries(q.need).map(([k, v]) => h(`span${have(k) >= v ? '' : '.no'}`, {}, `${v} ${nameOf(k)}`, h('small', {}, ` (${have(k)})`))), ...Object.entries(q.purse || {}).map(([k, v]) => h(`span${r.inv[k] >= v ? '' : '.no'}`, {}, `${v} ${k}`, h('small', {}, ` (${r.inv[k]})`)))];
       const pic = h('i.cslot'); slotFill(pic, [out, 1, ITEMS[out].wear]);
       return h(`div.crow${n > 0 ? '' : '.short'}`, { 'data-r': id }, pic, h('div', {}, h('b', {}, title), h('p', {}, need)), h('button.cmake', { type: 'button', disabled: n <= 0, onclick: () => { this.v.send({ t: 'c_craft', r: id, n: 1 }); this.render(); } }, 'Make'));
     })];

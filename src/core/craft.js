@@ -85,9 +85,10 @@ export class Craft {
   dig(r, c) {
     const S = this.sim, { x, y, z } = c, q = [x, y, z].every(Number.isInteger) && S.blocks.get(x, y, z), w = this.breakWhy(r, q, x, y, z); if (w) return no(w);
     const bag = this.bagOf(r), item = this.held(r, c.i), R = rule(q.t), own = q.o === 0 || this.friend(q.o, r.id); if (!own) S.alarm(q.o, r, 'attack', x, z);
-    if (!bag.creative) { const done = this.work(r, key(x, y, z), breakTime(R, item) * (own ? 1 : 3)); this.swing(r, R.tool); if (!done) { if (!(r.tick > S.time)) { r.tick = S.time + .28; S.emit({ type: 'mine', id: r.id, x, y, z, b: chip(q.t), k: q.t, done: false }); } return yes({ p: r.dig.p }); } }
+    const quick = own && LEGACY.has(q.t) && !q.i;   // your own wood-and-stone blocks come apart at once, as they always have
+    if (!bag.creative && !quick) { const done = this.work(r, key(x, y, z), breakTime(R, item) * (own ? 1 : 3)); this.swing(r, R.tool); if (!done) { if (!(r.tick > S.time)) { r.tick = S.time + .28; S.emit({ type: 'mine', id: r.id, x, y, z, b: chip(q.t), k: q.t, done: false }); } return yes({ p: r.dig.p }); } }
     else if (r.cool > S.time) return no('Busy');
-    r.dig = null; r.cool = S.time + (bag.creative ? .14 : .08); this.breakBlock(r, x, y, z, item); if (!bag.creative && ITEMS[item]?.tool) this.wearOut(r, c.i); return yes({ done: true });
+    r.dig = null; r.cool = S.time + (bag.creative ? .14 : quick ? .2 : .08); this.breakBlock(r, x, y, z, item); if (!bag.creative && !quick && ITEMS[item]?.tool) this.wearOut(r, c.i); return yes({ done: true });
   }
   wearOut(r, i) { const b = this.bagOf(r); if (wear(b.s, i)) this.sim.emit({ type: 'c_broke', id: r.id }); this.touched(r); }
   /** Removes a block (both halves of a door), leaves what it leaves, and takes down what hung on it. */

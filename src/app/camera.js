@@ -20,6 +20,17 @@ export class CameraRig {
     for (const o of this.sim.near(x, z, .3)) { const d = Math.hypot(o.x - x, o.z - z), rock = o.kind[0] === 'r', top = rock ? o.y + o.scale * .9 : o.y + 9; if (d < o.r + r - .06 && y < top) return rock ? 1 : 2; } return 0;
   }
   hit(x, y, z) { return this.touch(x, y, z) > 0; }
+  /** Is this point among the leaves of a standing tree? Crowns start above head height and are widest half way up. */
+  leaves(x, y, z) {
+    for (const o of this.sim.near(x, z, 4.5)) { if (o.kind[0] === 'r') continue; const pine = o.kind[0] === 'p', k = o.scale || 1, h = (y - o.y) / k, from = pine ? 1.6 : 2.1, to = pine ? 9.5 : 8.6; if (h < from || h > to) continue; const R = (pine ? 2.4 * (1 - (h - from) / (to - from)) + .5 : 3.4 * Math.sin(Math.PI * (.14 + .82 * (h - from) / (to - from)))) * k; if (Math.hypot(o.x - x, o.z - z) < R) return true; }
+    return false;
+  }
+  /** How much of the way to `d` metres is free of foliage between the eye and the head: 1 when clear. */
+  clearOfLeaves(ox, oy, oz, yaw, pitch, d, lift) {
+    const c = Math.cos(pitch), bx = -Math.sin(yaw) * c, by = Math.sin(pitch), bz = -Math.cos(yaw) * c, min = 1.5;
+    for (let q = min; q <= d + .01; q += .45) if (this.leaves(ox + bx * q, oy + by * q + lift * q / d, oz + bz * q)) return Math.max(min, q - .6) / d;
+    return 1;
+  }
   /** Free way from the pivot backwards at this angle, up to `want` metres. Thin trunks count only when the camera would stand in one. */
   way(ox, oy, oz, yaw, pitch, want, lift, step = .22) {
     const c = Math.cos(pitch), bx = -Math.sin(yaw) * c, by = Math.sin(pitch), bz = -Math.cos(yaw) * c; let thin = 0; for (let d = .5; d <= want + .01; d += step) { const t = this.touch(ox + bx * d, oy + by * d + lift * d / want, oz + bz * d); if (t === 1) return [Math.max(.7, d - .3), 1]; if (t === 2) thin ||= d; else if (thin && d - thin > .9 && d < want - .5) { /* passed it */ } }
@@ -46,7 +57,9 @@ export class CameraRig {
     const sx = Math.sin(this.yaw), cz = Math.cos(this.yaw), full = car ? 0 : (S.get('shoulder') + (this.aim ? .45 : 0)) * Math.min(1, want / 4) * (tall ? .7 : 1); this.sh = this.first ? full : damp(this.sh, full, 6, dt); let ox = p.x, oz = p.z; for (let i = 1; i <= 3; i++) { const q = this.sh * i / 3; if (this.hit(p.x - cz * q, p.y, p.z + sx * q)) break; ox = p.x - cz * q; oz = p.z + sx * q; }
     // In fast, out slowly and only after the way has been free for a moment; a trunk that just flits by is ignored.
     let [free, why] = this.way(ox, p.y, oz, this.yaw, this.pitch, want, hi); if (why === 3) { this.block += dt; if (this.block < .45 || v > 3) free = want; } else this.block = 0; const t = free / want; this.hold = t < this.k - .01 ? .28 : Math.max(0, this.hold - dt); this.k = this.first ? t : t < this.k ? damp(this.k, t, why === 1 ? 26 : 14, dt) : this.hold > 0 ? this.k : damp(this.k, t, 3, dt); if (why === 1 && this.k > t + .12) this.k = t + .12;
-    const place = () => { const c = Math.cos(this.pitch), d = want * this.k; this.pos.set(ox - sx * c * d, p.y + Math.sin(this.pitch) * d + hi * this.k, oz - cz * c * d); return d; }; let d = place(); for (let i = 0; i < 8 && this.touch(this.pos.x, this.pos.y, this.pos.z, .22) && this.k * want > .75; i++) { this.k *= .86; d = place(); }
+    // Leaves hide everything when the eye is in a crown: come closer than the first of them, gently in and out.
+    const open = car ? 1 : this.clearOfLeaves(ox, p.y, oz, this.yaw, this.pitch, want * this.k, hi * this.k); this.near0 = this.first ? open : damp(this.near0 ?? 1, open, open < (this.near0 ?? 1) ? 12 : 2.5, dt);
+    const place = () => { const c = Math.cos(this.pitch), d = want * this.k * this.near0; const n = this.near0, mx = p.x + (ox - p.x) * n, mz = p.z + (oz - p.z) * n; this.pos.set(mx - sx * c * d, p.y + Math.sin(this.pitch) * d + hi * this.k * n, mz - cz * c * d); return d; }; let d = place(); for (let i = 0; i < 8 && this.touch(this.pos.x, this.pos.y, this.pos.z, .22) && this.k * want > .75; i++) { this.k *= .86; d = place(); }
     const g = Math.max(0, this.sim.g.raw(this.pos.x, this.pos.z)) + .3; if (this.pos.y < g) this.pos.y = g; this.near = d; C.position.copy(this.pos); C.rotation.set(-this.pitch * .96, this.yaw + Math.PI, 0, 'YXZ');
     const fv = damp(this.fov, calm ? 0 : car ? 9 * smooth(6, 30, v) : clamp((v - 4.2) / 2.2, 0, 1) * 5, 3.5, dt); if (Math.abs(fv - this.fov) > .002) { C.fov += fv - this.fov; this.fov = fv; C.updateProjectionMatrix(); }
     if (this.shake > 0) { if (!calm) { const t = performance.now() * .034, a = this.shake * this.shake; C.position.x += Math.sin(t) * .06 * a; C.position.y += Math.sin(t * 1.3 + 2) * .06 * a; C.rotation.z += Math.sin(t * .9) * .012 * a; } this.shake = Math.max(0, this.shake - dt * 2.4); } C.updateMatrixWorld(); this.first = false;

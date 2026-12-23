@@ -48,9 +48,12 @@ function lump(k) {
 }
 /** Things lying about after digging and chopping: small turning pieces, all in one mesh. */
 export class Drops {
-  constructor(scene, sim, material, Buf) { this.sim = sim; this.Buf = Buf; this.m = new THREE.Mesh(new THREE.BufferGeometry(), material); this.m.frustumCulled = false; this.m.castShadow = true; this.m.visible = false; scene.add(this.m); this.unit = new Map(); }
+  constructor(scene, sim, material, Buf) { this.sim = sim; this.Buf = Buf; this.m = new THREE.Mesh(new THREE.BufferGeometry(), material); this.m.frustumCulled = false; this.m.castShadow = true; this.m.visible = false; scene.add(this.m); this.seen = new Map(); this.flying = []; }
+  /** A picked-up piece jumps into the hands instead of just vanishing. */
+  fly(id, to) { const d = this.seen.get(id); if (d) { this.seen.delete(id); this.flying.push({ ...d, to, at: performance.now(), from: [d.x, d.y, d.z] }); } }
   update(cam) {
-    const list = [...(this.sim.sys.craft.drops.values())].filter(d => Math.hypot(d.x - cam.x, d.z - cam.z) < 45); this.m.visible = !!list.length; if (!list.length) return;
+    const now = performance.now(); this.flying = this.flying.filter(q => { const k = (now - q.at) / 200; if (k >= 1) return false; q.x = q.from[0] + (q.to.x - q.from[0]) * k; q.z = q.from[2] + (q.to.z - q.from[2]) * k; q.y = q.from[1] + (q.to.y + .9 - q.from[1]) * k + Math.sin(k * 3.14) * .5; return true; });
+    const list = [...(this.sim.sys.craft.drops.values())].filter(d => Math.hypot(d.x - cam.x, d.z - cam.z) < 45).concat(this.flying); for (const d of this.sim.sys.craft.drops.values()) this.seen.set(d.id, d); if (this.seen.size > 600) this.seen.clear(); this.m.visible = !!list.length; if (!list.length) return;
     const B = new this.Buf(), t = performance.now() / 1000;
     for (const d of list) {
       const [layer, hx, hy, hz] = lump(d.k), y = d.y + hy + .1 + Math.sin(t * 2.4 + d.id) * .06, a = t * 1.3 + d.id, c = Math.cos(a), s = Math.sin(a), copies = d.n > 16 ? 3 : d.n > 1 ? 2 : 1;
