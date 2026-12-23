@@ -6,7 +6,10 @@ export const WEAPONS = {
   bat: { name: 'Bat', melee: true, dmg: 27, range: 2.0, arc: 1.25, gap: .82, hit: .36 },
   pistol: { name: 'Pistol', dmg: 25, range: 55, near: 18, spread: .012, gap: .26, mag: 12, max: 120, load: 1.5 },
   rifle: { name: 'Rifle', dmg: 19, range: 90, near: 34, spread: .02, gap: .125, mag: 30, max: 240, load: 2.1 },
+  // one arrow on the string, the rest in the quiver; `arrow` m/s: it takes time to fly and drops on the way
+  bow: { name: 'Bow', dmg: 34, range: 60, near: 24, spread: .01, gap: .4, mag: 1, max: 40, load: .7, arrow: 46, ammo: 'Arrows' },
 };
+export const DROP = 9.8;
 export const KEYS = [null, ...Object.keys(WEAPONS)];
 /** The third blow of a quick series is a kick: slower, wider and harder. */
 export const KICK = { dmg: 17, range: 1.8, gap: .72, hit: .3 };
