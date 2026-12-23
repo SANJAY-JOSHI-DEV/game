@@ -18,7 +18,7 @@ def scratches(n,l,seed,w=1):
             for ox in(-N,0,N): d.line([((x+ox)*s,y*s),((x+ox+q*np.cos(a))*s,(y+q*np.sin(a))*s)],fill=c,width=w)
     return draw(f)
 # 0 paint: sun-bleached, fine scratches along the car, stone chips down to primer
-a=.90+.10*(noise(26,seed=1)-.5)+.05*(noise(1.2,seed=2)-.5)-.10*scratches(46,60,3);p=rgb(a);p=mix(p,(.45,.40,.36),ss(.80,.88,noise(2.2,seed=5))*.75);T[0]=p
+a=.90+.10*(noise(26,seed=1)-.5)+.05*(noise(1.2,seed=2)-.5)-.10*scratches(46,60,3);p=rgb(a);p=mix(p,(.45,.40,.36),ss(.95,1.,noise(1.6,seed=5)+.10)*.6);T[0]=p
 # 1 moulded plastic, 2 steel, 3 rubber
 T[1]=rgb(.78+.42*(noise(.9,seed=6)-.5)+.16*(noise(22,seed=7)-.5));a=.80+.30*(noise(18,.7,8)-.5)+.12*(noise(30,seed=9)-.5)+.15*scratches(30,70,10);T[2]=mix(rgb(a),(.42,.23,.12),ss(.66,.82,noise(5,seed=11)*.75+noise(1,seed=12)*.25)*.55);T[3]=mix(rgb(.72+.30*(noise(1,seed=13)-.5)+.10*(noise(16,seed=14)-.5)),(.80,.68,.52),ss(.45,.8,noise(14,seed=15))*.35)
 # 4 seat cloth: ribs with stitching
@@ -45,7 +45,7 @@ p=np.full((N,N,3),.30)
 for cx in(64,192):
     d=np.hypot(xx-cx,(yy-128)*.62);a=np.arctan2(yy-128,xx-cx);c=.55+.35*np.cos(a*8)*ss(12,50,d)+.25*(1-ss(0,20,d));p=mix(p,(.96,.98,1.),(1-ss(54,58,d))*np.clip(c,0,1));p=mix(p,(1,1,1),1-ss(12,15,d));p=mix(p,(.12,.12,.13),ss(54,57,d)*(1-ss(59,62,d)))
 p[(yy<10)|(yy>245)|(xx<8)|(xx>247)]=.06;T[9]=p;a=.60+.40*np.abs(np.sin(yy*np.pi/32))-.25*(xx%64<5);T[10]=rgb(a);T[10][(yy<8)|(yy>247)|(xx<8)|(xx>247)]=.10
-# 11 dials and screen, 12 lettering, 13 caked earth, 14 honeycomb, 15 pressed can side
+# 11 dials and screen, 12 lettering, 13 caked earth, 14 woven wire, 15 pressed can side
 F=lambda z: ImageFont.load_default(z)
 def dash(d,s):
     d.rectangle([0,0,N*s,N*s],fill=(16,17,18))
@@ -61,13 +61,10 @@ def word(d,s):
     def t(y,w,z,sp): 
         f=F(z*s);x=[d.textlength(c,f) for c in w];X=(N*s-sum(x)-sp*s*(len(w)-1))/2
         for c,q in zip(w,x): d.text((X,y*s),c,fill=(22,22,23),font=f,stroke_width=2*s,stroke_fill=(22,22,23));X+=q+sp*s
-    t(20,'DHOOL',58,9)
+    t(22,'DHOOL',52,8)
     d.rectangle([0,128*s,N*s,N*s],fill=(226,214,176));d.rounded_rectangle([8*s,140*s,248*s,248*s],8*s,outline=(24,24,24),width=4*s);t(150,'KK 27',66,2)
 q=draw(word,4,(235,235,235),'RGB');T[12]=q*(.92+.16*(noise(6,seed=50)-.5))[...,None];a=noise(5,seed=51)*.5+noise(1.4,seed=52)*.5;T[13]=rgb(.45+.75*(a-.3),(1,.86,.70))
-u=xx/32;v=yy/(32*.8660254*1.);v=yy/256*8;A=np.stack([(u%1)-.5,((v%2)-1)],-1);best=np.full((N,N),9.)
-for i in range(-1,10):
-    for j in range(-1,11): best=np.minimum(best,np.maximum(np.abs(xx-(i+.5*(j%2))*32),np.abs(xx-(i+.5*(j%2))*32)*.5+np.abs(yy-j*32*.8*1.25)*.62*.8*1.1))
-T[14]=rgb(.05+.85*ss(11.5,14,best));e=np.minimum(np.abs(xx-yy),np.abs(xx+yy-255))/1.4;b=np.minimum(np.minimum(xx,255-xx),np.minimum(yy,255-yy));a=.72+.22*(1-ss(6,12,e))-.22*ss(9,13,e)*(1-ss(14,20,e))+.18*(noise(3,seed=53)-.5);T[15]=mix(rgb(a),(.45,.27,.16),ss(.62,.8,noise(4,seed=54))*(.3+.7*(1-ss(4,18,b))))
+w=lambda q: np.minimum(q%32,32-q%32);T[14]=rgb(.04+.80*(1-ss(3,5.5,np.minimum(w(xx+yy),w(xx-yy)))));e=np.minimum(np.abs(xx-yy),np.abs(xx+yy-255))/1.4;b=np.minimum(np.minimum(xx,255-xx),np.minimum(yy,255-yy));a=.72+.22*(1-ss(6,12,e))-.22*ss(9,13,e)*(1-ss(14,20,e))+.18*(noise(3,seed=53)-.5);T[15]=mix(rgb(a),(.45,.27,.16),ss(.62,.8,noise(4,seed=54))*(.3+.7*(1-ss(4,18,b))))
 o=np.zeros((N*4,N*4,3))
 for k,v in T.items(): o[k//4*N:k//4*N+N,k%4*N:k%4*N+N]=v
 Image.fromarray((np.clip(o,0,1)*255).round().astype(np.uint8)).save(sys.argv[1],quality=86,method=6)
