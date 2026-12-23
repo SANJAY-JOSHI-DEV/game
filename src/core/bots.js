@@ -29,7 +29,7 @@ export class Bot {
   /** Leaves off the current task and puts hands, weapon and feet back to rest. */
   drop() {
     const g = this.goal; this.goal = null; this.walker.reset(); this.asleep = false; const r = this.r; if (!r) return; stop(r); r.want.th = r.want.st = 0; r.miss = 0;
-    if (g?.type === 'fight' || g?.type === 'retreat') disarm(this); if (r.box) this.cmd('c_close'); if (r.emote === 'sit') this.cmd('emote', { e: null });
+    if (g?.type === 'fight' || g?.type === 'retreat') disarm(this); else if (['raid', 'take', 'hunt'].includes(g?.type)) { if (this.sim.sys.combat.of(r).aim) this.cmd('aim', { f: null }); this.cmd('weapon', { w: null }); } if (r.box) this.cmd('c_close'); if (r.emote === 'sit') this.cmd('emote', { e: null });
   }
   follow(who) { this.set('follow', follow, 150, { who }); }
   // ---- fighting: only against someone who hit them or keeps taking their land, and only for a while

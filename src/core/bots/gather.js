@@ -6,7 +6,7 @@ export const bag = b => b.sim.sys.craft.bagOf(b.r).s;
 export const have = (b, k) => bag(b).reduce((a, s) => a + (s && matches(k, s[0]) ? s[1] : 0), 0);
 /** The nearest tree or boulder that is free to take and has not just failed. */
 export function resource(b, stone, R = 45) {
-  const { r, sim } = b; let best = null, bs = 1e9; for (const o of sim.near(r.x, r.z, R)) { if (rock(o) !== stone || (b.bad.get(o.id) ?? 0) > sim.time) continue; const w = sim.land.get(o.x, o.z); if (w && !sim.friend(w, r.id) || sim.g.raw(o.x, o.z) < .2) continue; const s = Math.hypot(o.x - r.x, o.z - r.z) + Math.hypot(o.x - r.home.x, o.z - r.home.z) * .4 + b.rnd() * 6 - (w === r.id ? 6 : 0); if (s < bs) { bs = s; best = o; } } return best;
+  const { r, sim } = b; let best = null, bs = 1e9; for (const o of sim.near(r.x, r.z, R)) { if (rock(o) !== stone) continue; let s = Math.hypot(o.x - r.x, o.z - r.z) + Math.hypot(o.x - r.home.x, o.z - r.home.z) * .4; if (s - 6 >= bs || (b.bad.get(o.id) ?? 0) > sim.time) continue; const w = sim.land.get(o.x, o.z); if (w && !sim.friend(w, r.id) || sim.g.raw(o.x, o.z) < .2) continue; s += b.rnd() * 6 - (w === r.id ? 6 : 0); if (s < bs) { bs = s; best = o; } } return best;
 }
 /** Walks up to a tree or boulder. */
 function* approach(b, o) { const p = spotBy(b.sim, b.r, o.x, o.z, o.r + .85); if (!p || !(yield* walk(b, p[0], p[1], .7))) { b.bad.set(o.id, b.sim.time + 300); return false; } stop(b.r); while (b.r.speed > .25) yield; return true; }

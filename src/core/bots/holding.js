@@ -3,7 +3,8 @@
 import { HOLDS } from '../holds.js';
 import { walk, pause, face, stop, dist } from './move.js';
 import { bag } from './gather.js';
-import { isNew } from './social.js';
+import { isNew, audience } from './social.js';
+import { gunFor } from './fight.js';
 const room = b => b.k.raid > .2 || b.k.build > 1 ? 2 : 1;
 const mine = b => b.sim.sys.holds.mine(b.r.id);
 /** The place to go for next: the nearest free one, or for a raider a rival's who has been about long enough. */
@@ -20,9 +21,10 @@ export function prize(b) {
 export function* takeOver(b, g) {
   const { r, sim } = b, h = prize(b); if (!h) return; g.hold = h.id; b.bad.set(h.id, sim.time + 400); b.say = 'Taking a place';
   const [x, z] = h.flag; if (!(yield* walk(b, x, z, 2.2, 'jog', 200))) return; stop(r); face(r, h.x, h.z, 1);
-  const o = sim.sys.holds.owner(h.id), p = o && sim.get(o); if (p && !p.bot) { b.speak('warnRaid', p, {}, !!b.about(p.id).hi, .1); yield* pause(b, 15); }
+  const o = sim.sys.holds.owner(h.id), p = o && sim.get(o); if (p && (!p.bot || audience(sim, r, 60))) { b.speak('warnRaid', p, {}, !p.bot && !!b.about(p.id).hi, .1); yield* pause(b, p.bot ? 4 : 15); }
+  if (o) { if (p?.online && b.about(o).peace) return; b.cmd('weapon', { w: gunFor(b) || 'bat' }); }
   const t = sim.time; while (sim.time - t < 40) { const q = b.cmd('hold_take', { id: h.id }); if (!q.ok || q.done) break; stop(r); yield; yield; }
-  yield* pause(b, 1.5, [h.x, h.z]);
+  b.cmd('weapon', { w: null }); yield* pause(b, 1.5, [h.x, h.z]);
 }
 /** An own place with something waiting. */
 export const due = b => mine(b).find(h => b.sim.sys.holds.stock(h.id) >= 4 && bag(b).some(s => !s));

@@ -49,6 +49,16 @@ export const LAKE = { x: -430, z: 306, r: 96 };
 /** Plateau stream that drops into the lake. y = water surface on the plateau. */
 export const FALLS = { x: -546, z: 306, y: 25.2, w: 5, spring: [-742, 338] };
 
+/** Finds of nature, away from the roads. `r` = kept free of trees, `yaw` = the way they face. */
+export const FINDS = [
+  { id: 'giant', name: 'Fallen Giant', x: -415, z: 100, r: 9, yaw: .6 },
+  { id: 'circle', name: 'Stone Circle', x: 349, z: -576, r: 14, yaw: .3 },
+  { id: 'cave', name: 'Bear Rock', x: -750, z: -347, r: 10, yaw: .9 },
+  { id: 'spring', name: 'Hot Springs', x: -635, z: -676, r: 9, yaw: 0 },
+  { id: 'dam', name: 'Beaver Dam', x: -658.5, z: 323.6, r: 8, yaw: -1.41 },
+  { id: 'jeep', name: 'Lost Jeep', x: 517, z: -657, r: 6, yaw: .8 },
+];
+export const SPRING = FINDS[3];
 /** Round meadow on a rock with a stone parapet; a ramp leads down to the road in the south. Everyone may own land here. */
 export const TERRACE = { ...place('terrace'), y: 25, rim: 43.2, foot: -13, falls: [1.05, 2.1].map(a => ({ a })) };
 for (const f of TERRACE.falls) { f.dx = Math.sin(Math.PI + (f.a - 1.57) * 1.5); f.dz = Math.cos(Math.PI + (f.a - 1.57) * 1.5); f.x = TERRACE.x + f.dx * 47.5; f.z = TERRACE.z + f.dz * 47.5; f.px = TERRACE.x + f.dx * 61; f.pz = TERRACE.z + f.dz * 61; }
@@ -126,8 +136,12 @@ export function height(x, z) {
   h = lerp(-2.4 + .5 * noise(x / 9, z / 9, 77), h, bank);
   const pd = pathDist(x, z); if (pd < 2.2) h -= .16 * (1 - smooth(.9, 2.2, pd));   // worn track
   for (const p of PLACES) { if (p.top) continue; const q = p.r * 1.75, dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < q * q) h = lerp(h, padHeight(p), 1 - smooth(p.r * .8, q, Math.sqrt(dx * dx + dz * dz))); }
+  const hx = x - SPRING.x, hz = z - SPRING.z, hq = hx * hx + hz * hz; if (hq < 64) h = lerp(h, springY() - 1.15, 1 - smooth(2.4, 4.6 + .7 * noise(x / 2.3, z / 2.3, 74), Math.sqrt(hq)));
   return pad(x, z, h);
 }
+let sy; const springY = () => sy ??= rolling(SPRING.x, SPRING.z, Math.hypot(SPRING.x, SPRING.z));
+/** Water level of the hot spring. */
+export const SPRING_Y = () => springY() - .30;
 let foot; const rampFoot = () => foot ??= rolling(TERRACE.x, TERRACE.foot, Math.hypot(TERRACE.x, TERRACE.foot)), padFloor = f => rolling(f.px, f.pz, Math.hypot(f.px, f.pz)) + 1.6;
 /** Water level of the two ponds under the terrace. */
 export const pondY = f => (f.y ??= padFloor(f)) - .42;
@@ -177,19 +191,46 @@ export function groundTile(tx, tz) {
 export function looseTile(tx, tz, near = scatterTile(tx, tz)) {
   const out = []; for (const [i, o] of near.entries()) { const rock = o.kind[0] === 'r', u = hash(tx * 64 + i, tz * 64 + 7, 811); if (u > (rock ? .55 : .42)) continue; const a = hash(tx * 64 + i, tz * 64 + 7, 812) * 6.283, d = o.r + .55 + hash(tx * 64 + i, tz * 64 + 7, 813) * 1.3, x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d; if (Math.floor(x / TILE) !== tx || Math.floor(z / TILE) !== tz || height(x, z) < .5) continue; out.push({ id: `~${tx},${tz},${i}`, x, z, kind: rock ? 'stone' : 'stick', yaw: u * 91, s: .8 + hash(tx * 64 + i, tz * 64 + 7, 814) * .5 }); } return out;
 }
+/** Which tree grows here: birch groves near water and on light soil, saplings at the edge of the wood, a dead one now and then. Rocks begin with r and conifers with p, everything else is a broadleaf tree. */
+function treeKind(x, z, h, f, pine, s, v) {
+  if (v > .962) return { kind: 'dead', scale: .75 + s * .6, r: .34 }; if (v < .10 + .22 * (1 - f)) return { kind: 'young', scale: .75 + s * .75, r: .14 }; if (pine) return { kind: 'pine', scale: .75 + s * .7, r: .3 };
+  const b = noise(x / 88 - 5, z / 88 + 2, 94) + .35 * smooth(60, 20, Math.abs(x - riverX(z))) + .15 * (1 - f); if (v < .30 + 1.6 * smooth(.08, .42, b)) if (b > .08) return { kind: 'birch', scale: .72 + s * .42, r: .22 };
+  return { kind: s > .45 ? 'oakA' : 'oakB', scale: .82 + s * .42, r: .42 };
+}
 export function scatterTile(tx, tz) {
   const out = [], S = 8, K = 3; let n = 0;
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) for (let k = 0; k < K; k++) {
     n++; const ci = tx * 8 + i, cj = tz * 8 + j, x = (ci + hash(ci, cj, 100 + k)) * S, z = (cj + hash(ci, cj, 200 + k)) * S, u = hash(ci, cj, 300 + k), d = Math.hypot(x, z);
-    if (u > .46 && u < .955) continue; if (d < 13 || pathDist(x, z) < 2.7 || keepClear(x, z)) continue; let bad = false;
+    if (u > .46 && u < .955) continue; if (d < 13 || pathDist(x, z) < 2.7 || keepClear(x, z) || wildSpot(x, z)) continue; let bad = false;
     for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < p.r + 1) { bad = true; break; } if (!bad && Math.abs(x - TERRACE.x) < 90 && Math.abs(z - TERRACE.z) < 124) for (const f of TERRACE.falls) { const u = (x - f.px) * f.dx + (z - f.pz) * f.dz, v = Math.abs((z - f.pz) * f.dx - (x - f.px) * f.dz); if (u > -16 && u < 44 && v < 13 + Math.max(0, u) * .3) bad = true; } if (bad || (common(x, z) && deckNear(x, z))) continue;
     const f = forestDensity(x, z), tree = u < .024 + .33 * f * f + .1 * smooth(960, 1080, d) * f, rock = !tree && u > .980 - .016 * f; if (!tree && !rock) continue;
     const h = height(x, z); if (h < .9 || h > 430) continue; const yaw = hash(ci, cj, 400 + k) * 6.283, s = hash(ci, cj, 500 + k), id = `${tx},${tz},${n}`;
     const slope = Math.hypot(height(x + 1.5, z) - h, height(x, z + 1.5) - h) / 1.5;
-    if (tree) { if (slope > .75) continue; const pine = hash(ci, cj, 600 + k) < smooth(16, 70, h) * .85 + smooth(.1, .5, noise(x / 210, z / 210, 93)) * .55; out.push({ id, x, y: h, z, kind: pine ? 'pine' : s > .45 ? 'oakA' : 'oakB', scale: pine ? .75 + s * .7 : .82 + s * .42, yaw, r: pine ? .3 : .42 }); }
+    if (tree) { if (slope > .75) continue; const pine = hash(ci, cj, 600 + k) < smooth(16, 70, h) * .85 + smooth(.1, .5, noise(x / 210, z / 210, 93)) * .55; out.push({ id, x, y: h, z, ...treeKind(x, z, h, f, pine, s, hash(ci, cj, 650 + k)), yaw }); }
     else { const sc = .45 + 1.5 * s ** 2.2; out.push({ id, x, y: h, z, kind: 'rock' + ((hash(ci, cj, 700 + k) * 3) | 0), scale: sc, yaw, r: sc * .95 }); }
   }
+  // fallen trunks: wood without felling
+  for (let k = 0; k < 3; k++) { const x = (tx + hash(tx, tz, 920 + k)) * TILE, z = (tz + hash(tx, tz, 930 + k)) * TILE; if (hash(tx, tz, 940 + k) > .75 * forestDensity(x, z) || !wildOk(x, z) || Math.hypot(x, z) < 40 || Math.hypot(x, z) > EDGE || out.some(t => Math.hypot(t.x - x, t.z - z) < 2.6)) continue; const h = height(x, z), yaw = hash(tx, tz, 950 + k) * 6.283, a = height(x + Math.cos(yaw) * 2, z - Math.sin(yaw) * 2), b = height(x - Math.cos(yaw) * 2, z + Math.sin(yaw) * 2); if (h < 1.2 || h > 330 || Math.abs(a - b) > 1.6) continue; out.push({ id: `${tx},${tz},${800 + k}`, x, y: (a + b) / 2, z, kind: 'log', scale: .85 + hash(tx, tz, 960 + k) * .4, yaw, tilt: Math.atan2(a - b, 4), r: .5 }); }
   if (Math.abs(tx * TILE + 32 - TERRACE.x) < 80 && Math.abs(tz * TILE + 32 - TERRACE.z) < 80) MOUND.forEach(([u, v, sc, k], i) => { const x = TERRACE.x + u, z = TERRACE.z + v; if (Math.floor(x / TILE) !== tx || Math.floor(z / TILE) !== tz) return; const yaw = hash(i, 5, 701) * 6.283, id = `${tx},${tz},${900 + i}`; out.push(i ? { id, x, y: height(x, z) - .12 * sc, z, kind: 'rock' + k, scale: sc, yaw, r: sc * .95 } : { id, x, y: height(x, z) - .1, z, kind: 'oakA', scale: 1.42, yaw, r: .7 }); });
+  return out;
+}
+const wildSpot = (x, z, m = 0) => FINDS.some(f => (f.x - x) ** 2 + (f.z - z) ** 2 < (f.r + m) ** 2);
+const wildOk = (x, z) => pathDist(x, z) > 2.6 && !wildSpot(x, z) && !keepClear(x, z, .5) && bare(x, z) < .3 && !PLACES.some(p => Math.hypot(x - p.x, z - p.z) < p.r) && Math.abs(x - riverX(z)) > riverW(z) + 1 && !(common(x, z) && deckNear(x, z));
+/** Food that grows wild in one 64 m tile: { id, kind: 'berry' | 'mushroom', x, z, yaw, scale }. Same list on every machine; ids are stable. Berry bushes stand at the edge of the wood, mushrooms in the shade under the trees. */
+export function forage(tx, tz) {
+  const out = []; for (let n = 0; n < 22; n++) {
+    const x = (tx + hash(tx * 32 + n, tz, 901)) * TILE, z = (tz + hash(tx * 32 + n, tz, 902)) * TILE, u = hash(tx * 32 + n, tz, 903), berry = n < 7, f = forestDensity(x, z); if (Math.hypot(x, z) > EDGE - 20 || Math.hypot(x, z) < 12) continue;
+    if (berry ? u > .16 + .75 * smooth(.04, .30, f) * smooth(1.02, .62, f) : u > .75 * smooth(.45, .85, f)) continue; if (!wildOk(x, z)) continue; const h = height(x, z); if (h < 1.1 || h > 200 || Math.hypot(height(x + 1, z) - h, height(x, z + 1) - h) > .7) continue;
+    const s = hash(tx * 32 + n, tz, 904); out.push({ id: `f${tx},${tz},${n}`, kind: berry ? 'berry' : 'mushroom', x, z, yaw: s * 40, scale: berry ? .85 + s * .45 : .85 + s * .5 });
+  } return out;
+}
+/** Only for the eye: stumps, sticks, mossy stones, bushes and red toadstools of one tile. */
+export function decorTile(tx, tz, trees = scatterTile(tx, tz)) {
+  const out = [], K = ['stump', 'twigs', 'stones', 'bush', 'logb', 'toadstool', 'twigs', 'stones']; for (let n = 0; n < 46; n++) {
+    const x = (tx + hash(tx * 64 + n, tz, 911)) * TILE, z = (tz + hash(tx * 64 + n, tz, 912)) * TILE, u = hash(tx * 64 + n, tz, 913), f = forestDensity(x, z); if (u > .05 + .75 * f || Math.hypot(x, z) > EDGE + 30 || !wildOk(x, z)) continue; const h = height(x, z); if (h < 1 || h > 330) continue;
+    const s = hash(tx * 64 + n, tz, 914), k = K[(hash(tx * 64 + n, tz, 915) * K.length) | 0]; if (k !== 'bush' && f < .25 && k !== 'stones' || k === 'bush' && f > .8) continue; if (trees.some(t => (t.x - x) ** 2 + (t.z - z) ** 2 < 1.2)) continue; out.push({ kind: k, x, z, y: h, yaw: s * 50, scale: k === 'bush' ? .5 + s * .5 : .7 + s * .6 });
+  }
+  for (const t of trees) if (t.kind === 'oakA' && t.scale > 1.02) out.push({ kind: 'roots', x: t.x, z: t.z, y: t.y, yaw: t.yaw * 3, scale: t.scale * .9, of: t.id });
   return out;
 }
 const deckNear = (x, z) => BRIDGES.some(b => Math.hypot(x - b.x, z - b.z) < b.len / 2 + 6);
