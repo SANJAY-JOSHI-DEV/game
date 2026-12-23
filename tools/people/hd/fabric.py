@@ -15,12 +15,12 @@ def finish(p,seed=4,amt=1.):
 def weave(c,base,rough=.80,kind='twill',seed=11,mel=0.):
     """twill: fine diagonal stretch cloth. rip: ripstop squares. knit: small loops. mesh: open holes. plain: smooth shell."""
     p=Paint(c,base,rough);u,v,px=c.u,c.v,c.px
-    if kind=='twill': t=np.sin((u+v*.9)*2*np.pi/max(.0017,2.4*px));p.col*=(1+.07*t)[...,None];p.h+=t*.00006
+    if kind=='twill': t=np.sin((u+v*.9)*2*np.pi/max(.0017,4.2*px));p.col*=(1+.07*t)[...,None];p.h+=t*.00006
     if kind=='rip':
-        w=.0058;l=np.maximum(S(.40,.47,np.abs(u/w%1-.5)),S(.40,.47,np.abs(v/w%1-.5)));p.col*=(1+.13*l)[...,None];p.h+=l*.00016;t=np.sin(u*2*np.pi/max(.0012,2.2*px))*np.sin(v*2*np.pi/max(.0012,2.2*px));p.col*=(1+.04*t)[...,None]
-    if kind=='knit': t=np.sin(u*2*np.pi/max(.0021,2.6*px));q=np.sin(v*2*np.pi/max(.0030,3*px)+np.abs(t)*1.5);p.col*=(1+.07*t+.04*q)[...,None];p.h+=(t*.6+q*.4)*.00008
+        w=max(.0058,9*px);l=np.maximum(S(.40,.47,np.abs(u/w%1-.5)),S(.40,.47,np.abs(v/w%1-.5)));p.col*=(1+.13*l)[...,None];p.h+=l*.00016;t=np.sin(u*2*np.pi/max(.0012,3.7*px))*np.sin(v*2*np.pi/max(.0012,3.7*px));p.col*=(1+.04*t)[...,None]
+    if kind=='knit': t=np.sin(u*2*np.pi/max(.0021,4.4*px));q=np.sin(v*2*np.pi/max(.0030,5.3*px)+np.abs(t)*1.5);p.col*=(1+.07*t+.04*q)[...,None];p.h+=(t*.6+q*.4)*.00008
     if kind=='mesh':
-        w=max(.0036,3.4*px);y=v/w;x=u/w+.5*(np.floor(y)%2);r=np.hypot(x%1-.5,(y%1-.5)*1.05);l=S(.36,.24,r);p.col*=(1-.55*l)[...,None];p.h-=l*.0004
+        w=max(.0040,5*px);y=v/w;x=u/w+.5*(np.floor(y)%2);r=np.hypot(x%1-.5,(y%1-.5)*1.05);l=S(.36,.24,r);p.col*=(1-.55*l)[...,None];p.h-=l*.0004
     if mel: p.col*=(1+mel*noise(np.stack([u*1400,v*420,u*0+seed],-1),seed,2))[...,None]
     return p
 def panel(p,f,colr,thread=None,s=None,soft=.0004,sew=True,rows=(1,),lift=0.,tex=None):
@@ -69,7 +69,7 @@ def P_pants(c,o):
         # knee: a shaped patch with darts, reinforced seat and inner ankle
         f=np.minimum(.100-np.abs(y-kn-.012)*1.0,(62-aa*1.0)*D2*r+.012*np.sin((y-kn)*18));panel(p,f*k,o.pants2,th,c.P0[...,1]+A,tex=weave(c,o.pants2,.80,'rip'),lift=.0008,rows=(1,2.1))
         for dy in(.030,-.036): m=np.exp(-((y-kn-dy-.010*np.cos(a*D2*2))/.0016)**2)*(aa<56);p.h-=m*.0010;p.col*=(1-.40*m)[...,None]
-        panel(p,np.minimum((aa-128)*D2*r,(hj+.02-y)*(1)+.0)*np.where(y>kn+.17,1,-1)*k,o.pants2,th,c.P0[...,1],tex=weave(c,o.pants2,.82,'rip'));panel(p,np.minimum(-(a+38)*D2*r,.215-y)*k,o.pants2,th,c.P0[...,1],tex=weave(c,o.pants2,.80,'rip'))
+        panel(p,np.minimum(np.minimum((aa-122)*D2*r,y-kn-.20+.05*np.cos((a-180)*D2*1.5)),w-.03-y)*k,o.pants2,th,c.P0[...,1],tex=weave(c,o.pants2,.82,'rip'));panel(p,np.minimum(-(a+38)*D2*r,.215-y)*k,o.pants2,th,c.P0[...,1],tex=weave(c,o.pants2,.80,'rip'))
         stripe(p,np.where((y>w-.135)&(y<w-.02)&(aa<100),(y-(w-.035)+(aa-34)*.0016),9.)*k*.0+np.where((aa>25)&(aa<95),(y-(w-.030)+(aa-30)*.00165),9.)*k,o.line,.0011);zipline(p,np.where((aa>28)&(aa<95),(y-(w-.030)+(aa-30)*.00165),9.)*k,A,np.where((aa>34)&(aa<88),.02,-.01),o.pants2)
         for g in(92,): d=np.abs(a-g)*D2*r;p.seam(d*k+9*(aa<0),c.P0[...,1],th,w=.0042,depth=.0009)
     else:
@@ -99,7 +99,7 @@ def patchy(c,o,base,kind,zipat,tape,seed=36):
 def P_vestpocket(c,o): return patchy(c,o,o.outer2,'rip',.55,o.line)
 def P_thighpocket(c,o): return patchy(c,o,o.pants2 if o.male else o.pants*.8,'rip',.62 if o.male else .72,o.accent*.9)
 def web(c,base,edge=None,seed=38):
-    p=Paint(c,base,.72);w=np.sin(c.a*2*np.pi/max(.0030,2.4*c.px));q=np.sin(c.b*2*np.pi/max(.0032,2.6*c.px));p.col*=(1+.12*w*q)[...,None];p.h+=w*q*.0002;e=c.B-np.abs(c.b);p.col*=(1-.35*S(.0018,.0,e))[...,None]
+    p=Paint(c,base,.72);w=np.sin(c.a*2*np.pi/max(.0030,4*c.px));q=np.sin(c.b*2*np.pi/max(.0032,4.6*c.px));p.col*=(1+.12*w*q)[...,None];p.h+=w*q*.0002;e=c.B-np.abs(c.b);p.col*=(1-.35*S(.0018,.0,e))[...,None]
     if edge is not None: p.tint(edge,S(.0052,.0045,e)*S(.0022,.0028,e))
     return finish(p,seed,.5)
 def P_web(c,o): return web(c,o.web)

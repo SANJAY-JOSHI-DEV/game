@@ -7,13 +7,14 @@ from outfit import *
 from feet import Full,mirror
 D2=np.pi/180
 def garments(D,sex):
+    """Name -> how to make it, so that one can be cut again without the others."""
     k=D.k;male=sex=='male';g={};nk=D.neck;slope=lambda p,y0,s: y0-s*(p[...,2]-nk[2])
     if male:
-        g['pants']=D.pants(D.hip+.045*k,.150*k,loose=.010,girth=.035,length=1.10,hemr=.056,frames=40);g['shirt']=D.top(D.sh[1]-.20*k,lambda p:slope(p,nk[1]+.010*k,.42),cuff=1.93,off=.0045,loose=.002,arm=.05,sleeve=1.10,wave=.003,keep=lambda v,a,t:(a>.02)|(v[:,1]>D.sh[1]-.10*k),log='shirt')
-        g['vest']=D.top(D.hip+.030*k,lambda p:slope(p,nk[1]-.012*k,.42)-(p[...,2]>nk[2])*.070*k*np.exp(-(p[...,0]/(.030*k))**2),off=.013,loose=.009,length=1.035,hole=.30,mass=.6,tension=30,bend=4,wave=.003,seed=6,log='vest')
+        g['pants']=lambda: D.pants(D.hip+.045*k,.150*k,loose=.010,girth=.035,length=1.10,hemr=.056,frames=40);g['shirt']=lambda: D.top(D.sh[1]-.11*k,lambda p:slope(p,nk[1]+.020*k,.36),cuff=1.93,off=.0045,loose=.002,arm=.05,sleeve=1.10,wave=.003,log='shirt')
+        g['vest']=lambda: D.top(D.hip+.030*k,lambda p:slope(p,nk[1]+.004*k,.42)-(p[...,2]>nk[2])*.070*k*np.exp(-(p[...,0]/(.030*k))**2),off=.013,loose=.009,length=1.035,hole=.30,mass=.6,tension=30,bend=4,wave=.003,seed=6,log='vest')
     else:
-        g['pants']=D.pants(D.hip+.055*k,.150*k,loose=.0015,girth=.0,length=1.035,hemr=.050,frames=24);g['shirt']=D.top(D.hip+.010*k,lambda p:slope(p,nk[1]-.055*k,.30),off=.0045,loose=.002,length=1.02,hole=.30,wave=.002,keep=lambda v,a,t:v[:,2]>nk[2]-.055*k,log='shirt')
-        g['jacket']=D.top(D.hip+.045*k,lambda p:slope(p,nk[1]-.018*k,.40),cuff=1.62,off=.014,loose=.012,arm=.17,length=1.05,sleeve=1.13,gap=lambda y:.050*k+.030*k*S(D.sh[1]-.05,D.sh[1]-.35,y)+0*y,mass=.5,tension=24,bend=1.6,wave=.004,frames=44,log='jacket')
+        g['pants']=lambda: D.pants(D.hip+.055*k,.150*k,loose=.0015,girth=.0,length=1.035,hemr=.050,frames=24);g['shirt']=lambda: D.top(D.hip+.010*k,lambda p:slope(p,nk[1]-.055*k,.30),off=.0045,loose=.002,length=1.02,hole=.30,wave=.002,keep=lambda v,a,t:v[:,2]>nk[2]-.055*k,log='shirt')
+        g['jacket']=lambda: D.top(D.hip+.045*k,lambda p:slope(p,nk[1]+.006*k,.40),cuff=1.62,off=.014,loose=.012,arm=.17,length=1.05,sleeve=1.13,gap=lambda y:.050*k+.030*k*S(D.sh[1]-.05,D.sh[1]-.35,y)+0*y,mass=.5,tension=24,bend=1.6,wave=.004,frames=44,log='jacket')
     return g
 class Wear(Full):
     def __init__(s,D,g,sex):
@@ -51,19 +52,19 @@ class Wear(Full):
         """Collar that stands up from the neckline. H(t): height along the rim."""
         pa=Path(P,N,closed,smooth=6);c=np.array([0,0,P[:,2].mean()]);pr=np.array([[-.006,th],[.0,th*1.2],[.5,th*1.15],[.93,th],[1.,.2*th],[.93,-th],[.4,-th*1.1],[-.004,-th]]);l=np.linspace(0,1,len(pr))
         def fn(t,q):
-            p,T,S_,n=pa.at(t);o=unit((p-c)*[1,0,1]);h=H(t);u=np.interp(q,l,pr[:,0]);d=np.interp(q,l,pr[:,1]);u=np.where(np.abs(u)<.01,u*0+u/np.maximum(h,1e-3)*1.,u);up=unit(np.array([0,1.,0])+o*lean);w=noise(np.stack([p[:,0]*14,u*1.3,p[:,2]*14],-1),83)*.0025*np.clip(u,0,1);return p+up*(u*h)[:,None]+o*(d+w)[:,None]
+            p,T,S_,n=pa.at(t);o=unit((p-c)*[1,0,1]);h=H(t);u=np.interp(q,l,pr[:,0]);d=np.interp(q,l,pr[:,1]);u=np.where(np.abs(u)<.01,u*0+u/np.maximum(h,1e-3)*1.,u);up=unit(np.array([0,1.,0])+o*lean);w=noise(np.stack([p[:,0]*14,u*1.3,p[:,2]*14],-1),83)*.0025*np.clip(u,0,1);x=p+up*(u*h)[:,None]+o*(d+w)[:,None];return clear(x,s.skin.t,.0045+.003*(d>0),.03)
         L=pa.len;return s.add(sweep(name,mat,P,fn,seg,7,closed,(L,float(np.mean(H(np.linspace(0,1,9))))*2.1),high=3),sk=sk)
     def seamzip(s,x0,y0,y1,sk,pull=True,w=.013):
         """Zip down the middle of the front, with its pull tab."""
         ys=np.linspace(y0,y1,26);P=[];N=[]
         for y in ys: p,n=sk.around(np.arctan2(x0,.13),y);P.append(p);N.append(unit(n*[.2,.2,1]))
-        P=np.array(P);P[:,0]=x0;N=np.array(N);pa=Path(P,N,smooth=5);s.add(ribbon('zip','zip',pa,w,.0022,seg=14,high=3),sk=sk)
+        P=np.array(P);P[:,0]=x0;N=np.array(N);P=sk.outer(P,N,reach=.05)+N*.001;pa=Path(P,N,smooth=2);s.add(ribbon('zip','zip',pa,w,.0022,seg=14,high=3),sk=sk)
         if pull: p,T,S_,n=[a[0] for a in pa.at(np.array([.02]))];s.tab(p+n*.005,n,sk)
     def tab(s,p,n,sk,l=.026,up=(0,1,0)):
         k=s.k;o,R=frame(p,n,up);s.add(sbox('pull','accent',(o-R[:,1]*l*.5*k,R),(.0062*k,l*k,.0030*k),(1,3,1),6,0,high=2,share='pull%.3f'%l),rigid=(sk,p))
     def pocket(s,A,sz,mat,sk,h=.007,zipat=None,r=.16,name='pocket',share=None):
         """Sewn-on pocket that follows the cloth, with a zip across it."""
-        cast=lambda q,m: sk.cast(q,m,.08,.05);W,H=sz;s.add(decal(name,mat,A,sz,cast,(5,6),lambda a,b:.0022+h*np.clip((1-np.abs(a)**4)*(1-np.abs(b)**5),0,1)**.55*(1+.16*noise(np.stack([a*2.2,b*2.6,a*0+W*90],-1),101)),rounded(r),high=3,share=share),sk=sk)
+        cast=lambda q,m: sk.cast(q,m,.08,.05);W,H=sz;s.add(decal(name,mat,A,sz,cast,(5,6),lambda a,b:.0022+h*np.clip((1-np.abs(a)**4)*(1-np.abs(b)**5),0,1)**.55*(1+.16*noise(np.stack([a*2.2,b*2.6,a*0+W*90],-1),101)),rounded(r),low=1,high=3,share=share),sk=sk)
         if zipat is not None: p,R=A;q=sk.cast((p+R[:,1]*zipat*H/2-R[:,0]*W*.36)[None],R[:,2],.08,.05)[0]+R[:,2]*(h+.006);s.tab(q,R[:,2],sk,.018,up=unit(R[:,1]+R[:,0]*.3))
     # ---- upper body
     def tops(s):
@@ -80,13 +81,13 @@ class Wear(Full):
                 elif kind==0: s.bind(P,N,closed,sk,'trim',.028 if not male else .022,.0036,36,name='hem')
                 elif kind==2: s.bind(P,N,closed,sk,'zip2',.016,.0030,22,name='edge')
                 elif kind==3:
-                    if male: mid=lambda t,c=P: 0;pa=Path(P,N,closed,smooth=6);X=np.array([pa.at(np.array([t]))[0][0] for t in np.linspace(0,1,80)]);front=np.exp(-(X[:,0]/(.036*k))**2)*(X[:,2]>X[:,2].mean());s.stand(P,N,closed,sk,lambda t:k*(.050-.034*np.interp(t,np.linspace(0,1,80),front)),'collar',.16,.0050,36)
-                    else: s.stand(P,N,closed,sk,lambda t:k*(.050+0*t)*np.clip(np.minimum(t,1-t)*30+.35,0,1)**.5,'collar',.20,.0045,28)
+                    if male: mid=lambda t,c=P: 0;pa=Path(P,N,closed,smooth=6);X=np.array([pa.at(np.array([t]))[0][0] for t in np.linspace(0,1,80)]);front=np.exp(-(X[:,0]/(.036*k))**2)*(X[:,2]>X[:,2].mean());s.stand(P,N,closed,sk,lambda t:k*(.050-.034*np.interp(t,np.linspace(0,1,80),front)),'collar',-.10,.0046,36)
+                    else: s.stand(P,N,closed,sk,lambda t:k*(.050+0*t)*np.clip(np.minimum(t,1-t)*30+.35,0,1)**.5,'collar',-.12,.0042,28)
         y=D.sh[1]
         if male:
             pv=min(P[:,1].min() for kd,cl,P,N in s.runs('vest') if kd==3);s.seamzip(0.,pv-.004,D.hip+.040*k,s.jk)
             for sg in(1,-1):
-                p,n=s.jk.around(sg*35*D2,y-.150*k);s.pocket(frame(p,unit(n*[1,.3,1])),(.108*k,.118*k),'vestpocket',s.jk,.010,.55,share='chestp' if False else None)
+                p,n=s.jk.around(sg*31*D2,y-.232*k);s.pocket(frame(p,unit(n*[1,.3,1])),(.100*k,.112*k),'vestpocket',s.jk,.010,.55,share='chestp' if False else None)
         else: s.hoodroll()
     def hoodroll(s):
         """The hood, folded down behind the collar."""
@@ -146,10 +147,10 @@ class Wear(Full):
     def straps(s):
         k=s.k;D=s.D;male=s.male;y=D.sh[1];T=s.all;s.sp={};Q={}
         for sg in(1,-1):
-            x=(.106 if male else .086)*k;c=(sg*.085*k,y-.17*k,-.005);pts=[(sg*x*.8,y-.07*k,-.17),(sg*x*.9,y+.03*k,-.12),(sg*x*.95,y+.12*k,-.01),(sg*x,y+.03*k,.11),(sg*x*1.04,y-.09*k,.16),(sg*x*1.26,y-.20*k,.13),(sg*x*1.75,y-.27*k,.02),(sg*x*1.6,y-.31*k,-.10)];pa=sling(T,pts,c,64,smooth=7,lift=.001);s.sp[sg]=pa;L=pa.len
+            x=(.106 if male else .100)*k;c=(sg*.085*k,y-.17*k,-.005);pts=[(sg*x*.8,y-.07*k,-.17),(sg*x*.9,y+.03*k,-.12),(sg*x*.95,y+.12*k,-.01),(sg*x,y+.03*k,.11),(sg*x*1.04,y-.09*k,.16),(sg*x*1.26,y-.20*k,.13),(sg*x*1.75,y-.27*k,.02),(sg*x*1.6,y-.31*k,-.10)];pa=sling(T,pts,c,64,smooth=6,lift=.0015,reach=.07);s.sp[sg]=pa;L=pa.len
             i=int(240*.62);s.add(ribbon('packstrap','packpad',Path(pa.P[:i],pa.N[:i]),.050*k,.0085,seg=20,high=3,share='packstrap'),sk=s.top);s.add(ribbon('strapweb','packweb',Path(pa.P[6:i-8]+pa.N[6:i-8]*.0088,pa.N[6:i-8]),.018*k,.002,seg=14,high=2,share='strapweb'),sk=s.top)
             e=np.array([sg*.100*k,y-.350*k,s.packz-.02*k]);t_=np.linspace(0,1,14)[1:,None];p1=pa.P[-1];x_=p1*(1-t_)+e*t_+np.array([sg*.012,-.01,0])*np.sin(np.pi*t_);n_=unit(pa.N[-1]*(1-t_)+np.array([sg*.8,-.5,.0])*t_);lo=Path(np.concatenate([pa.P[i-6:-1:4]+pa.N[i-6:-1:4]*.002,x_]),np.concatenate([pa.N[i-6:-1:4],n_]),smooth=3);s.add(ribbon('straplow','packweb',lo,.020*k,.0028,seg=14,high=2,share='straplow'),sk=s.top)
-            p,Tn,S_,N=[a[0] for a in pa.at(np.array([.60]))];s.add(sbox('strapclip','clip',(p+N*.010,frame(p,N,Tn)[1]),(.030*k,.036*k,.011*k),(2,3,1),5,.1,high=2,share='strapclip'),rigid=(s.top,p));Q[sg]=[a[0] for a in pa.at(np.array([.42]))]
+            p,Tn,S_,N=[a[0] for a in pa.at(np.array([.60]))];s.add(sbox('strapclip','clip',(p+N*.010,frame(p,N,Tn)[1]),(.030*k,.036*k,.011*k),(2,3,1),5,.1,high=2,share='strapclip'),rigid=(s.top,p));Q[sg]=[a[0] for a in pa.at(np.array([.49]))]
         a,b=Q[1][0]+Q[1][3]*.010,Q[-1][0]+Q[-1][3]*.010;x=np.linspace(0,1,18)[:,None];P=a*(1-x)+b*x;P=T.outer(P,np.repeat([[0,0,1.]],18,0),reach=.05);P[:,2]=np.maximum(P[:,2],np.linspace(a[2],b[2],18));pa=Path(P+[0,0,.003],np.repeat([[0,.1,1.]],18,0),smooth=6);s.add(ribbon('sternum','packweb',pa,.017*k,.0026,seg=12,high=2),sk=s.top);p,Tn,S_,N=[q[0] for q in pa.at(np.array([.5]))];s.add(sbox('sternumclip','accent',(p+N*.004,frame(p,N,(0,1,0))[1]),(.040*k,.024*k,.010*k),(3,2,1),5,.1,high=2),rigid=(s.top,p))
 def dress(D,g,sex):
     o=Wear(D,g,sex);o.skins();o.eyes();o.boots();o.tops();o.waist();o.legs();o.pack();o.wrists();return o

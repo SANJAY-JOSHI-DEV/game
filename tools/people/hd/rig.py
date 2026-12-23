@@ -69,7 +69,7 @@ def write(n,W,moves,out,cq=86,nq=86):
     def mesh(nm,mat,p,nr,u,w,b,mk):
         """Corner lists in, shared vertices out; four strongest bones each."""
         key=[np.round(p*20000),np.round(nr*200),np.round(u*8192)]
-        if mk is not None: key.append(np.round(mk*4))
+        if mk is not None: key.append(np.round(mk*8))
         _,ix,inv=np.unique(np.concatenate(key,1).astype(np.int64),axis=0,return_index=True,return_inverse=True);F=inv.reshape(-1,3);F=F[(F[:,0]!=F[:,1])&(F[:,1]!=F[:,2])&(F[:,0]!=F[:,2])];ww=w[ix];oo=np.argsort(-ww,1)[:,:4];a=np.take_along_axis(ww,oo,1);a=np.where(a<.02,0,a);a/=np.maximum(a.sum(1,keepdims=True),1e-9);oo=np.where(a>0,oo,0);q=np.round(a*255).astype(int);q[:,0]+=255-q.sum(1);uu=u[ix].copy();uu[:,1]=1-uu[:,1]
         at=dict(POSITION=g.acc(p[ix].astype(np.float32),'VEC3',34962,True),NORMAL=g.acc(unit(nr[ix]).astype(np.float32),'VEC3',34962),TEXCOORD_0=g.acc(uu.astype(np.float32),'VEC2',34962),JOINTS_0=g.acc(oo.astype(np.uint8),'VEC4',34962),WEIGHTS_0=g.acc(q.astype(np.uint8),'VEC4',34962,norm=True))
         if mk is not None: at['_MASK']=g.acc(np.round(np.clip(mk[ix],0,1)*255).astype(np.uint8),'VEC4',34962,norm=True)
@@ -81,12 +81,12 @@ def write(n,W,moves,out,cq=86,nq=86):
     for sd in 'LR':
         u,f=I[sd+'UpperArm'],I[sd+'Forearm'];e=P[f];a=e-P[u];b=P[I[sd+'Hand']]-e;t=1+np.where((z['v']-e)@b>0,((z['v']-e)@b)/(b@b),((z['v']-e)@a)/(a@a));x=np.clip((t-.80)/.26,0,1);x=x*x*(3-2*x);tot=wt[:,u]+wt[:,f];m=(t>.55)&(t<1.6)&(tot>.05);wt[m,f]=(tot*x)[m];wt[m,u]=(tot*(1-x))[m]
     wt=np.concatenate([wt,np.zeros((len(wt),nb-nb0),np.float32)],1)
-    for i in range(3):  # tie at the end of the braid swings with it
-        pass
     for k,nm in enumerate(z['names']):
         if nm=='hairtie': ids=np.unique(z['f'][z['piece']==k]);c=z['v'][ids].mean(0);t=int(np.argmin(np.linalg.norm(h['bones']-c,axis=1)));wt[ids]=0;wt[ids,I['Head'] if t==0 else nb0+min(2,t-1)]=1
-    for i in(0,1):
-        m=z['sheet']==i;f=z['f'][m].ravel();mk=np.repeat(np.concatenate([z['mask'][m],np.ones((m.sum(),1),np.float32)],1),3,0);mesh('body' if i==0 else 'body1',i,z['v'][f],z['n'][f],z['uv'][m].reshape(-1,2),wt[f],z['shut'][f]-z['v'][f] if i==0 else None,mk)
+    back=z['spine'][z['piece']];ids=np.unique(z['f'][back]);wt[ids]=0;wt[ids,I['Spine2']]=.8;wt[ids,I['Spine1']]=.2   # the bag itself is stiff, only its straps bend
+    pk=z['pack'][z['piece']]
+    for nm,mat,m in(('body',0,(z['sheet']==0)&~pk),('body1',1,(z['sheet']==1)&~pk),('pack',1,pk)):
+        f=z['f'][m].ravel();mesh(nm,mat,z['v'][f],z['n'][f],z['uv'][m].reshape(-1,2),wt[f],z['shut'][f]-z['v'][f] if mat==0 else None,np.repeat(z['mask'][m],3,0))
     hw=np.zeros((len(h['v']),nb));hw[:,I['Head']]=h['w'][:,0]
     for i in range(3): hw[:,(nb0+i) if tail else I['Head']]+=h['w'][:,1+i]
     mesh('hair',2,h['v'],h['n'],h['uv'],hw,h['shut']-h['v'],None);g.save(f'{out}/{n}.glb');print('saved',os.path.getsize(f'{out}/{n}.glb')//1024,'KB')

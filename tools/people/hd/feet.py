@@ -65,9 +65,6 @@ class Full(Outfit):
             for i in range(len(hs)-1):
                 x0=e(hs[i],sg*(-1)**i,.0055);x1=e(hs[i+1],-sg*(-1)**i,.0055);m=up(np.array([(hs[i]+hs[i+1])/2]),np.array([0.]),.0115+(.0025 if sg>0 else 0))[0];P+=[x0,x0*.45+m*.55+(m-(x0+x1)/2)*.35,m,x1*.45+m*.55+(m-(x0+x1)/2)*.35]
             P.append(x1);P=np.array(P);mk(tube('lace%d'%(sg>0),'lace',Path(spline(P,140),np.repeat(unit(F+[0,.4,0])[None],140,0),n=500),.0026*k,seg=52,n=4,high=2,share='lace'))
-        o=up(np.array([.035]),np.array([0.]),.016)[0]
-        for sg in(1,-1):
-            q=np.array([[0,0,0],[.018,.014,.006],[.036,.006,.004],[.034,-.018,.000],[.016,-.014,.004],[0,0,.002]])*k;P=o+Sd*q[:,:1]*sg+np.array([0,1.,0])*q[:,1:2]+F*q[:,2:];mk(tube('bow%d'%(sg>0),'lace',Path(spline(P,40),np.repeat(F[None],40,0)),.0025*k,seg=14,n=4,high=2,share='bow'));q=np.array([[0,0,0],[.010,-.018,.006],[.017,-.042,.004],[.021,-.066,.002]])*k;P=o+Sd*q[:,:1]*sg+np.array([0,1.,0])*q[:,1:2]+F*q[:,2:];mk(tube('laceend%d'%(sg>0),'lace',Path(spline(P,20),np.repeat(F[None],20,0)),.0025*k,seg=6,n=4,high=2,share='laceend',cap=True))
     def skins(s,skinuv=1.):
         """Head with neck and chest, arms with fingers, belly for the short top."""
         H=s.D.H;b=H.B;bf=H.body_faces();F=b.f[bf];U=b.uv[b.fuv[bf]];c=H.v[F].mean(1);W=H.W;nm=H.wn;k=s.k;D=s.D;v=H.v

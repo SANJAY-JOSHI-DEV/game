@@ -17,7 +17,7 @@ def ringpath(sk,c,th0,y,n=48,tilt=0,inside=False,R=.7,smooth=3,lift=0.):
     P=np.array(P);N=np.array(N);O=P.copy()
     for _ in range(smooth): P=P*.5+(np.roll(P,1,0)+np.roll(P,-1,0))*.25;N=N*.5+(np.roll(N,1,0)+np.roll(N,-1,0))*.25
     N=unit(N);P=sk.outer(P,N,True)+N*lift;return Path(P,N,True)
-def sling(sk,pts,c,n=60,R=.7,smooth=5,closed=False,lift=0.):
+def sling(sk,pts,c,n=60,R=.7,smooth=5,closed=False,lift=0.,reach=.03):
     """Line laid on the clothes: directions from c through pts, seen from outside."""
     c=np.array(c,float);D=unit(np.array(pts,float)-c);P=[];N=[]
     for d in unit(spline(D,n,closed)):
@@ -26,7 +26,7 @@ def sling(sk,pts,c,n=60,R=.7,smooth=5,closed=False,lift=0.):
         P.append(p);N.append(m if m@d>0 else -m)
     P=np.array(P);N=np.array(N);r=np.linalg.norm(P-c,axis=1);ok=np.array([abs(r[i]-np.median(r[max(0,i-4):i+5]))<.045 for i in range(len(r))]);P=P[ok];N=N[ok]
     for _ in range(smooth): P[1:-1]=P[1:-1]*.5+(P[:-2]+P[2:])*.25;N[1:-1]=N[1:-1]*.5+(N[:-2]+N[2:])*.25
-    N=unit(N);P=sk.outer(P,N,closed)+N*lift;return Path(P,N,closed)
+    N=unit(N);P=sk.outer(P,N,closed,reach)+N*lift;return Path(P,N,closed)
 def sweep(name,mat,P,fn,nt,ns,closed=False,size=None,flip=False,**k):
     """Surface over (t along the points P, s across). fn(t,s) -> positions; size = metres (long, across)."""
     q=[];f=[];c=[];L,W=size;m=ns+1

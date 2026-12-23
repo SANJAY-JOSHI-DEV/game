@@ -8,8 +8,9 @@ import fabric
 from fabric import LOOK,CLOTH,DENS,DYE
 def garments(D,sex,W,n):
     f=f'{W}/{n}_wear.pkl'
-    if os.path.exists(f): return pickle.load(open(f,'rb'))
-    import wear;g=wear.garments(D,sex);pickle.dump(g,open(f,'wb'));return g
+    import wear;g=pickle.load(open(f,'rb')) if os.path.exists(f) else {};o={}
+    for q,fn in wear.garments(D,sex).items(): o[q]=g[q] if q in g else fn()
+    pickle.dump(o,open(f,'wb'));return o
 def marks(o): v,f,_=o.headp.level(0);c=v[np.abs(v[:,0])<.004*o.k];o.nose=c[c[:,2].argmax()];q=c[(c[:,1]<o.nose[1]-.06*o.k)&(c[:,1]>o.nose[1]-.095*o.k)];o.chin=q[q[:,2].argmax()];print('nose',o.nose.round(3),'chin',o.chin.round(3))
 def pieces(n,W):
     import wear
