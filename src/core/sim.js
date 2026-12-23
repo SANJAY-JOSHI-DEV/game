@@ -4,8 +4,10 @@ import { TERRACE, TILE, inWorld, common, hash, PLACES, BRIDGES, pathDist } from 
 import { Ground, tkey, inside } from './ground.js';
 import { Land } from './land.js';
 import { landmarks } from './landmarks.js';
+import { holdAt } from './holds.js';
 import { PEOPLE, personOf } from './people.js';
-import { Blocks, BLOCKS, KINDS, YMAX } from './blocks.js';
+import { Blocks, BLOCKS, INFO, KINDS, YMAX } from './blocks.js';
+import { JUMP_COST } from './survive.js';
 import { tidy, HEAR } from './chat.js';
 import { GOALS } from './goals.js';
 import { newBall, roll } from './ball.js';
@@ -14,13 +16,14 @@ import { Wild } from './wild.js';
 import { Systems } from './systems.js';
 import { ROLL } from './combat/data.js';
 import { PIECES, badShape, cost, lines, maxHp, segDist, centre, perimeter, surface, freehand } from './build.js';
+const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.4, aim: 2.6 }, JUMP = 5.6, GRAV = 14.5, BODY = 1.72, CLIMB = 2.5, STEPUP = .55, LEDGE = .62, ARM = 6.5, MAX_BLOCKS = 2500, CLAIM_R = 2.5, HOME_R = 16, REACH = 2.7, BUILD_RANGE = 34, CONTEST = { time: 6, r: 5, guard: 14 }, REGROW = 900, LOOSE = { time: 1.25, back: 420, reach: 1.7 }, MAX_PIECES = 160;
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
 export const COLORS = 8;
 const TURN = 8, PAD = .3, BUSY = { spade: 1.0, axe: .95, pick: 1.05, hammer: .85 }, HIT = .45, BAG = 400;
 const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', pick: 'cmdPick', enter: 'cmdEnter', exit: 'cmdExit', horn: 'cmdHorn', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay' };
 /** What someone who was knocked out may still do. */
-const CALM = new Set(['say', 'look', 'allow', 'aim']);
+const CALM = new Set(['say', 'look', 'allow', 'aim']), DOZE = new Set(['say', 'look', 'allow', 'aim', 'wake', 'input', 'weapon', 'c_close']);
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const num = (v, a, b, d = 0) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), no = why => ({ ok: false, why }), yes = o => ({ ok: true, ...o });
 
@@ -41,26 +44,29 @@ export class Sim {
   segs(x, z) { return this.seg.get(Math.floor(x / 8) * 8192 + Math.floor(z / 8)) || []; }
   /** Free distance to the nearest wall, trunk or rock (negative = inside it). Gates open for the owner's friends. */
   clearance(x, z, r, y0, y1) {
-    let d = 9; for (const [l, s] of this.segs(x, z)) { if (l[5] && r && (s.owner === r.id || this.friend(s.owner, r.id))) continue; if (y0 !== undefined && PIECES[s.kind] && s.kind !== 'house' && s.kind !== 'tower' && y0 > this.g.raw(l[0], l[1]) + PIECES[s.kind].h * (s.top || 1) - .2) continue; d = Math.min(d, segDist(x, z, l[0], l[1], l[2], l[3]) - l[4] - PAD); }
+    let d = 9; for (const [l, s] of this.segs(x, z)) { if (l[5] && r && (s.owner === r.id || this.friend(s.owner, r.id))) continue; if (s.hold && y0 !== undefined && (y0 >= s.y1 || y1 <= s.y0)) continue; if (y0 !== undefined && PIECES[s.kind] && s.kind !== 'house' && s.kind !== 'tower' && y0 > this.g.raw(l[0], l[1]) + PIECES[s.kind].h * (s.top || 1) - .2) continue; d = Math.min(d, segDist(x, z, l[0], l[1], l[2], l[3]) - l[4] - PAD); }
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.stat.get(this.sk(x + i * 4, z + j * 4)); if (l) for (const o of l) d = Math.min(d, Math.hypot(x - o.x, z - o.z) - o.r - PAD); }
     for (const o of this.near(x, z, 3)) d = Math.min(d, Math.hypot(x - o.x, z - o.z) - o.r - PAD);
-    if (this.blocks.size) { if (y0 === undefined) { y0 = this.g.at(x, z) + STEPUP; y1 = y0 + BODY - STEPUP; } d = Math.min(d, this.blocks.gap(x, z, y0, y1, PAD)); } return d;
+    if (this.blocks.size) { if (y0 === undefined) { y0 = this.g.at(x, z) + STEPUP; y1 = y0 + BODY - STEPUP; } d = Math.min(d, this.blocks.gap(x, z, y0, y1, PAD)); }
+    if (this.g.holes.size) { if (y0 === undefined) { y0 = this.g.at(x, z) + STEPUP; y1 = y0 + BODY - STEPUP; } d = Math.min(d, this.g.holes.gap(x, z, y0, y1, PAD)); } return d;
   }
   /** Highest thing to stand on that is not above `max`: ground, bridge, floor or block. */
-  floorAt(x, z, max = Infinity) { const h = this.g.at(x, z); return this.blocks.size ? Math.max(h, this.blocks.top(x, z, max)) : h; }
+  floorAt(x, z, max = Infinity) { const h = this.g.floor(x, z, max); return this.blocks.size ? Math.max(h, this.blocks.top(x, z, max)) : h; }
+  /** What a head bumps into: a block overhead or the earth roof of a tunnel. */
+  roof(x, z, min) { return Math.min(this.blocks.size ? this.blocks.roof(x, z, min) : Infinity, this.g.holes.roof(x, z, min)); }
   smoothRoad(x, z) { return this.g.onDeck(x, z) || pathDist(x, z) < 2.6; }
   *near(x, z, R) { for (let i = Math.floor((x - R) / TILE); i <= Math.floor((x + R) / TILE); i++) for (let j = Math.floor((z - R) / TILE); j <= Math.floor((z + R) / TILE); j++) for (const o of this.g.trees(i, j)) if (Math.abs(o.x - x) < R + o.r && Math.abs(o.z - z) < R + o.r && !this.gone.has(o.id)) yield o; }
   dry(x, z) { return this.g.onDeck(x, z) || this.g.raw(x, z) > -.3; }
   open(r, x, z) {
     if (!inWorld(x, z) && Math.hypot(x, z) > Math.hypot(r.x, r.z)) return false; const y0 = r.y;
-    if (!this.dry(x, z) && (this.dry(r.x, r.z) || this.g.raw(x, z) < this.g.raw(r.x, r.z))) return false; const L = Math.hypot(x - r.x, z - r.z) || 1, k = .7 / L, y = this.g.at(r.x + (x - r.x) * k, r.z + (z - r.z) * k); if (y - y0 > .85) return false;
+    if (!this.dry(x, z) && (this.dry(r.x, r.z) || this.g.raw(x, z) < this.g.raw(r.x, r.z))) return false; const L = Math.hypot(x - r.x, z - r.z) || 1, k = .7 / L, y = this.g.floor(r.x + (x - r.x) * k, r.z + (z - r.z) * k, r.y + 1); if (y - y0 > .85) return false;
     const a = r.y + (r.air ? LEDGE : STEPUP), b = r.y + BODY, c = Math.min(this.clearance(x, z, r, a, b), this.carGap(x, z, r), this.beast(x, z, r)); return c >= 0 || c > Math.min(this.clearance(r.x, r.z, r, a, b), this.carGap(r.x, r.z, r), this.beast(r.x, r.z, r)) + 1e-6;
   }
   /** Distance to the nearest big animal; people walk around those as well. */
   beast(x, z, r) { return this.wild ? this.wild.gap(x, z, r.y) - PAD * .6 : 9; }
   /** Distance to the nearest parked or moving car; people walk around cars. */
   carGap(x, z, r) { let d = 9; for (const c of this.cars.values()) { if (Math.abs(c.x - x) > 4 || Math.abs(c.z - z) > 4 || r.y > c.y + CAR.h) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z, u = Math.abs(dx * k - dz * s) - CAR.wid / 2, v = Math.abs(dx * s + dz * k + .05) - CAR.len / 2; d = Math.min(d, (u > 0 && v > 0 ? Math.hypot(u, v) : Math.max(u, v)) - PAD * .7); } return d; }
-  carDry(x, z, c) { return inWorld(x, z) && (this.g.onDeck(x, z) || this.g.raw(x, z) > -.25 || this.g.raw(x, z) > this.g.raw(c.x, c.z)); }
+  carDry(x, z, c) { if (this.g.holes.size && [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(([a, b]) => this.g.holes.open(x + a, z + b))) return false; return inWorld(x, z) && (this.g.onDeck(x, z) || this.g.raw(x, z) > -.25 || this.g.raw(x, z) > this.g.raw(c.x, c.z)); }
   // ---- cars
   /** Public cars wait beside the roads, one near every village. */
   park() { for (const [i, p] of PLACES.entries()) { let b = null; for (let a = 0; a < 6.28; a += .2) for (const R of [16, 22, 28, 36, 46]) { const x = p.x + Math.cos(a) * R, z = p.z + Math.sin(a) * R, d = Math.abs(pathDist(x, z) - 4.4); if ((!b || d < b[0]) && this.carSpot(x, z)) b = [d, x, z]; } if (b && b[0] < 12) this.addCar(b[1], b[2], this.along(b[1], b[2]), i % 6); } }
@@ -87,11 +93,11 @@ export class Sim {
   /** Where a block may go: own land, next to something solid, in reach, free of people and cars. */
   planBlock(r, c) {
     const { x, y, z } = c, B = Object.hasOwn(BLOCKS, c.b || '') && BLOCKS[c.b]; if (!B || ![x, y, z].every(Number.isInteger) || y > YMAX - 2) return 'Bad block'; const m = [x + .5, y + .5, z + .5]; if (r.car) return 'Get out of the car first'; if (Math.hypot(m[0] - r.x, m[1] - r.y - 1.4, m[2] - r.z) > ARM) return 'Too far away'; if (!this.canEdit(r.id, m[0], m[2])) return this.land.get(m[0], m[2]) ? 'This land belongs to someone else' : 'Claim this land first';
-    if (this.blocks.get(x, y, z)) return 'There is already a block'; const h = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => this.g.raw(x + a, z + b)); if (Math.min(...h) > y + .98) return 'That is inside the ground'; if (Math.max(...h) < y - .55 && ![[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, d]) => this.blocks.get(x + a, y + b, z + d))) return 'Place it against another block'; if ((this.blocks.count.get(r.id) || 0) >= MAX_BLOCKS) return 'You have reached the block limit';
+    const at = this.blocks.get(x, y, z); if (at && !INFO[at.t].plant) return 'There is already a block'; const dug = this.g.holes.get(x, z), h = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => this.g.raw(x + a, z + b)); if (dug ? this.g.holes.solid(x, y, z) : Math.min(...h) > y + .98) return 'That is inside the ground'; if ((dug || Math.max(...h) < y - .55) && !(AROUND.some(([a, b, d]) => this.blocks.get(x + a, y + b, z + d)) || this.g.holes.near(x + .5, z + .5) && AROUND.some(([a, b, d]) => this.g.holes.solid(x + a, y + b, z + d)))) return 'Place it against another block'; if ((this.blocks.count.get(r.id) || 0) >= MAX_BLOCKS) return 'You have reached the block limit';
     for (const p of this.players.values()) if (p.online && Math.max(x - p.x, 0, p.x - x - 1) ** 2 + Math.max(z - p.z, 0, p.z - z - 1) ** 2 < (PAD * .9) ** 2 && p.y < y + .95 && p.y + BODY > y) return 'Someone is standing there'; for (const q of this.cars.values()) if (Math.hypot(q.x - m[0], q.z - m[2]) < 2.6 && Math.abs(q.y - y) < 1.6) return 'A car is in the way'; for (const o of this.near(m[0], m[2], 1)) if (Math.hypot(o.x - m[0], o.z - m[2]) < o.r + .5) return o.kind.startsWith('rock') ? 'A boulder is in the way' : 'A tree is in the way';
     if (this.segs(m[0], m[2]).some(([l, s]) => segDist(m[0], m[2], l[0], l[1], l[2], l[3]) < l[4] + .45 && y < this.g.raw(l[0], l[1]) + (PIECES[s.kind]?.h || 3) * (s.levels || 1))) return 'Another building is in the way'; if (r.inv.wood < (B.wood || 0)) return `Needs ${B.wood} wood`; if (r.inv.stone < (B.stone || 0)) return `Needs ${B.stone} stone`; return null;
   }
-  cmdBlock(r, c) { if (r.cool > this.time) return no('Busy'); const w = this.planBlock(r, c); if (w) return no(w); const B = BLOCKS[c.b]; r.cool = this.time + .14; r.inv.wood -= B.wood || 0; r.inv.stone -= B.stone || 0; this.blocks.set(c.x, c.y, c.z, { t: c.b, o: r.id, h: 0 }); this.count(r, 'blocks'); this.emit({ type: 'block', id: r.id, x: c.x, y: c.y, z: c.z, b: c.b }); return yes(); }
+  cmdBlock(r, c) { if (r.cool > this.time) return no('Busy'); const w = this.planBlock(r, c); if (w) return no(w); const B = BLOCKS[c.b]; r.cool = this.time + .14; r.inv.wood -= B.wood || 0; r.inv.stone -= B.stone || 0; this.sys.survive.toil(r); this.blocks.set(c.x, c.y, c.z, { t: c.b, o: r.id, h: 0 }); this.count(r, 'blocks'); this.emit({ type: 'block', id: r.id, x: c.x, y: c.y, z: c.z, b: c.b }); return yes(); }
   /** Own blocks come off at once and give their material back; a rival's block takes several blows and follows the same protection as walls. */
   cmdMine(r, c) {
     const { x, y, z } = c, b = [x, y, z].every(Number.isInteger) && this.blocks.get(x, y, z); if (!b) return no('Nothing to break'); if (r.car) return no('Get out of the car first'); if (r.cool > this.time) return no('Busy'); if (Math.hypot(x + .5 - r.x, y - .9 - r.y, z + .5 - r.z) > ARM) return no('Too far away'); const own = this.friend(b.o, r.id), p = this.get(b.o); if (!own) { if (this.shielded(b.o)) return no(`${p.name} is away, so this is protected`); if (p && Math.hypot(x - p.home.x, z - p.home.z) < 5) return no('Home land can never be taken'); this.alarm(b.o, r, 'attack', x, z); }
@@ -102,9 +108,9 @@ export class Sim {
   get(id) { return this.players.get(id); }
   add({ name = 'Player', bot = null, color = 1, look = {}, x, z, dir = 0, id = this.nextId }) {
     const r = { id, name: clean(name), bot, color: ((color - 1) % COLORS + COLORS) % COLORS + 1, look: cleanLook(look), x, z, y: this.g.at(x, z), py: this.g.at(x, z), vy: 0, air: false, car: null, cool: 0, said: 0, goal: 0, emote: null, px: x, pz: z, dir, pdir: dir, yaw: 0, speed: 0, want: { a: 0, m: 0, s: false }, home: { x, z }, tool: 'hands', busy: 0, act: null, inv: { wood: 40, stone: 24 }, allow: [], online: true, left: 0, contest: null, lcx: 1e9, lcz: 0, score: { built: 0, takeover: 0 } };
-    this.nextId = Math.max(this.nextId, id) + 1; this.players.set(id, r); const cells = this.land.disc(id, x, z, 9, (a, b, o) => !o && this.claimable(a, b)); this.emit({ type: 'claim', id, cells, x, z, start: true }); if (!bot && cells.length) { if (this.withCars) this.gift(r); this.ballFor(r); } return r;
+    this.nextId = Math.max(this.nextId, id) + 1; this.players.set(id, r); this.sys.survive.ready(r); const cells = this.land.disc(id, x, z, 9, (a, b, o) => !o && this.claimable(a, b) && !holdAt(a, b)); this.emit({ type: 'claim', id, cells, x, z, start: true }); this.sys.survive.around(r); if (!bot && cells.length) { if (this.withCars) this.gift(r); this.ballFor(r); } return r;
   }
-  setOnline(id, on) { const r = this.get(id); if (!r || r.online === on) return; if (!on && r.car) this.leaveCar(r); if (!on) { r.roll = null; r.kx = r.kz = 0; } if (!on && r.climb) { r.climb = null; r.air = false; } r.online = on; r.left = this.time; r.emote = null; r.want.m = 0; r.contest = null; this.emit({ type: on ? 'join' : 'leave', id }); }
+  setOnline(id, on) { const r = this.get(id); if (!r || r.online === on) return; if (!on && r.car) this.leaveCar(r); if (!on) { r.roll = null; r.kx = r.kz = 0; } if (!on && r.climb) { r.climb = null; r.air = false; } r.online = on; if (!on && r.sleep) r.sleep = 0; if (on) this.sys.survive.around(r); r.left = this.time; r.emote = null; r.want.m = 0; r.contest = null; this.emit({ type: on ? 'join' : 'leave', id }); }
   friend(owner, id) { return owner === id || !!this.get(owner)?.allow.includes(id); }
   /** While someone is away their land cannot be contested and their buildings cannot be damaged. */
   shielded(owner) { const r = this.get(owner); return !!r && !r.online; }
@@ -121,7 +127,7 @@ export class Sim {
   input(id, i) { const r = this.get(id); if (!r || !i) return; r.want.a = wrap(num(i.a, -1e3, 1e3)); r.want.m = num(i.m, 0, 1); r.want.s = !!i.s; r.want.c = !!i.c; r.want.th = num(i.th, -1, 1); r.want.st = num(i.st, -1, 1); }
   command(id, c) {
     const r = this.get(id); if (!r || !r.online || !c || typeof c !== 'object') return no('Not in this world');
-    if (r.ko && !CALM.has(c.t)) return no('Not now'); const f = typeof c.t === 'string' && Object.hasOwn(ORDERS, c.t) && ORDERS[c.t]; return f ? this[f](r, c) : typeof c.t === 'string' && this.sys.order(r, c) || no('Unknown command');
+    if (r.ko && !CALM.has(c.t)) return no('Not now'); if (r.sleep && !DOZE.has(c.t)) this.sys.survive.wake(r); const f = typeof c.t === 'string' && Object.hasOwn(ORDERS, c.t) && ORDERS[c.t]; return f ? this[f](r, c) : typeof c.t === 'string' && this.sys.order(r, c) || no('Unknown command');
   }
   /** Spoken words: anyone in earshot hears them; bots think about an answer. */
   cmdSay(r, c) { const text = tidy(c.text); if (!text) return no('Write something first'); if (r.said > this.time) return no('One message at a time'); r.said = this.time + .9; this.emit({ type: 'chat', id: r.id, text, x: r.x, z: r.z }); if (!r.bot) for (const p of this.players.values()) if (p.bot && p.online) { const d = Math.hypot(p.x - r.x, p.z - r.z), called = text.toLowerCase().includes(p.name.toLowerCase()); if (c.to === p.id ? d < HEAR * 2 : called ? d < 60 : d < HEAR && !c.to) p.bot.hear(this, p, r, text, d - (called ? 100 : 0)); } return yes(); }
@@ -133,7 +139,7 @@ export class Sim {
   // ---- goals: a short list of things to try, each with a small reward
   checkGoal(r) { const g = GOALS[r.goal]; if (!g || g.at(this, r) < g.n) return; r.goal++; for (const k of ['wood', 'stone']) if (g.give[k]) r.inv[k] = Math.min(BAG, r.inv[k] + g.give[k]); this.emit({ type: 'goal', id: r.id, text: g.text, give: g.give }); }
   count(r, k, n = 1) { r.score[k] = (r.score[k] || 0) + n; }
-  cmdJump(r) { if (r.car || r.air || r.climb || r.roll || r.busy > 0) return no('Not now'); const l = this.ledge(r, .62, CLIMB); if (l) return this.climb(r, l); r.vy = JUMP; r.air = true; r.jy = r.y; r.emote = null; this.count(r, 'jumps'); this.emit({ type: 'jump', id: r.id }); return yes(); }
+  cmdJump(r) { if (r.car || r.air || r.climb || r.roll || r.busy > 0) return no('Not now'); const l = this.ledge(r, .62, CLIMB); if (l) return this.climb(r, l); r.vy = JUMP; r.air = true; r.jy = r.y; r.emote = null; this.count(r, 'jumps'); this.sys.survive.toil(r, JUMP_COST); this.emit({ type: 'jump', id: r.id }); return yes(); }
   /** The nearest loose stick or stone within arm's reach. */
   loose(r) { let b = null, d = LOOSE.reach; for (let i = Math.floor((r.x - d) / TILE); i <= Math.floor((r.x + LOOSE.reach) / TILE); i++) for (let j = Math.floor((r.z - LOOSE.reach) / TILE); j <= Math.floor((r.z + LOOSE.reach) / TILE); j++) for (const o of this.g.loose(i, j)) { const e = Math.hypot(o.x - r.x, o.z - r.z); if (e < d && !this.gone.has(o.id)) { d = e; b = o; } } return b; }
   whyLoose(r, o) { if (!o) return 'Nothing to pick up here'; const w = this.land.get(o.x, o.z); if (w && !this.friend(w, r.id)) return `This belongs to ${this.get(w).name}`; return r.inv[o.kind === 'stick' ? 'wood' : 'stone'] >= BAG ? 'Your backpack is full' : null; }
@@ -195,14 +201,14 @@ export class Sim {
   contest(r) {
     const c = r.contest; if (Math.hypot(r.x - c.x, r.z - c.z) > 1.6 || this.land.get(c.x, c.z) !== c.o || this.guard(c.x, c.z)) { r.contest = null; this.emit({ type: 'contestEnd', id: r.id, won: false }); return; }
     c.held = this.list.some(p => p.online && !p.ko && this.friend(c.o, p.id) && Math.hypot(p.x - c.x, p.z - c.z) < 12); if (c.held) return; c.t += STEP; if (c.t < CONTEST.time) return;
-    const cells = this.land.disc(r.id, c.x, c.z, CONTEST.r, (x, z, o) => (!o || o === c.o) && this.claimable(x, z) && !this.guard1(x, z, o)); r.contest = null; r.score.takeover++; this.get(c.o)?.bot?.wronged(r, 3); this.emit({ type: 'claim', id: r.id, cells, x: c.x, z: c.z, from: c.o }); this.emit({ type: 'contestEnd', id: r.id, won: true, from: c.o, x: c.x, z: c.z });
+    const cells = this.land.disc(r.id, c.x, c.z, CONTEST.r, (x, z, o) => (!o || o === c.o) && this.claimable(x, z) && !this.guard1(x, z, o) && !holdAt(x, z)); r.contest = null; r.score.takeover++; this.get(c.o)?.bot?.wronged(r, 3); this.emit({ type: 'claim', id: r.id, cells, x: c.x, z: c.z, from: c.o }); this.emit({ type: 'contestEnd', id: r.id, won: true, from: c.o, x: c.x, z: c.z });
   }
   guard1(x, z, o) { const p = this.get(o); return !!p && Math.hypot(x - p.home.x, z - p.home.z) < HOME_R; }
   // ---- step
   step() {
     this.time += STEP; this.tick++; this.stepCars(); this.wild?.step(); this.sys.step(); this.stepBalls(); if (this.tick % 15 === 0) for (const r of this.players.values()) if (r.online && !r.bot) this.checkGoal(r); this.shove(); for (const r of this.players.values()) {
       if (!r.online || r.car) continue; r.px = r.x; r.pz = r.z; r.py = r.y; r.pdir = r.dir; if (r.bot && !r.ko) r.bot.step(r, this); if (r.busy > 0) { r.busy -= STEP; if (r.act && (r.act.t -= STEP) <= 0) this.strike(r); }
-      this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
+      this.walk(r); if (Math.hypot(r.x - r.lcx, r.z - r.lcz) > .5) { r.lcx = r.x; r.lcz = r.z; const cells = this.land.disc(r.id, r.x, r.z, CLAIM_R, (x, z, o) => !o && this.claimable(x, z) && !holdAt(x, z)); if (cells.length) this.emit({ type: 'claim', id: r.id, cells, x: r.x, z: r.z }); } if (r.contest) this.contest(r);
     }
     if (this.tick % 150 === 0) for (const [id, t] of this.gone) if (id[0] === '~') { if (this.time - t > LOOSE.back) { this.gone.delete(id); this.emit({ type: 'back', lie: id }); } } else if (this.time - t > REGROW) { const [tx, tz] = id.split(',').map(Number), o = this.g.trees(tx, tz).find(q => q.id === id); if (!o || this.list.some(p => p.online && Math.hypot(p.x - o.x, p.z - o.z) < 14) || this.touching(o.x, o.z) || this.land.get(o.x, o.z)) continue; this.gone.delete(id); this.emit({ type: 'regrow', item: o }); }
   }
@@ -211,7 +217,7 @@ export class Sim {
     const s = Math.sin(r.dir), k = Math.cos(r.dir); for (let d = .3; d < 1.01; d += .1) {
       const x = r.x + s * d, z = r.z + k * d, y = this.floorAt(x, z, r.y + hi), h = y - r.y; if (h > hi) return null; if (h < lo) { if (this.clearance(x, z, r, r.y + .7, r.y + BODY) < -.05) return null; continue; }
       if (h + (r.air ? r.y - (r.jy ?? r.y) : 0) > 1.55 && this.blocks.size) { let own = true; for (const e of [0, .22, .4]) for (const q of [0, .22, -.22]) { const b = this.blocks.get(Math.floor(x + s * e + k * q), Math.round(y) - 1, Math.floor(z + k * e - s * q)); if (b?.o && !this.friend(b.o, r.id)) own = false; } if (!own) return null; }
-      const X = x + s * .3, Z = z + k * .3, Y = this.floorAt(X, Z, y + .3); if (Math.abs(Y - y) > .3 || !inWorld(X, Z) || !this.dry(X, Z) || this.clearance(X, Z, r, Y + .06, Y + BODY) < -.02 || this.carGap(X, Z, r) < 0 || this.blocks.size && Math.min(this.blocks.roof(r.x, r.z, r.y + BODY - .1), this.blocks.roof(X, Z, Y + .1)) < Y + BODY) return null; return { h, d, x: X, y: Y, z: Z };
+      const X = x + s * .3, Z = z + k * .3, Y = this.floorAt(X, Z, y + .3); if (Math.abs(Y - y) > .3 || !inWorld(X, Z) || !this.dry(X, Z) || this.clearance(X, Z, r, Y + .06, Y + BODY) < -.02 || this.carGap(X, Z, r) < 0 || (this.blocks.size || this.g.holes.size) && Math.min(this.roof(r.x, r.z, r.y + BODY - .1), this.roof(X, Z, Y + .1)) < Y + BODY) return null; return { h, d, x: X, y: Y, z: Z };
     } return null;
   }
   canClimb(r) { return !r.car && !r.air && !r.climb && r.busy <= 0 && !!this.ledge(r, .62, CLIMB); }
@@ -222,20 +228,20 @@ export class Sim {
   }
   /** One step of one body: speed, turning, sliding along obstacles, gravity. Phones run the same code to predict their own character. */
   walk(r) {
-    if (r.climb) return this.climbing(r); if (r.ko) { r.speed = Math.max(0, r.speed - 12 * STEP); r.yaw = 0; r.low = false; this.fall(r); return; } if (r.roll) return this.tumble(r); const face = this.sys.combat.facing(r), w = r.want, act = r.busy > 0, m = act ? 0 : w.m; if (m > .08 || act) r.emote = null; r.low = !!w.c && !r.air && !act; let top = m < .08 ? 0 : w.s ? SPEED.sprint : m < .55 ? SPEED.walk * Math.max(.6, m / .55) : SPEED.walk + (SPEED.jog - SPEED.walk) * Math.min(1, (m - .55) / .3);
-    if (r.low) top = Math.min(top, SPEED.low); if (face !== null) top = Math.min(top, SPEED.aim); if (top && !r.air) { const q = this.g.at(r.x + Math.sin(r.dir) * .8, r.z + Math.cos(r.dir) * .8) - this.g.at(r.x, r.z); top *= Math.max(.6, Math.min(1.08, 1 - q * (q > 0 ? .5 : .1))); if (!this.g.onDeck(r.x, r.z) && this.g.raw(r.x, r.z) < 0) top *= .55; const off = face === null ? Math.abs(wrap(w.a - r.dir)) : 0; if (off > 1.2) top *= .4; else if (off > .5) top *= 1 - (off - .5) * .5; }
+    if (r.sleep) { r.speed = 0; return; } if (r.climb) return this.climbing(r); if (r.ko) { r.speed = Math.max(0, r.speed - 12 * STEP); r.yaw = 0; r.low = false; this.fall(r); return; } if (r.roll) return this.tumble(r); const face = this.sys.combat.facing(r), w = r.want, act = r.busy > 0, m = act ? 0 : w.m; if (m > .08 || act) r.emote = null; r.low = !!w.c && !r.air && !act; let top = m < .08 ? 0 : w.s && !r.weak ? SPEED.sprint : w.s ? SPEED.jog : m < .55 ? SPEED.walk * Math.max(.6, m / .55) : SPEED.walk + (SPEED.jog - SPEED.walk) * Math.min(1, (m - .55) / .3);
+    if (r.low) top = Math.min(top, SPEED.low); if (face !== null) top = Math.min(top, SPEED.aim); if (top && !r.air) { const q = this.g.floor(r.x + Math.sin(r.dir) * .8, r.z + Math.cos(r.dir) * .8, r.y + 1) - this.g.floor(r.x, r.z, r.y + 1); top *= Math.max(.6, Math.min(1.08, 1 - q * (q > 0 ? .5 : .1))); if (!this.g.onDeck(r.x, r.z) && this.g.raw(r.x, r.z) < 0) top *= .55; const off = face === null ? Math.abs(wrap(w.a - r.dir)) : 0; if (off > 1.2) top *= .4; else if (off > .5) top *= 1 - (off - .5) * .5; }
     r.speed += r.air ? Math.max(-1.6 * STEP, Math.min(2.4 * STEP, top - r.speed)) : Math.max(-(act ? 16 : r.speed > 4.6 ? 9 : 11) * STEP, Math.min((r.speed < 1.6 ? 7.5 : r.speed < 4 ? 6 : 3.6) * STEP, top - r.speed)); if (r.speed < .02 && !top) r.speed = 0;
     const aim = act && r.face !== undefined ? r.face : face !== null ? face : top ? w.a : r.dir, d = wrap(aim - r.dir), k = face !== null ? 11 : r.air ? 1.8 : r.speed > 4.6 ? 4.6 : r.speed > 2 ? 6 : TURN; r.yaw += (Math.max(-k, Math.min(k, d * 9)) - r.yaw) * .34; if (Math.abs(d) < .004 && Math.abs(r.yaw) < .05) r.yaw = 0; const t = r.yaw * STEP; r.dir = wrap(r.dir + t); if (!act) r.face = undefined;
-    if (face !== null && !act) { if (top) r.go = wrap(r.go === undefined ? w.a : r.go + wrap(w.a - r.go) * .3); r.go ??= r.dir; } else r.go = undefined; if (r.speed > 0) this.slide(r, r.go ?? r.dir); this.fall(r); if (r.air && !r.climb && w.m > .3 && r.vy < 3) { const l = this.ledge(r, .5, 1.1); if (l && l.d < .75) this.climb(r, l); }
+    if (face !== null && !act) { if (top) r.go = wrap(r.go === undefined ? w.a : r.go + wrap(w.a - r.go) * .3); r.go ??= r.dir; } else r.go = undefined; if (r.speed > 0) this.slide(r, r.go ?? r.dir); this.fall(r); if (r.air && !r.climb && w.m > .3 && r.vy < 3) { const l = this.ledge(r, .5, 1.1); /* stepping into a hole is falling into it, not catching the far side */ if (l && l.d < .75 && !(this.g.holes.near(r.x, r.z) && l.y < (r.jy ?? r.y) + .3)) this.climb(r, l); }
   }
   /** People do not stand inside each other: overlapping bodies push apart, the slower one gives way. */
   shove() { const l = this.list.filter(r => r.online && !r.car && !r.climb); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j], dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > .62 || Math.abs(a.y - b.y) > 1.5) continue; const nx = d ? dx / d : 1, nz = d ? dz / d : 0, q = Math.min(.05, (.62 - d) / 2); for (const [r, s] of [[a, -1], [b, 1]]) { const x = r.x + nx * q * s, z = r.z + nz * q * s; if (this.open(r, x, z)) { r.x = x; r.z = z; } } } }
   /** Gravity, landing, stepping up kerbs and blocks, and being pushed out of anything that grew into the body. */
   fall(r) {
     // in the air, an edge just above the feet pulls the jumper up onto it
-    const f = this.floorAt(r.x, r.z, r.y + (r.air ? LEDGE : STEPUP)); if (r.air && f > r.y + .17) { r.y += .17; r.vy = Math.max(0, r.vy - GRAV * STEP); } else if (r.air) { r.vy -= GRAV * STEP; let y = r.y + r.vy * STEP; if (r.vy > 0 && this.blocks.size) { const c = this.blocks.roof(r.x, r.z, r.y + BODY - .1); if (y + BODY > c) { y = Math.max(r.y, c - BODY); r.vy = 0; } } if (y <= f && r.vy <= 0) { const v = -r.vy; r.y = f; r.vy = 0; r.air = false; if (v > 9) r.speed *= .25; this.emit({ type: 'land', id: r.id, v }); } else r.y = Math.max(y, f); }
+    const f = this.floorAt(r.x, r.z, r.y + (r.air ? LEDGE : STEPUP)); if (r.air && f > r.y + .17) { r.y += .17; r.vy = Math.max(0, r.vy - GRAV * STEP); } else if (r.air) { r.vy -= GRAV * STEP; let y = r.y + r.vy * STEP; if (r.vy > 0 && (this.blocks.size || this.g.holes.size)) { const c = this.roof(r.x, r.z, r.y + BODY - .1); if (y + BODY > c) { y = Math.max(r.y, c - BODY); r.vy = 0; } } if (y <= f && r.vy <= 0) { const v = -r.vy; r.y = f; r.vy = 0; r.air = false; if (v > 9) r.speed *= .25; this.emit({ type: 'land', id: r.id, v }); } else r.y = Math.max(y, f); }
     else if (f < r.y - .42) { r.air = true; r.jy = r.y; r.vy = Math.min(0, -r.speed * .1); } else r.y = f;
-    if (this.tick % 5 === 0 && this.blocks.size && this.blocks.gap(r.x, r.z, r.y + STEPUP, r.y + BODY, PAD) < -.05) for (let a = 0, b = -9; a < 6.28; a += .785) { const x = r.x + Math.sin(a) * .2, z = r.z + Math.cos(a) * .2, c = this.blocks.gap(x, z, r.y + STEPUP, r.y + BODY, PAD); if (c > b) { b = c; r.ux = x; r.uz = z; } if (a > 5.4) { r.x = r.ux; r.z = r.uz; } }
+    const inside = (x, z) => Math.min(this.blocks.gap(x, z, r.y + STEPUP, r.y + BODY, PAD), this.g.holes.gap(x, z, r.y + STEPUP, r.y + BODY, PAD)); if (this.tick % 5 === 0 && (this.blocks.size || this.g.holes.size) && inside(r.x, r.z) < -.05) for (let a = 0, b = -9; a < 6.28; a += .785) { const x = r.x + Math.sin(a) * .2, z = r.z + Math.cos(a) * .2, c = inside(x, z); if (c > b) { b = c; r.ux = x; r.uz = z; } if (a > 5.4) { r.x = r.ux; r.z = r.uz; } }
   }
   /** Diving out of the way: fast, straight, on the ground. */
   tumble(r) { const R = r.roll; R.t += STEP; r.emote = null; r.low = false; r.yaw = 0; r.go = undefined; r.dir = wrap(r.dir + wrap(R.a - r.dir) * .4); const u = R.t / ROLL.time; r.speed = ROLL.speed * (u < .75 ? 1 : 1 - (u - .75) * 2.2); this.slide(r, R.a); this.fall(r); if (u >= 1) { r.roll = null; r.dir = R.a; } }
@@ -246,16 +252,18 @@ export class Sim {
     for (const [, x, z] of c) { if (o.length >= n) break; if (o.some(q => Math.hypot(q.x - x, q.z - z) < 85) || !this.spot(x, z)) continue; const p = PLACES.reduce((b, q) => { const d = Math.hypot(q.x - x, q.z - z); return d < b[0] ? [d, q] : b; }, [1e9])[1]; o.push({ x, z, near: p.name }); } return o;
   }
   spot(x, z) {
-    if (this.list.some(p => Math.hypot(p.home.x - x, p.home.z - z) < 60)) return false; const h = this.g.raw(x, z); if (h < 1.2) return false; for (let a = 0; a < 6.2; a += .79) for (const R of [5, 10, 17]) { const u = x + Math.cos(a) * R, v = z + Math.sin(a) * R; if (this.land.get(u, v) || !this.claimable(u, v) || Math.abs(this.g.raw(u, v) - h) > .9 + R * .16) return false; }
+    if (holdAt(x, z, 18)) return false; if (this.list.some(p => Math.hypot(p.home.x - x, p.home.z - z) < 60)) return false; const h = this.g.raw(x, z); if (h < 1.2) return false; for (let a = 0; a < 6.2; a += .79) for (const R of [5, 10, 17]) { const u = x + Math.cos(a) * R, v = z + Math.sin(a) * R; if (this.land.get(u, v) || !this.claimable(u, v) || Math.abs(this.g.raw(u, v) - h) > .9 + R * .16) return false; }
     if (this.clearance(x, z) < .6) return false; let t = 0; for (const o of this.near(x, z, 10)) if (o) t++; return t < 7;
   }
+  /** The hour of the day, 0..24. Sleeping moves it on. */
+  hour() { return this.sys.survive.hour(); }
   // ---- persistence
-  save() { return { v: 2, sys: this.sys.save(), time: this.time, nextId: this.nextId, nextBuild: this.nextBuild, land: this.land.save(), edits: this.g.save(), blocks: this.blocks.save(), nextCar: this.nextCar, cars: [...this.cars.values()].map(c => ({ id: c.id, x: c.x, z: c.z, y: c.y, dir: c.dir, tint: c.tint, owner: c.owner })), gone: [...this.gone], builds: [...this.builds.values()].map(({ id, owner, kind, pts, closed, levels, tone, hp }) => ({ id, owner, kind, pts: pts.map(p => p.map(v => Math.round(v * 100) / 100)), closed, levels, tone, hp: Math.round(hp) })), players: this.list.map(r => ({ id: r.id, name: r.name, bot: r.bot ? r.bot.save() : null, color: r.color, look: r.look, x: r.x, z: r.z, y: r.y, dir: r.dir, home: r.home, inv: r.inv, allow: r.allow, tool: r.tool, score: r.score, goal: r.goal })) }; }
+  save() { return { v: 2, sys: this.sys.save(), time: this.time, nextId: this.nextId, nextBuild: this.nextBuild, land: this.land.save(), edits: this.g.save(), holes: this.g.holes.save(), blocks: this.blocks.save(), nextCar: this.nextCar, cars: [...this.cars.values()].map(c => ({ id: c.id, x: c.x, z: c.z, y: c.y, dir: c.dir, tint: c.tint, owner: c.owner })), gone: [...this.gone], builds: [...this.builds.values()].map(({ id, owner, kind, pts, closed, levels, tone, hp }) => ({ id, owner, kind, pts: pts.map(p => p.map(v => Math.round(v * 100) / 100)), closed, levels, tone, hp: Math.round(hp) })), players: this.list.map(r => ({ id: r.id, name: r.name, bot: r.bot ? r.bot.save() : null, color: r.color, look: r.look, x: r.x, z: r.z, y: r.y, dir: r.dir, home: r.home, inv: r.inv, allow: r.allow, tool: r.tool, score: r.score, goal: r.goal })) }; }
   restore(s) {
-    if (!s || s.v !== 2) throw new Error('Unknown save version'); this.time = num(s.time, 0, 1e12); this.nextId = s.nextId; this.nextBuild = s.nextBuild; this.land.restore(s.land); this.g.restore(s.edits); this.blocks.restore(s.blocks); this.nextCar = s.nextCar || 1; if (this.withCars) for (const c of s.cars || []) this.cars.set(c.id, Object.assign(newCar(c.id, c.x, c.z, c.dir, c.tint, c.owner), { y: c.y, py: c.y })); this.gone = new Map(s.gone);
+    if (!s || s.v !== 2) throw new Error('Unknown save version'); this.time = num(s.time, 0, 1e12); this.nextId = s.nextId; this.nextBuild = s.nextBuild; this.land.restore(s.land); this.g.restore(s.edits); this.g.holes.restore(s.holes); this.blocks.restore(s.blocks); this.nextCar = s.nextCar || 1; if (this.withCars) for (const c of s.cars || []) this.cars.set(c.id, Object.assign(newCar(c.id, c.x, c.z, c.dir, c.tint, c.owner), { y: c.y, py: c.y })); this.gone = new Map(s.gone);
     for (const p of s.players) { const r = { px: p.x, pz: p.z, pdir: p.dir, yaw: 0, speed: 0, vy: 0, air: false, car: null, cool: 0, said: 0, goal: 0, emote: null, want: { a: 0, m: 0, s: false }, busy: 0, act: null, online: false, left: this.time, contest: null, lcx: p.x, lcz: p.z, ...p, look: (p.bot ? cleanLook : heroLook)(p.look), ko: 0, bot: null, botState: p.bot }; r.y ??= this.g.at(r.x, r.z); const low = this.g.raw(r.x, r.z); if (r.y < low - .3) r.y = low; r.py = r.y; this.players.set(p.id, r); }
     for (const b of s.builds) { if (badShape(b)) continue; b.max = maxHp(b); this.builds.set(b.id, b); this.index(b); } if (this.withCars && !s.cars?.length) { this.park(); for (const r of this.players.values()) if (!r.botState) this.gift(r); }
-    this.sys.restore(s.sys);
+    this.sys.restore(s.sys); for (const r of this.players.values()) this.sys.survive.ready(r);
   }
 }
 const clean = n => String(n).replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16) || 'Player';
