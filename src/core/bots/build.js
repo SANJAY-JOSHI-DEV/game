@@ -44,7 +44,7 @@ export function* findSite(b, d) {
   return best && { d, x: best.x, z: best.z, y: best.q.y, rot: best.rot, done: false, skip: [] };
 }
 const reaches = (r, c) => Math.hypot(c[0] + .5 - r.x, c[1] + .5 - r.y - 1.4, c[2] + .5 - r.z) <= 6.1;
-const inCell = (r, c) => Math.max(c[0] - r.x, 0, r.x - c[0] - 1) ** 2 + Math.max(c[2] - r.z, 0, r.z - c[2] - 1) ** 2 < .1 && r.y < c[1] + .95 && r.y + 1.72 > c[1];
+const inCell = (r, c) => Math.max(c[0] - r.x, 0, r.x - c[0] - 1) ** 2 + Math.max(c[2] - r.z, 0, r.z - c[2] - 1) ** 2 < .09 && r.y < c[1] + .95 && r.y + 1.72 > c[1];
 /** A spot outside (or just inside) the house from which this block can be set. */
 function stance(b, c, tried) {
   const { r, sim } = b, h = b.house, D = designFor(h), o = [];
@@ -60,14 +60,14 @@ export function* raise(b) {
   for (;;) {
     const list = missing(b); if (!list.length) return 'done'; b.say = h.done ? 'Repairing' : 'Building my house';
     const c = list[0], B = BLOCKS[c[3]]; if (r.inv.wood < (B.wood || 0)) return 'wood'; if (r.inv.stone < (B.stone || 0)) return 'stone';
-    if (!reaches(r, c) || inCell(r, c)) { const s = stance(b, c, tried); if (!s) { h.skip.push(c.slice(0, 4).join()); tried = new Set(); if (h.skip.length > 12) return 'no'; yield; continue; } if (!(yield* walk(b, s.x, s.z, .6, 'walk', 30))) tried.add(s.key); yield; continue; }
+    if (!reaches(r, c) || inCell(r, c)) { const s = stance(b, c, tried); if (!s) { h.skip.push(c.slice(0, 4).join()); tried = new Set(); if (h.skip.length > 12) return 'no'; yield; continue; } if (!(yield* walk(b, s.x, s.z, .35, 'walk', 30)) || !reaches(r, c) || inCell(r, c)) tried.add(s.key); yield; continue; }
     stop(r); face(r, c[0] + .5, c[2] + .5, .35); yield* pause(b, .45 + b.rnd() * .5, [c[0] + .5, c[2] + .5]);
     if (r.tool !== 'hammer') b.cmd('tool', { tool: 'hammer' }); const q = b.cmd('block', { x: c[0], y: c[1], z: c[2], b: c[3] });
     if (q.ok) { fails = 0; tried = new Set(); continue; }
     if (q.why === 'Busy' || /There is already/.test(q.why)) { yield; continue; }
     if (/tree|boulder/.test(q.why)) { let o = null; for (const t of sim.near(c[0] + .5, c[2] + .5, 1.5)) o = t; const w = o && sim.land.get(o.x, o.z); if (o && (!w || w === r.id) && (yield* chop(b, o))) continue; }
     if (/Claim this/.test(q.why)) { yield* walk(b, c[0] + .5, c[2] + .5, 1.5, 'walk', 30); if (++fails < 6) continue; }
-    if (/standing|Too far|car/.test(q.why) && ++fails < 8) { const s = stance(b, c, tried); if (s) { tried.add(s.key); yield* walk(b, s.x, s.z, .6, 'walk', 20); } else yield* pause(b, 1.5); continue; }
+    if (/standing|Too far|car/.test(q.why) && ++fails < 8) { const s = stance(b, c, tried); if (s) { tried.add(s.key); yield* walk(b, s.x, s.z, .35, 'walk', 20); } else yield* pause(b, 1.5); continue; }
     h.skip.push(c.slice(0, 4).join()); if (h.skip.length > 12) return 'no'; yield;
   }
 }
