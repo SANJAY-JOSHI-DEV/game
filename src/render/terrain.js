@@ -76,7 +76,7 @@ export class Terrain {
       m.base ||= { y: P.slice(), n: N.slice() }; const y0 = m.base.y[i * 3 + 1], ny = m.base.n[i * 3 + 1] / 127 || 1, sx = -m.base.n[i * 3] / 127 / ny + gx / 2, sz = -m.base.n[i * 3 + 2] / 127 / ny + gz / 2, l = 127 / Math.hypot(sx, 1, sz); P[i * 3 + 1] = y0 + d; N[i * 3] = -sx * l; N[i * 3 + 1] = l; N[i * 3 + 2] = -sz * l; const k = Math.min(1, Math.abs(d) * 3); C[i * 4] = Math.max(C[i * 4], 235 * k); C[i * 4 + 1] *= 1 - k; hit = true; }
     if (hit) { const A = this.batch.geometry.attributes; for (const [a, k] of [[A.position, 3], [A.normal, 3], [A.cover, 4]]) { a.addUpdateRange(m.v * k, m.V * k); a.needsUpdate = true; } if (!m.wide) { m.wide = true; const b = this.batch._geometryInfo[m.slot]; if (b.boundingSphere) b.boundingSphere.radius += 7; if (b.boundingBox) { b.boundingBox.min.y -= 7; b.boundingBox.max.y += 7; } } }
   }
-  touch(b) { for (const [k, m] of this.chunks) { const [x, z, s] = k.split(',').map(Number); if (s <= 128 && x <= b.x1 + 1 && x + s >= b.x0 - 1 && z <= b.z1 + 1 && z + s >= b.z0 - 1) this.apply(m, b.x0, b.z0, b.x1, b.z1); } }
+  touch(b) { for (const [k, m] of this.chunks) { const { x, z } = m, s = m.s ??= +k.slice(k.lastIndexOf(',') + 1); if (s <= 128 && x <= b.x1 + 1 && x + s >= b.x0 - 1 && z <= b.z1 + 1 && z + s >= b.z0 - 1) this.apply(m, b.x0, b.z0, b.x1, b.z1); } }
   /** Wanted leaves for the current focus. A parent stays visible until all its children have arrived. */
   update(x, z) {
     if (this.batch && this.batch.material !== this.holed && this.ground.holes.size) this.batch.material = this.holed; const want = [], R = 4096;

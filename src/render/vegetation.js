@@ -23,10 +23,10 @@ class Patches {
   get mesh() { return this.l.length ? this.group : null; }
   height(i, j) { const k = i * 65536 + j; let h = this.hs.get(k); if (h === undefined) { if (this.hs.size > 6000) this.hs.clear(); h = this.ground.raw((i + .5) * this.S, (j + .5) * this.S); this.hs.set(k, h); } return h; }
   update(cam, dir, fr) {
-    if (!this.l.length) return; const S = this.S, R = this.uni.uC.value.z, c = this.uni.uC.value, rad = S * .71 + 1.6, n = Math.ceil(R / S) + 1, cx = Math.floor(cam.x / S), cz = Math.floor(cam.z / S), hit = this.hit ||= []; c.x = cam.x; c.y = cam.z; hit.length = 0;
-    for (let i = cx - n; i <= cx + n; i++) for (let j = cz - n; j <= cz + n; j++) { const x = (i + .5) * S, z = (j + .5) * S, d = Math.hypot(x - cam.x, z - cam.z); if (d > R + S * .71) continue; ball.center.set(x, this.height(i, j) + .4, z); ball.radius = rad; if (!fr.intersectsSphere(ball)) continue; hit.push([d, i, j]); }
-    hit.sort(near1); const cnt = this.l.map(() => 0); for (const [d, i, j] of hit) { let q = 0; while (q < this.l.length - 1 && d > this.l[q].end) q++; const L = this.l[q]; if (cnt[q] >= L.max) continue; const o = cnt[q]++ * 4, A = L.a.array, h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0; A[o] = i * S; A[o + 1] = j * S; A[o + 2] = h % 8; A[o + 3] = (h >>> 5) % 997 / 997; }
-    this.l.forEach((L, q) => { L.g.instanceCount = cnt[q]; L.m.visible = cnt[q] > 0; if (cnt[q]) { L.a.clearUpdateRanges(); L.a.addUpdateRange(0, cnt[q] * 4); L.a.needsUpdate = true; } });
+    if (!this.l.length) return; const S = this.S, R = this.uni.uC.value.z, c = this.uni.uC.value, rad = S * .71 + 1.6, n = Math.ceil(R / S) + 1, cx = Math.floor(cam.x / S), cz = Math.floor(cam.z / S), hit = this.hit ||= [], pool = this.pool ||= []; c.x = cam.x; c.y = cam.z; hit.length = 0;
+    for (let i = cx - n; i <= cx + n; i++) for (let j = cz - n; j <= cz + n; j++) { const x = (i + .5) * S, z = (j + .5) * S, dx = x - cam.x, dz = z - cam.z, d = Math.sqrt(dx * dx + dz * dz); if (d > R + S * .71) continue; ball.center.set(x, this.height(i, j) + .4, z); ball.radius = rad; if (!fr.intersectsSphere(ball)) continue; const e = pool[hit.length] ||= [.5, 0, 0]; e[0] = d; e[1] = i; e[2] = j; hit.push(e); }
+    hit.sort(near1); const cnt = this.cnt ||= []; for (let q = 0; q < this.l.length; q++) cnt[q] = 0; for (let e = 0; e < hit.length; e++) { const d = hit[e][0], i = hit[e][1], j = hit[e][2]; let q = 0; while (q < this.l.length - 1 && d > this.l[q].end) q++; const L = this.l[q]; if (cnt[q] >= L.max) continue; const o = cnt[q]++ * 4, A = L.a.array, h = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0; A[o] = i * S; A[o + 1] = j * S; A[o + 2] = h % 8; A[o + 3] = (h >>> 5) % 997 / 997; }
+    for (let q = 0; q < this.l.length; q++) { const L = this.l[q]; L.g.instanceCount = cnt[q]; L.m.visible = cnt[q] > 0; if (cnt[q]) { L.a.clearUpdateRanges(); L.a.addUpdateRange(0, cnt[q] * 4); L.a.needsUpdate = true; } }
   }
   /** The material stays: making it again would build its shader again in the middle of play. */
   dispose() { for (const L of this.l) { this.group.remove(L.m); L.g.dispose(); } this.l = []; }
@@ -231,10 +231,10 @@ export class Trees {
   update(cam, budget = 2) {
     this.uCam.value.copy(cam); this.stream(cam.x, cam.z, budget); if (Math.hypot(cam.x - this.last.x, cam.z - this.last.y) < 1.5) return; this.last.set(cam.x, cam.z);
     const s = this.lodScale, d0 = 16 * s, d1 = 70 * s, V = this.view, gone = this.sim.gone, C = this.cand, A = this.ia.array, B = this.ib.array; let q = 0, full = 0; C.length = 0; const T = [...this.tiles].map(([k, l]) => { const i = Math.floor(k / 8192) - 4096, j = k - (i + 4096) * 8192 - 4096; return [Math.hypot((i + .5) * TILE - cam.x, (j + .5) * TILE - cam.z), l]; }).sort(near1);
-    for (const [td, l] of T) { if (td > V + TILE) break; for (const o of l) {
-      const t = o.t, d = Math.hypot(t.x - cam.x, t.z - cam.z); if (d > V) continue; if (o.wild) { if (d > o.R * (o.big ? 1 : Math.min(1.2, .4 + .6 * s)) || (o.id && gone.size && gone.has(o.id))) continue; o.d = d; o.k = d < (o.big ? 45 : 14) * s ? o.k0 : o.k1; C.push(o); continue; } if (gone.size && gone.has(t.id)) continue;
+    for (let e = 0; e < T.length; e++) { if (T[e][0] > V + TILE) break; const l = T[e][1]; for (let n = 0; n < l.length; n++) {
+      const o = l[n], t = o.t, dx = t.x - cam.x, dz = t.z - cam.z, d = Math.sqrt(dx * dx + dz * dz); if (d > V) continue; if (o.wild) { if (d > o.R * (o.big ? 1 : Math.min(1.2, .4 + .6 * s)) || (o.id && gone.size && gone.has(o.id))) continue; o.d = d; o.k = d < (o.big ? 45 : 14) * s ? o.k0 : o.k1; C.push(o); continue; } if (gone.size && gone.has(t.id)) continue;
       if (o.rock) { if (d < Math.min(260, 60 + 110 * t.scale)) { o.d = d; o.k = t.kind + (d < 26 * s ? 0 : 1); o.r = 2.2 * t.scale; o.h = 0; C.push(o); } continue; }
-      if (d < d1) { const v = this.dim[o.kind]; o.d = d; o.l = d < d0 ? 0 : 1; o.k = o.l ? o.k1 : o.k0; o.h = v.y * .5 * t.scale; o.r = Math.hypot(v.x, v.y * .5) * t.scale + .5; C.push(o); continue; }
+      if (d < d1) { const v = this.dim[o.kind]; o.d = d; o.l = d < d0 ? 0 : 1; o.k = o.l ? o.k1 : o.k0; o.h = v.y * .5 * t.scale; o.r = Math.sqrt(v.x * v.x + v.y * v.y * .25) * t.scale + .5; C.push(o); continue; }
       if (d > 130 && o.f > this.density) continue; if (q < this.max) { A[q * 4] = t.x; A[q * 4 + 1] = t.y - .1; A[q * 4 + 2] = t.z; A[q * 4 + 3] = t.scale; B[q * 2] = o.kind; B[q * 2 + 1] = t.yaw; q++; }
     } }
     C.sort((a, b) => a.d - b.d); if (C.length > this.cap) C.length = this.cap; const X = this.many.nb; for (let i = 0; i < C.length; i++) C[i].m.toArray(X.mats, i * 16); X.m._matricesTexture.needsUpdate = true;
@@ -246,6 +246,6 @@ export class Trees {
   }
   /** Before the shadow map is drawn: every tree whose shadow can fall into the square around `f` with half size R. */
   shade(f, R, sun) {
-    if (!this.shadows) return; const { cb, cl, cr, cw } = this.many, C = this.cand; cb.begin(); cl.begin(); cr.begin(); cw.begin(); for (let q = 0; q < C.length; q++) { const o = C[q], t = o.t, x = t.x - f.x, y = t.y + o.h - f.y, z = t.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; if (Math.hypot(x - sun.x * k, y - sun.y * k, z - sun.z * k) > R * 1.3 + o.r) continue; if (o.rock) { cr.put(o.k, q); continue; } if (o.wild) { if (o.leafy) cl.put(o.k0, q); else if (o.k0 !== 'toadstool0' && o.k0 !== 'roots0' && (o.t.kind !== 'mushroom' || !this.picked.has(o.id))) cw.put(o.k1, q); continue; } cb.put(o.k0, q); cl.put(o.d < 20 ? o.k0 : o.k1, q); } cb.end(); cl.end(); cr.end(); cw.end();
+    if (!this.shadows) return; const { cb, cl, cr, cw } = this.many, C = this.cand; cb.begin(); cl.begin(); cr.begin(); cw.begin(); for (let q = 0; q < C.length; q++) { const o = C[q], t = o.t, x = t.x - f.x, y = t.y + o.h - f.y, z = t.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; const a = x - sun.x * k, b = y - sun.y * k, c = z - sun.z * k, m = R * 1.3 + o.r; if (a * a + b * b + c * c > m * m) continue; if (o.rock) { cr.put(o.k, q); continue; } if (o.wild) { if (o.leafy) cl.put(o.k0, q); else if (o.k0 !== 'toadstool0' && o.k0 !== 'roots0' && (o.t.kind !== 'mushroom' || !this.picked.has(o.id))) cw.put(o.k1, q); continue; } cb.put(o.k0, q); cl.put(o.d < 20 ? o.k0 : o.k1, q); } cb.end(); cl.end(); cr.end(); cw.end();
   }
 }
