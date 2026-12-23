@@ -160,6 +160,8 @@ export class BlockView {
   hole(x, z) { setHole(x, z, this.sim.g.holes.get(x, z)?.m & 1); this.touch(x, z); if (this.mats) { const k = chunkKey(x, z); this.dirty.delete(k); this.build(k); } }
   /** The square of ground being looked at, lying on the surface. `h` is the smooth ground there, 0 in a hole. */
   mark(c, h) { const up = h ? Math.max(0, h - c.y - 1) : 0; this.outline({ x: c.x, y: c.y, z: c.z, box: [0, h ? Math.min(.9, h - c.y - .06) : 0, 0, 1, 1 + up, 1] }); }
+  /** An empty shape with the same data as a real one, to build the shaders with. */
+  sample() { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['kuv', 3], ['ao', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(3 * n), n)); return g; }
   build(k) {
     const old = this.mesh.get(k); if (old) { for (const m of old) { this.group.remove(m); m.geometry.dispose(); } this.mesh.delete(k); } this.lamps.delete(k); if (!this.sim.blocks.map.has(k) && !this.sim.g.holes.chunks.has(k)) return;
     const t0 = performance.now(), o = meshChunk(this.sim.blocks, k, (x, z) => this.sim.g.holes.near(x, z, 0) ? Infinity : this.sim.g.raw(x, z), this.sim.g.holes.size ? { g: this.sim.g, stratum: (x, z, d) => this.sim.sys.craft.stratum(x, z, d) } : null), list = [];
@@ -167,9 +169,9 @@ export class BlockView {
     // a column that only holds berry bushes and mushrooms is small: it is not drawn from far off, so it costs no draw call there
     if (!this.sim.g.holes.chunks.has(k) && [...this.sim.blocks.map.get(k)?.values() || []].every(b => INFO[b.t].plant)) list.far = 45; if (o.lamps.length) this.lamps.set(k, o.lamps); if (list.length) this.mesh.set(k, list); this.slow = Math.max(this.slow, performance.now() - t0); this.built++;
   }
-  /** At most two columns a frame, the nearest first, so a big change never stalls the picture. */
+  /** At most two columns a frame, and only one when that took longer than 3 ms; the nearest first, so a big change never stalls the picture. */
   flush(n = 2, at) {
-    if (!this.mats) return; while (n-- > 0 && this.dirty.size) { let best, d = Infinity; for (const k of this.dirty) { const q = at ? Math.hypot((Math.floor(k / 4096) - 2048) * CH + 8 - at.x, (k % 4096 - 2048) * CH + 8 - at.z) : 0; if (q < d) { d = q; best = k; } if (!at) break; } this.dirty.delete(best); this.build(best); }
+    if (!this.mats) return; const t0 = performance.now(); let some = false; while (n-- > 0 && this.dirty.size && !(at && some && performance.now() - t0 > 3)) { some = true; let best, d = Infinity; for (const k of this.dirty) { const q = at ? Math.hypot((Math.floor(k / 4096) - 2048) * CH + 8 - at.x, (k % 4096 - 2048) * CH + 8 - at.z) : 0; if (q < d) { d = q; best = k; } if (!at) break; } this.dirty.delete(best); this.build(best); }
   }
   update(cam, view) { if (this.dirty.size) this.flush(2, cam); for (const list of this.mesh.values()) { const c = list[0].geometry.boundingSphere.center, d = Math.hypot(c.x - cam.x, c.z - cam.z); for (const m of list) { m.visible = d < (list.far || view) + CH; if (m.material !== this.mats.glass) m.castShadow = d < 90; } } this.drops?.update(cam); }
   bounds(obj, x, y, z, b, grow) { const q = b || [0, 0, 0, 1, 1, 1]; obj.position.set(x + (q[0] + q[3]) / 2, y + (q[1] + q[4]) / 2, z + (q[2] + q[5]) / 2); obj.scale.set(q[3] - q[0] + grow, q[4] - q[1] + grow, q[5] - q[2] + grow); obj.visible = true; }
