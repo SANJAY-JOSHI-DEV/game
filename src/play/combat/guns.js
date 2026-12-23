@@ -50,8 +50,8 @@ export function arrow() { if (shaft) return shaft; const k = new Kit(); k.rod(.0
 function food() { const k = new Kit(); k.put(new THREE.LatheGeometry([[0, .015], [.016, .018], [.027, .034], [.030, .052], [.024, .072], [.010, .086], [0, .090]].map(([x, y]) => new THREE.Vector2(x, y)), 12), 0x7a3f1f); k.put(new THREE.CylinderGeometry(.0062, .0062, .085, 8), 0xe9dfca, { at: [0, -.018, 0] }); for (const x of [-1, 1]) k.put(new THREE.SphereGeometry(.0088, 8, 6), 0xe9dfca, { at: [x * .006, -.062, 0] }); return k.mesh(.5, 0); }
 /** Things carried on the back: place on a man of 1.83 m (X left, Y up, Z front) without and with a pack, and how they are turned. */
 export const SLOT = {
-  axe: { scale: 1.35, at: [[-.06, 1.24, -.175], [-.19, 1.20, -.30]], turn: [0, Math.PI / 2, 0] }, pick: { scale: 1, at: [[-.05, 1.20, -.18], [-.19, 1.18, -.30]], turn: [0, Math.PI / 2, 0] },
-  rifle: { at: [[.02, 1.20, -.20], [.195, 1.16, -.28]], turn: [-1.25, Math.PI, 0] }, bow: { at: [[0, 1.22, -.19], [.03, 1.22, -.385]], turn: [0, 0, .42] },
+  axe: { at: [[-.05, 1.14, -.185], [-.05, 1.13, -.325]], turn: [0, Math.PI / 2, 0] }, pick: { scale: .64, at: [[0, 1.12, -.19], [0, 1.12, -.325]], turn: [0, 0, 0] },
+  rifle: { at: [[.02, 1.20, -.20], [.195, 1.16, -.28]], turn: [-1.25, Math.PI, 0] }, bow: { at: [[0, 1.22, -.19], [.03, 1.22, -.325]], turn: [0, 0, .42] },
 };
 let all = null;
 /** Entries for the table of held things. */

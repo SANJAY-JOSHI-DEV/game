@@ -65,13 +65,13 @@ def orient(p,o):
         for a,b,k in zip(m[w],n[w],range(400)): h=o.near.find_nearest(Vector(a));s+=np.array(h[1])@b
     return s<0
 def occlusion(L,W,n):
-    """Baked shade, kept between runs while the shapes stay the same."""
+    """Baked shade, kept between runs while the shapes stay the same. The pack comes off, so it stands apart: no black print of it on the back."""
     import hashlib
-    h=hashlib.md5(b''.join(np.round(p.hi[0],4).astype(np.float32).tobytes() for p in L)).hexdigest();f=f'{W}/{n}_ao.pkl'
+    h=hashlib.md5(b''.join(np.round(p.hi[0],4).astype(np.float32).tobytes() for p in L)+b'apart').hexdigest();f=f'{W}/{n}_ao.pkl'
     if os.path.exists(f):
         q=pickle.load(open(f,'rb'))
         if q[0]==h or os.environ.get('KEEP_AO') and len(q[1])==len(L) and all(len(a)==len(p.hi[0]) for a,p in zip(q[1],L)): return q[1]
-    a=bk.vertex_ao([(p.hi[0],p.hi[1]) for p in L],samples=int(os.environ.get('AO','16')));pickle.dump((h,a),open(f,'wb'));return a
+    a=bk.vertex_ao([(p.hi[0]+((3,0,0) if p.grp=='pack' else (0,0,0)),p.hi[1]) for p in L],samples=int(os.environ.get('AO','16')));pickle.dump((h,a),open(f,'wb'));return a
 def build(n,W,size=2048,only=None):
     t0=time.time();o=pieces(n,W);o.near=tree(np.concatenate([o.all.v]),o.all.f);L=o.L;print('pieces',len(L),'%.0fs'%(time.time()-t0),flush=True);keys={}
     for p in L:
