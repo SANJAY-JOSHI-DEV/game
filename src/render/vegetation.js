@@ -94,7 +94,7 @@ export class Flora extends Patches {
         float keep=smoothstep(1.,.80,dd)*step(od.y,smoothstep(.40,.68,clump)*dens)*step(cv.r,.35)*step(cv.b,.4),y0=fieldH(w); keep*=step(.55,y0);
         if(keep<.5){ transformed=vec3(0.,-99.,0.); vF=vP2=vec3(0.); vMapUv=vec2(0.); } else {
         float S=(.62+.76*fract(od.y*7.3+od.x*3.1))*smoothstep(.5,.8,keep); vec2 sz=SZ[int(k)]*S; float a=od.y*50.; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec2 q=R*position.xz*sz.x; vec2 bn=gust(w)*position.y*position.y*sz.y*.4; vec2 aw=w-uRun.xz; float rd=length(aw); bn+=aw/max(rd,.05)*smoothstep(.9*uRun.w,.2,rd)*position.y*sz.y*.6;
-        transformed=vec3(w.x+q.x+bn.x,y0-.04+position.y*sz.y,w.y+q.y+bn.y); vMapUv=(vec2(mod(k,4.),k<4.?1.:0.)+vec2(uv.x*.98+.01,uv.y*.97+.015))*vec2(.25,.5); vP2=(k==2.?vec3(.52,.62,.40):k==5.?vec3(.84,.90,.60):k==3.?vec3(.95,.92,.80):vec3(.92))*(.78+.44*fract(od.y*31.)); vF=vec3(position.y,k==7.?1.:0.,1.-step(3.5,k)*step(k,4.5)); } vNy=.7;`,
+        transformed=vec3(w.x+q.x+bn.x,y0-.04+position.y*sz.y,w.y+q.y+bn.y); vMapUv=(vec2(mod(k,4.),k<4.?1.:0.)+vec2(uv.x*.98+.01,uv.y*.97+.015))*vec2(.25,.5); vP2=(k==2.?vec3(.52,.62,.40):k==5.?vec3(.60,.63,.40):k==3.?vec3(.95,.92,.80):vec3(.92))*(.78+.44*fract(od.y*31.)); vF=vec3(position.y,k==7.?1.:0.,1.-step(3.5,k)*step(k,4.5)); } vNy=.7;`,
       head: 'varying vec3 vF; varying vec3 vP2; varying float vNy; uniform vec4 uC;',
       map: `#include <map_fragment>\n{ vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))); diffuseColor.a*=1.+mip*.28; vec3 tn;float tc,tl; territory(vW.xz,tn,tc,tl); diffuseColor.rgb*=vP2; float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,min(l,.16)*tn*mix(vec3(1.),tn,.6)*2.+diffuseColor.rgb*.14,min(stain(tc,distance(vW,cameraPosition)),.7)*vF.z); }`,
       normal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);', ao: LEAF_LIGHT('(.40+.60*vF.x)', '1.5'),
@@ -133,9 +133,10 @@ export class Trees {
       map: '#include <map_fragment>\n{ float ms=smoothstep(.45,.75,texture2D(uNoise,vW.xz*.11+vW.y*.07).r+.35*(vWN.y-.55)); float rl=dot(diffuseColor.rgb,vec3(.35,.5,.15)); vec3 rs=mix(diffuseColor.rgb,vec3(rl)*vec3(1.04,1.0,.93),.78)*2.6+.02; diffuseColor.rgb=mix(rs,vec3(.060,.082,.020)*(.5+5.*rl),ms*.62); }',
     });
     // `near` is what the camera sees; `cast` draws shadows only (layer 2), with light crowns, also for trees outside the picture
-    for (const k of KINDS) geo[k + '_m1'] = thin(geo[k + '_l0'], 3, 1.6);
+    for (const k of KINDS) { geo[k + '_m1'] = thin(geo[k + '_l0'], 3, 1.6); geo[k + '_s2'] = thin(geo[k + '_l1'], 2, 1.4); }
     this.near = {}; this.cast = {}; this.cand = []; const cap = { 0: 90, 1: 700 };
     for (const k of KINDS) for (const l of [0, 1]) for (const p of ['b', 'l']) { const m = new THREE.InstancedMesh(geo[`${k}_${l && p === 'l' ? 'm' : p}${l}`], p === 'b' ? this.bark : this.leaf, cap[l]); this.prep(m, p === 'b' ? -2 : -1); this.near[k + l + p] = m; if (l || p === 'b') { const c = this.cast[k + l + p] = new THREE.InstancedMesh(geo[`${k}_${p}${l}`], m.material, cap[l]); this.prep(c, 0, true); } }
+    for (const k of KINDS) this.prep(this.cast[k + '2l'] = new THREE.InstancedMesh(geo[k + '_s2'], this.leaf, cap[1]), 0, true);
     for (let i = 0; i < 3; i++) for (const l of [0, 1]) { const m = new THREE.InstancedMesh(geo[`rock${i}_${l}`], this.rock, l ? 700 : 90); this.prep(m, -2); this.near['rock' + i + l] = m; const c = this.cast['rock' + i + l] = new THREE.InstancedMesh(m.geometry, m.material, l ? 400 : 90); this.prep(c, 0, true); }
     // leaf shadows need the cut-out too
     this.leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex.leaf, alphaTest: .35, side: THREE.DoubleSide });
@@ -193,7 +194,7 @@ export class Trees {
   /** Sorts what is around into meshes (this.cand) and far pictures; only needed after moving a little. */
   update(cam, budget = 2) {
     this.uCam.value.copy(cam); this.stream(cam.x, cam.z, budget); if (Math.hypot(cam.x - this.last.x, cam.z - this.last.y) < 1.5) return; this.last.set(cam.x, cam.z);
-    const s = this.lodScale, d0 = 22 * s, d1 = 70 * s, V = this.view, gone = this.sim.gone, C = this.cand, A = this.ia.array, B = this.ib.array; let q = 0, full = 0; C.length = 0; const T = [...this.tiles].map(([k, l]) => { const i = Math.floor(k / 8192) - 4096, j = k - (i + 4096) * 8192 - 4096; return [Math.hypot((i + .5) * TILE - cam.x, (j + .5) * TILE - cam.z), l]; }).sort(near1);
+    const s = this.lodScale, d0 = 16 * s, d1 = 70 * s, V = this.view, gone = this.sim.gone, C = this.cand, A = this.ia.array, B = this.ib.array; let q = 0, full = 0; C.length = 0; const T = [...this.tiles].map(([k, l]) => { const i = Math.floor(k / 8192) - 4096, j = k - (i + 4096) * 8192 - 4096; return [Math.hypot((i + .5) * TILE - cam.x, (j + .5) * TILE - cam.z), l]; }).sort(near1);
     for (const [td, l] of T) { if (td > V + TILE) break; for (const o of l) {
       const t = o.t, d = Math.hypot(t.x - cam.x, t.z - cam.z); if (d > V || (gone.size && gone.has(t.id))) continue;
       if (o.rock) { if (d < Math.min(260, 60 + 110 * t.scale)) { o.d = d; o.k = t.kind + (d < 26 * s ? 0 : 1); o.r = 2.2 * t.scale; o.h = 0; C.push(o); } continue; }
@@ -211,6 +212,6 @@ export class Trees {
   }
   /** Before the shadow map is drawn: every tree whose shadow can fall into the square around `f` with half size R. */
   shade(f, R, sun) {
-    if (!this.shadows) return; const S = this.cast; this.begin(S); for (const o of this.cand) { const t = o.t, x = t.x - f.x, y = t.y + o.h - f.y, z = t.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; if (Math.hypot(x - sun.x * k, y - sun.y * k, z - sun.z * k) > R * 1.3 + o.r) continue; if (o.rock) { this.put(S, o.k, o.m); continue; } this.put(S, KINDS[o.kind] + (o.d < 14 ? '0b' : '1b'), o.m); this.put(S, KINDS[o.kind] + '1l', o.m); } this.end(S);
+    if (!this.shadows) return; const S = this.cast; this.begin(S); for (const o of this.cand) { const t = o.t, x = t.x - f.x, y = t.y + o.h - f.y, z = t.z - f.z, k = x * sun.x + y * sun.y + z * sun.z; if (Math.hypot(x - sun.x * k, y - sun.y * k, z - sun.z * k) > R * 1.3 + o.r) continue; if (o.rock) { this.put(S, o.k, o.m); continue; } this.put(S, KINDS[o.kind] + (o.d < 14 ? '0b' : '1b'), o.m); this.put(S, KINDS[o.kind] + (o.d < 20 ? '1l' : '2l'), o.m); } this.end(S);
   }
 }
