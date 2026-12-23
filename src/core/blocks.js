@@ -8,7 +8,9 @@ export const LEGACY = new Set(Object.keys(BLOCKS));
 /** Save order. Only ever append: a save stores the position in this list. */
 export const KINDS = [...LEGACY, 'dirt', 'grass', 'sand', 'gravel', 'cobble', 'mossy', 'bricks', 'planks_dark', 'planks_pale', 'log_pine', 'leaves',
   'white', 'red', 'blue', 'green', 'yellow', 'black', 'iron_block', 'gold_block', 'coal_ore', 'iron_ore', 'gold_ore', 'lantern', 'slab', 'cslab', 'fence',
-  ...['stairs', 'cstairs', 'ladder', 'door', 'doorx', 'chest', 'furnace'].flatMap(n => [0, 1, 2, 3].map(f => n + f))];
+  ...['stairs', 'cstairs', 'ladder', 'door', 'doorx', 'chest', 'furnace'].flatMap(n => [0, 1, 2, 3].map(f => n + f)),
+  // added for survival: food plants, the campfire and the two halves of a bed
+  'bush_berry', 'bush', 'shroom', 'sprout', 'campfire', ...['bed', 'bedh'].flatMap(n => [0, 1, 2, 3].map(f => n + f))];
 /** Which way facing 0..3 looks: [x, z]. */
 export const FACE = [[0, 1], [1, 0], [0, -1], [-1, 0]];
 const FULL = [[0, 0, 0, 1, 1, 1]];
@@ -19,17 +21,18 @@ const SHAPE = {
   slab: facing([[0, 0, 0, 1, .5, 1]]), stairs: facing([[0, 0, 0, 1, .5, 1], [0, .5, 0, 1, 1, .5]]), chest: facing([[.06, 0, .06, .94, .86, .94]]),
   door: facing([[0, 0, .84, 1, 1, 1]]), doorx: facing([[0, 0, 0, .16, 1, 1]]), ladder: facing([[0, 0, 0, 1, 1, .12]]),
   lantern: facing([[.26, 0, .26, .74, .6, .74], [.4, .6, .4, .6, .74, .6]]),
+  bush: facing([[.1, 0, .1, .9, .8, .9]]), shroom: facing([[.2, 0, .2, .8, .45, .8]]), campfire: facing([[.08, 0, .08, .92, .3, .92]]), bed: facing([[.04, 0, 0, .96, .5, 1]]), bedh: facing([[.04, 0, 0, .96, .5, 1]]),
 };
 /** Kind id without its facing. */
 export const baseKind = t => /[0-3]$/.test(t) ? t.slice(0, -1) : t;
 export const faceOf = t => /[0-3]$/.test(t) ? +t.slice(-1) : 0;
 /** What a kind is: shape name (cube when absent), `open` = walked through, `see` = does not hide the faces behind it, light. */
 export const INFO = Object.fromEntries(KINDS.map(t => {
-  const b = baseKind(t), shape = { slab: 'slab', cslab: 'slab', stairs: 'stairs', cstairs: 'stairs', fence: 'fence', ladder: 'ladder', door: 'door', doorx: 'doorx', chest: 'chest', lantern: 'lantern' }[b];
-  return [t, { base: b, f: faceOf(t), shape, open: b === 'ladder' || b === 'doorx', see: !!shape || ['glass', 'lamp', 'leaves'].includes(b), light: b === 'lamp' || b === 'lantern' }];
+  const b = baseKind(t), shape = { slab: 'slab', cslab: 'slab', stairs: 'stairs', cstairs: 'stairs', fence: 'fence', ladder: 'ladder', door: 'door', doorx: 'doorx', chest: 'chest', lantern: 'lantern', bush_berry: 'bush', bush: 'bush', shroom: 'shroom', sprout: 'shroom', campfire: 'campfire', bed: 'bed', bedh: 'bedh' }[b];
+  return [t, { base: b, f: faceOf(t), shape, open: ['ladder', 'doorx', 'bush_berry', 'bush', 'shroom', 'sprout'].includes(b), see: !!shape || ['glass', 'lamp', 'leaves'].includes(b), light: b === 'lamp' || b === 'lantern' || b === 'campfire', plant: ['bush_berry', 'bush', 'shroom', 'sprout'].includes(b) }];
 }));
 // The newer kinds are known to BLOCKS (name, and `stone` for the sound) but not listed by it, so they are never bought from the purse.
-const NAMES = { dirt: 'Dirt', grass: 'Grass', sand: 'Sand', gravel: 'Gravel', cobble: 'Cobblestone', mossy: 'Mossy cobblestone', bricks: 'Bricks', planks_dark: 'Dark planks', planks_pale: 'Pine planks', log_pine: 'Pine log', leaves: 'Leaves', white: 'White block', red: 'Red block', blue: 'Blue block', green: 'Green block', yellow: 'Yellow block', black: 'Black block', iron_block: 'Iron block', gold_block: 'Gold block', coal_ore: 'Coal ore', iron_ore: 'Iron ore', gold_ore: 'Gold ore', lantern: 'Lantern', slab: 'Plank slab', cslab: 'Stone slab', fence: 'Fence', stairs: 'Plank stairs', cstairs: 'Stone stairs', ladder: 'Ladder', door: 'Door', doorx: 'Door', chest: 'Chest', furnace: 'Furnace' };
+const NAMES = { dirt: 'Dirt', grass: 'Grass', sand: 'Sand', gravel: 'Gravel', cobble: 'Cobblestone', mossy: 'Mossy cobblestone', bricks: 'Bricks', planks_dark: 'Dark planks', planks_pale: 'Pine planks', log_pine: 'Pine log', leaves: 'Leaves', white: 'White block', red: 'Red block', blue: 'Blue block', green: 'Green block', yellow: 'Yellow block', black: 'Black block', iron_block: 'Iron block', gold_block: 'Gold block', coal_ore: 'Coal ore', iron_ore: 'Iron ore', gold_ore: 'Gold ore', lantern: 'Lantern', slab: 'Plank slab', cslab: 'Stone slab', fence: 'Fence', stairs: 'Plank stairs', cstairs: 'Stone stairs', ladder: 'Ladder', door: 'Door', doorx: 'Door', chest: 'Chest', furnace: 'Furnace', bush_berry: 'Berry bush', bush: 'Picked bush', shroom: 'Mushrooms', sprout: 'Picked mushrooms', campfire: 'Campfire', bed: 'Bed', bedh: 'Bed' };
 const HARDSOUND = new Set(['gravel', 'cobble', 'mossy', 'bricks', 'iron_block', 'gold_block', 'coal_ore', 'iron_ore', 'gold_ore', 'cslab', 'cstairs', 'furnace', 'lantern']);
 for (const t of KINDS) if (!LEGACY.has(t)) Object.defineProperty(BLOCKS, t, { value: { name: NAMES[baseKind(t)], ...(HARDSOUND.has(baseKind(t)) ? { stone: 0.5 } : {}) }, enumerable: false });
 export const CH = 16, YMIN = -40, YMAX = 400;
@@ -88,11 +91,11 @@ export class Blocks {
     } return d;
   }
   /** First block along a ray: { x, y, z, n: face normal, d, b }. */
-  ray(o, v, max) {
+  ray(o, v, max, past) {
     if (!this.size) return null; const p = o.map(fl), s = v.map(Math.sign), inv = v.map(a => a ? Math.abs(1 / a) : Infinity), t = o.map((a, i) => v[i] > 0 ? (p[i] + 1 - a) * inv[i] : v[i] < 0 ? (a - p[i]) * inv[i] : Infinity); let n = [0, 0, 0], d = 0;
     while (d <= max) {
       const b = this.get(...p);
-      if (b) {
+      if (b && !(past && INFO[b.t].plant)) {
         if (!INFO[b.t].shape) return { x: p[0], y: p[1], z: p[2], n, d, b };
         let best = null; for (const q of this.hitBoxes(b, ...p)) { const h = slab(o, v, p, q); if (h && h.d <= max && (!best || h.d < best.d)) best = h; } if (best) return { x: p[0], y: p[1], z: p[2], n: best.n, d: best.d, b };
       }

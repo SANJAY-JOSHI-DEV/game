@@ -94,3 +94,9 @@ test('a missing file is not asked for again and again', async () => {
   const { c } = fakeContext(); let asked = 0; const s = new Sound(settings(), { context: c, fetch: async () => { asked++; throw Error('404'); } });
   s.start(); await s.bank.all(); for (let i = 0; i < 20; i++) { s.play('click'); await null; } assert.ok(asked <= 4, `${asked}`);
 });
+
+test('every stand-in made by code ends: no sound calls itself', async () => {
+  const { synth } = await import('../src/audio/synth.js'); const { readFileSync } = await import('node:fs'), names = [...new Set([...readFileSync(new URL('../src/audio/synth.js', import.meta.url), 'utf8').matchAll(/n === '(\w+)'|(\w+): \(\) =>/g)].map(m => m[1] || m[2]))];
+  const node = () => new Proxy(function () {}, { get: (o, k) => k === Symbol.toPrimitive ? () => 0 : k === 'connect' ? x => x : node(), set: () => true, apply: () => node() }), c = node();
+  assert.ok(names.includes('crash') && names.length > 20); for (const n of names) assert.doesNotThrow(() => synth(c, node(), node(), n, 0, 1, {}), n);
+});

@@ -2,20 +2,21 @@
 import { PIECES } from '../build.js';
 import { ROADS, BRIDGES, inWorld, deck } from '../world.js';
 import { CAR } from '../car.js';
+import { holdRay } from '../holds.js';
 import { wrap } from './data.js';
 const TALL = { container: 2.6, hut: 3, windmill: 8, lookout: 6, castledoor: 3, car: 1.4, crateA: 1, crateB: 1, barrel: .95, well: 1, hay: 1.3, barrier: .9, streetlamp: 4 }, LOW = .6;
 /** Free way along a direction (unit vector) up to `max` metres: ground, walls, blocks, trunks, rocks and props stop it. Cars are checked apart. */
 export function free(sim, x, y, z, dx, dy, dz, max) {
   let end = max; const g = sim.g, flat = Math.hypot(dx, dz);
-  for (let t = .6, s = .6; t < end; t += s, s = Math.min(1.6, s * 1.1)) { const X = x + dx * t, Z = z + dz * t; if (y + dy * t < g.raw(X, Z)) { end = Math.max(.1, t - s * .5); break; } }
-  if (flat < 1e-3) return end; const seen = new Set();
+  for (let t = .6, s = .6; t < end; t += s, s = Math.min(1.6, s * 1.1)) { const X = x + dx * t, Z = z + dz * t; if (g.holes.earth(X, y + dy * t, Z)) { end = Math.max(.1, t - s * .5); break; } }
+  if (flat < 1e-3) return holdRay(x, y, z, dx, dy, dz, end); const seen = new Set();
   for (let t = 0; t <= end * flat + 4; t += 4) {
     const X = x + dx / flat * Math.min(t, end * flat), Z = z + dz / flat * Math.min(t, end * flat);
-    for (const e of sim.segs(X, Z)) { const [l, s] = e; if (seen.has(e)) continue; seen.add(e); const ex = l[2] - l[0], ez = l[3] - l[1], q = dx * ez - dz * ex; if (Math.abs(q) < 1e-6) continue; const u = ((l[0] - x) * ez - (l[1] - z) * ex) / q, v = ((l[0] - x) * dz - (l[1] - z) * dx) / q; if (u < 0 || u > end || v < -.02 || v > 1.02) continue; const P = PIECES[s.kind], h = P ? P.h * (s.kind === 'house' ? s.levels || 1 : 1) * (s.top || 1) : s.kind === 'parapet' ? 1 : 1; if (y + dy * u < g.raw(x + dx * u, z + dz * u) + h) end = u; }
+    for (const e of sim.segs(X, Z)) { const [l, s] = e; if (s.hold || seen.has(e)) continue; seen.add(e); const ex = l[2] - l[0], ez = l[3] - l[1], q = dx * ez - dz * ex; if (Math.abs(q) < 1e-6) continue; const u = ((l[0] - x) * ez - (l[1] - z) * ex) / q, v = ((l[0] - x) * dz - (l[1] - z) * dx) / q; if (u < 0 || u > end || v < -.02 || v > 1.02) continue; const P = PIECES[s.kind], h = P ? P.h * (s.kind === 'house' ? s.levels || 1 : 1) * (s.top || 1) : s.kind === 'parapet' ? 1 : 1; if (y + dy * u < g.raw(x + dx * u, z + dz * u) + h) end = u; }
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = sim.stat.get(sim.sk(X + i * 4, Z + j * 4)); if (l) for (const o of l) end = Math.min(end, disc(x, y, z, dx, dy, dz, o, o.r, end, g.raw(o.x, o.z) + (TALL[o.kind] ?? LOW))); }
   }
   for (let t = 0; t <= end * flat + 12; t += 24) { const X = x + dx / flat * t, Z = z + dz / flat * t; for (const o of sim.near(X, Z, 13)) end = Math.min(end, disc(x, y, z, dx, dy, dz, o, o.r, end, o.kind.startsWith('rock') ? o.y + o.scale * .9 : o.y + 9)); }
-  if (sim.blocks.size) { const h = sim.blocks.ray([x, y, z], [dx, dy, dz], end); if (h) end = Math.min(end, h.d); } return end;
+  if (sim.blocks.size) { const h = sim.blocks.ray([x, y, z], [dx, dy, dz], end, true); if (h) end = Math.min(end, h.d); } return holdRay(x, y, z, dx, dy, dz, end);
 }
 function disc(x, y, z, dx, dy, dz, o, r, end, top) { const a = dx * dx + dz * dz, bx = o.x - x, bz = o.z - z, t = (bx * dx + bz * dz) / a; if (t < 0 || t > end + r) return end; const d2 = (bx - dx * t) ** 2 + (bz - dz * t) ** 2; if (d2 > r * r) return end; const u = t - Math.sqrt((r * r - d2) / a); return u >= 0 && u < end && y + dy * u < top ? u : end; }
 /** Can someone standing at a (eye height ya above the feet) see b? */
