@@ -29,7 +29,7 @@ float fieldH(vec2 p){ return texture2D(uFieldH,(p+.5)/512.).r; }
 vec4 fieldC(vec2 p){ return texture2D(uFieldC,(p+.5)/512.); }
 float inWin(vec2 p){ vec2 d=abs(p-uWin.xy); return step(max(d.x,d.y),200.)*uWin.z; }
 /** The one wind of the world. Gusts travel downwind as broad fronts (one every few seconds) with smaller ripples inside them. 0 = still, 1 = strong gust. Grass, plants, crowns, ground and water all read it. */
-float gustAt(vec2 p){ vec2 q=vec2(dot(p,uWind.xy),dot(p,vec2(-uWind.y,uWind.x))); float a=texture2D(uNoise,vec2(q.x*.0150-uTime*.078,q.y*.0062)).r,b=texture2D(uNoise,vec2(q.x*.043-uTime*.205,q.y*.019+.31)).g; float g=smoothstep(.41,.63,a); return clamp(.22+.66*g+(b-.45)*(.40+.80*g),.05,1.35)*uWind.z; }
+float gustAt(vec2 p){ vec2 q=vec2(dot(p,uWind.xy),dot(p,vec2(-uWind.y,uWind.x))); float a=texture2D(uNoise,vec2(q.x*.0150-uTime*.078,q.y*.0062)).r,b=texture2D(uNoise,vec2(q.x*.043-uTime*.205,q.y*.019+.31)).g; float g=smoothstep(.37,.67,a); return clamp(.32+.58*g+(b-.45)*(.40+.80*g),.05,1.35)*uWind.z; }
 /** Bend by the wind as a vector on the ground. */
 vec2 gust(vec2 p){ return uWind.xy*gustAt(p); }
 /** How far the open meadow has grown here, 0..1: cv = ground cover, mown = owned land. */
