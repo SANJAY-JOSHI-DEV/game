@@ -1,0 +1,14 @@
+Fighting and movement clips (fight_m.glb, fight_f.glb), retargeted to the game's skeleton by tools/people/fight.py:
+
+- Universal Animation Library [Standard] by Quaternius, CC0 1.0
+  https://opengameart.org/content/universal-animation-library
+  jab, cross, hit reactions, fall, pistol idle / aim / fire / reload, roll, sprint, jump, guard
+- Universal Animation Library 2 [Standard] by Quaternius, CC0 1.0
+  https://opengameart.org/content/universal-animation-library-2
+  hook, bat swings and stance (from its sword set), knockdown, get up, climb
+- KayKit Character Pack: Adventurers 1.0 by Kay Lousberg, CC0 1.0
+  https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0
+  kick
+
+Made for this game (no outside source): rifle poses and rifle reload, raised hands, weapon models (src/play/city/guns.js),
+shorter triangle lists of the existing people (lod/*.bin, tools/people/lod.mjs).

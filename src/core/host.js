@@ -1,8 +1,8 @@
 // Owns one world instance: who is in it, which session may control which character, bots, saving. The page uses it in-process;
 // an online room (room.js) puts a socket in front of the same join/message/leave calls.
-import { Sim } from './sim.js';
+import { Sim, heroLook } from './sim.js';
 import { Bot, BOT_NAMES } from './bots.js';
-const BOT_LOOKS = [20, 21, 22, 23, 28, 24, 25, 26, 27, 19];
+const BOT_LOOKS = [21, 22, 28, 24, 25, 26, 27];
 export class Host {
   constructor({ save, bots = 7, capacity = 32, cars = true, token = () => globalThis.crypto.randomUUID() } = {}) {
     this.sim = new Sim(save?.world, { cars }); this.capacity = capacity; this.makeToken = token; this.tokens = new Map(save?.tokens || []); this.sessions = new Map(); for (const r of this.sim.list) if (r.botState) this.wake(r); this.setBots(bots);
@@ -17,7 +17,7 @@ export class Host {
   join(session, { token, name, color, look, spot } = {}) {
     if (this.sessions.has(session)) return { ok: false, why: 'Already joined' }; let id = typeof token === 'string' ? this.tokens.get(token) : undefined, r = id && this.sim.get(id);
     if (r && [...this.sessions.values()].includes(id)) return { ok: false, why: 'This player is already connected' };
-    if (!r) { if (this.humans.filter(p => p.online).length >= this.capacity) return { ok: false, why: 'This world is full' }; const near = spot && Number.isFinite(spot.x) && Number.isFinite(spot.z) ? spot : { x: 0, z: 0 }, s = this.sim.spot(near.x, near.z) ? near : this.sim.starters(1, near)[0]; if (!s) return { ok: false, why: 'No free land left' }; r = this.sim.add({ name, color, look, x: s.x, z: s.z, dir: 0 }); token = this.makeToken(); this.tokens.set(token, r.id); }
+    if (!r) { if (this.humans.filter(p => p.online).length >= this.capacity) return { ok: false, why: 'This world is full' }; const near = spot && Number.isFinite(spot.x) && Number.isFinite(spot.z) ? spot : { x: 0, z: 0 }, s = this.sim.spot(near.x, near.z) ? near : this.sim.starters(1, near)[0]; if (!s) return { ok: false, why: 'No free land left' }; r = this.sim.add({ name, color, look: heroLook(look), x: s.x, z: s.z, dir: 0 }); token = this.makeToken(); this.tokens.set(token, r.id); }
     else { this.sim.setOnline(r.id, true); if (look || name || color) this.sim.cmdLook(r, { look: look || r.look, name, color }); } this.sessions.set(session, r.id); return { ok: true, id: r.id, token };
   }
   /** Messages only ever reach the character that belongs to the session. */
