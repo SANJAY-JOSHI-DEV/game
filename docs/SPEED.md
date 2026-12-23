@@ -2,7 +2,7 @@
 
 `node tools/speed.mjs [stand,run,drive,village,bots,fight] [--sec=30] [--profile] [--alloc] [--worst]` measures one frame's script (drawing calls are
 switched off). There is no phone here and the browser draws in software, so **none of this is a phone frame rate**. For that, open
-`tools/speedtest.html` on the phone: it runs about 40 s, turns each expensive thing off in turn and shows a table to photograph.
+`tools/speedtest.html` on the phone: it takes at most about 70 s, turns each expensive thing off in turn (in a fixed place, with "everything on" measured again after every third one) and shows a table to photograph: version, spread, and script split into world, bots, drawing and text.
 
 ## Before and after
 
