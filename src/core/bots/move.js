@@ -10,7 +10,7 @@ export const dist = (a, x, z) => Math.hypot(a.x - x, a.z - z);
 export const heavy = sim => sim.botHeavy === sim.tick ? false : (sim.botHeavy = sim.tick, true);
 export function stop(r) { r.want.m = 0; r.want.s = false; }
 /** Turns on the spot, as fast as a person looks round. */
-export function face(r, x, z, rate = .16) { const a = Math.atan2(x - r.x, z - r.z), d = wrap(a - r.dir); if (r.speed < .3) r.dir = wrap(r.dir + Math.max(-rate, Math.min(rate, d))); return Math.abs(d) < .25; }
+export function face(r, x, z, rate = .16) { const a = Math.atan2(x - r.x, z - r.z), d = wrap(a - r.dir); if (r.speed < .3) { const q = Math.min(rate, .24, Math.abs(d) * .22 + .012); r.dir = wrap(r.dir + Math.max(-q, Math.min(q, d))); } return Math.abs(d) < .25; }
 /** Is the straight way to (x, z) open? Only sensible for short ways. */
 export function clearWay(sim, r, x, z, far = 14) { const d = dist(r, x, z); if (d > far) return false; let y = r.y; for (let t = .7; t < d; t += .7) { y = footing(sim, r, r.x + (x - r.x) * t / d, r.z + (z - r.z) * t / d, y, .55); if (y === null) return false; } return true; }
 export class Walker {
@@ -40,6 +40,8 @@ export class Walker {
     while (P.length > 1) { const e = Math.hypot(P[0][0] - r.x, P[0][1] - r.z); if (e < (this.far ? 2.8 : this.tight ? .3 : .75) || this.ticks % 8 === 0 && e < 12 && clearWay(sim, r, P[1][0], P[1][1])) P.shift(); else break; }
     let [a, b] = P[0]; const e = Math.hypot(a - r.x, b - r.z);
     if (P.length === 1 && e < .5) { this.path = null; if (dist(r, x, z) < near + 1.2) { stop(r); this.reset(); return 'there'; } return 'way'; }
+    // on a long way a person stops now and then, to look about or get a breath
+    if (pace !== 'run' && sim.time > (this.breath ?? (this.breath = sim.time + 14 + this.bot.rnd() * 20))) { if (sim.time < this.breath + 1.2 && dist(r, x, z) > 10) { stop(r); this.t = 0; this.since = 0; return 'way'; } this.breath = sim.time + 18 + this.bot.rnd() * 25; }
     let ang = Math.atan2(a - r.x, b - r.z); if (this.side > 0) { this.side -= STEP; ang += this.turn; }
     const d = dist(r, x, z); let p = pace === 'run' ? 'run' : d < 7 ? 'walk' : pace; const [m, s] = PACE[p]; r.want.a = wrap(ang); r.want.m = m; r.want.s = s && e > 3;
     if (this.ticks % 4 === 0) this.hop(ang);
@@ -75,7 +77,9 @@ export function* walk(b, x, z, near = 1.2, pace = 'brisk', limit = 80) {
   const t = b.sim.time; for (;;) { const q = b.walker.go(x, z, near, typeof pace === 'function' ? pace() : pace); if (q === 'there') return true; if (q === 'no' || b.sim.time - t > limit) { stop(b.r); b.walker.reset(); return false; } yield; }
 }
 /** Waits, standing. */
-export function* pause(b, sec, look) { const t = b.sim.time + sec; while (b.sim.time < t) { stop(b.r); if (look) face(b.r, look[0], look[1], .1); yield; } }
+export function* pause(b, sec, look) { const t = b.sim.time + sec; while (b.sim.time < t) { stop(b.r); const p = !look && near(b); if (look) face(b.r, look[0], look[1], .1); else if (p) face(b.r, p.x, p.z, .12); yield; } }
+/** Whoever stands close enough to be looked at. */
+function near(b) { const { r, sim } = b; let best = null, bd = 7; for (const p of sim.players.values()) { if (p === r || !p.online) continue; const d = dist(r, p.x, p.z); if (d < bd) { bd = d; best = p; } } return best; }
 /** Stands on dry open ground `d` metres from (x, z), preferably on the near side; null if there is none. */
 export function spotBy(sim, r, x, z, d, from = r) {
   const a0 = Math.atan2(from.x - x, from.z - z); for (let i = 0; i < 12; i++) { const a = a0 + (i + 1 >> 1) * (i & 1 ? .52 : -.52), u = x + Math.sin(a) * d, w = z + Math.cos(a) * d; if (footing(sim, r, u, w, sim.g.at(u, w), 1) !== null) return [u, w]; } return null;

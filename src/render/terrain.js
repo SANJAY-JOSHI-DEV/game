@@ -23,20 +23,28 @@ export class Terrain {
         if(far<1.){float w=1.-far; addLayer(0.,gr*w,p,dx,dy,a,n,s);addLayer(1.,dirt*w,p,dx,dy,a,n,s);addLayer(2.,fo*w,p,dx,dy,a,n,s);}
         if(far>0.){addLayer(0.,gr*far,q,ex,ey,a,n,s);addLayer(1.,dirt*far,q,ex,ey,a,n,s);addLayer(2.,fo*far,q,ex,ey,a,n,s);}
         vec3 T=vec3(1.,0.,0.),B=vec3(0.,0.,1.); vec3 nw=N0;
+        // stones: pebbles along the water, scree below the rock and on worn tracks
+        float hn=mac.r*.5+texture2D(uNoise,vW.xz*.09).b*.5,shore=smoothstep(2.3+hn,.7,vW.y)*smoothstep(-7.,-2.6,vW.y),peb=clamp(shore*smoothstep(.30,.52,hn+.25*smoothstep(.9,-.3,vW.y)),0.,1.),scr=clamp(max(4.*rk*(1.-rk)*smoothstep(.40,.60,hn),smoothstep(.93,.80,N0.y)*smoothstep(60.,170.,vW.y)*(1.-rk)),0.,1.); float ow=1.-max(peb,scr); a*=ow;n*=ow;s*=ow;
+        if(peb>.02){ addLayer(4.,peb*(1.-far),p*1.15,dx*1.15,dy*1.15,a,n,s); addLayer(4.,peb*far,q*1.7,ex*1.7,ey*1.7,a,n,s); } if(scr>.02){ addLayer(5.,scr*(1.-far),p*.8,dx*.8,dy*.8,a,n,s); addLayer(5.,scr*far,q,ex,ey,a,n,s); }
+        dirt*=ow; fo*=ow; gr*=ow;
         if(rk>.02){ vec3 b=pow(abs(N0),vec3(6.)); b/=b.x+b.y+b.z; vec3 r=vW*mix(.21,.021,smoothstep(120.,900.,dist)); vec3 rx=dFdx(r),ry=dFdy(r); float w=rk;
           if(b.x>.05)addLayer(3.,w*b.x,r.zy,rx.zy,ry.zy,a,n,s); if(b.y>.05)addLayer(3.,w*b.y,r.xz,rx.xz,ry.xz,a,n,s); if(b.z>.05)addLayer(3.,w*b.z,r.xy,rx.xy,ry.xy,a,n,s); }
         a/=max(s,1e-4); n/=max(s,1e-4); alb=a*a*(a*.305+.695);                                   // sRGB -> linear
-        vec3 gt=grassTint(vW.xz); { vec3 g=alb*gt*vec3(1.62,1.52,1.24); float l=dot(g,vec3(.3,.55,.15)); g=mix(vec3(l)*vec3(1.13,1.,.66),g,.66); alb=mix(alb,g,gr); } alb*=mix(vec3(1.),vec3(.80,.73,.64)*(.62+.66*mac.b),dirt);
-        if(fo>.02){ vec4 lt=texture2D(uNoise,vW.xz*.31),lb=texture2D(uNoise,vW.xz*.023); float l=dot(alb,vec3(.3,.55,.15)); vec3 dry=l*vec3(2.35,1.95,1.12)+vec3(.012,.008,.003),moss=l*vec3(1.75,1.70,.52)+vec3(.010,.011,.001); alb=mix(alb,mix(mix(l*vec3(1.9,1.62,1.12),dry,smoothstep(.38,.62,lt.r)),moss,smoothstep(.56,.76,lb.g+(lt.b-.5)*.5)*.8),fo)*(1.+fo*.9*smoothstep(.56,.74,texture2D(uNoise,vW.xz*.083+.2).r)); }   // forest floor: fallen leaves and moss { vec4 md=texture2D(uNoise,vW.xz*.11); alb*=(.74+.52*md.r)*mix(1.,.80+.40*md.b,1.-far); }
+        float gw=0.; if(gr>.02){ // meadow: the colour of the blades, and the same gusts that move them, out to the horizon
+          float l=dot(alb,vec3(.3,.55,.15)); vec4 cb=texture2D(uNoise,vec2(dot(vW.xz,uWind.xy)*.07,dot(vW.xz,vec2(-uWind.y,uWind.x))*.33))*.6+texture2D(uNoise,vW.xz*.021)*.4; vec3 g=meadowGreen(vW.xz)*mix(1.05,.55+l*4.2,.45)*mix(1.,.46+1.05*cb.r,far); gw=gustAt(vW.xz)*smoothstep(12.,40.,dist)*(1.-.75*smoothstep(500.,1100.,dist)); g*=mix(.74,.92,smoothstep(8.,34.,dist)); float gk=smoothstep(10.,34.,dist); g=mix(g*mix(1.,.80,gk),g*mix(1.2,1.62,gk)+vec3(.014,.018,.009)*gk,smoothstep(.18,.95,gw)); alb=mix(alb,g,gr); } alb*=mix(vec3(1.),vec3(.86,.83,.76)*(.62+.66*mac.b),dirt);
+        // forest floor: leaves of many years, darker damp hollows, cushions of moss
+        if(fo>.02){ vec4 lt=texture2D(uNoise,vW.xz*.27),lb=texture2D(uNoise,vW.xz*.031); float l=dot(alb,vec3(.3,.55,.15)),h=n.z; vec3 litter=mix(vec3(l)*vec3(1.12,1.,.78),alb,.60)*mix(1.10,1.80,lt.r); float ms=smoothstep(.50,.66,lb.g*.75+lt.b*.25+(h-.5)*.18); vec3 moss=vec3(.062,.092,.018)*(.45+1.25*h)*(.7+.6*lt.g); alb=mix(alb,mix(litter,moss,ms*.86),fo); }
+        { vec4 md=texture2D(uNoise,vW.xz*.11); alb*=(.80+.40*md.r)*mix(1.,.84+.32*md.b,1.-far); }
+        if(shore>.01){ float sn=(1.-peb)*shore*dirt; alb=mix(alb,vec3(.30,.255,.185)*(.7+.6*n.z),sn*.75); }   // sand between the pebbles
         vec4 cn=texture2D(uNoise,vW.xz*.045); vec3 canopy=mix(vec3(.020,.034,.012),vec3(.060,.085,.024),cn.r*cn.g*2.2); alb=mix(alb,canopy,fo*smoothstep(uTreeFar*.72,uTreeFar*1.1,dist)*.92);
         float wet=max(smoothstep(1.1,.05,vW.y)*step(-6.,vW.y),uRain*(.35+.5*dirt)); alb*=1.-.55*wet;
         float snow=smoothstep(360.,520.,vW.y+(mac.r-.5)*170.)*smoothstep(.55,.80,N0.y); alb=mix(alb,vec3(.72,.76,.82),snow);
         vec3 tint;float cov,line; territory(vW.xz,tint,cov,line); line+=cov*wave(vW.xz); float lum=dot(alb,vec3(.3,.55,.15)); alb=mix(alb,tint*mix(vec3(1.),tint,.72)*(lum*1.9+.008)+alb*.09,min(stain(cov,dist),.8));
-        diffuseColor.rgb=alb; float gAO=mix(.55,1.,n.z)*mix(1.,.72,fo*(1.-far)); float gR=mix(mix(.93,.80,rk),.38,wet*.8);`,
+        diffuseColor.rgb=alb; float gAO=mix(.55,1.,n.z)*mix(1.,.72,fo*(1.-far)); float gR=mix(mix(.95,.84,rk),mix(.42,.28,peb),wet*.8);`,
       rough: 'float roughnessFactor=gR;',
       normal: `n.xy*=mix(1.,.35,far*(1.-rk)); vec3 gn=normalize(N0+vec3(n.x,0.,-n.y)*mix(.75,1.05,rk)+vec3(0.,0.,0.)); normal=normalize((viewMatrix*vec4(gn,0.)).xyz);`,
       emissive: `totalEmissiveRadiance+=uGl*mix(tint*tint*.75+tint*.25,vec3(1.),.01+.22*smoothstep(.85,1.5,line))*line*(.4+1.1*uSubtle);`,
-      ao: 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*.6;',
+      ao: 'reflectedLight.indirectDiffuse*=gAO*mix(1.,1.18,fo); reflectedLight.indirectSpecular*=gAO*mix(.25,.7,wet);',
     }); };
     // a shader that can leave pixels out stops the chip from skipping hidden ones early, so the one with holes is used only once somebody has dug
     this.mat = make(0); this.holed = make(1);

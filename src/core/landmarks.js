@@ -1,5 +1,5 @@
 // Everything people built before the players came: villages, fort, farm, depot. Same pieces the players use, plus scanned props.
-import { place, TERRACE, HUT, YARD, BRIDGES, LAKE, ROADS, pathDist, hash, riverX, riverW, height } from './world.js';
+import { place, FINDS, TERRACE, HUT, YARD, BRIDGES, LAKE, ROADS, pathDist, hash, riverX, riverW, height } from './world.js';
 import { outline } from './build.js';
 import { holdSolids, keepClear } from './holds.js';
 const line = (x0, z0, x1, z1, r = .32, s = .55) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / s); return Array.from({ length: n + 1 }, (_, i) => [x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n, r]); };
@@ -45,6 +45,15 @@ export function landmarks() {
   for (const b of BRIDGES) for (const s of [-1, 1]) { const v = s * (b.w / 2 + .05), e = b.len / 2; const q = u => [b.x + b.ux * u - b.uz * v, b.z + b.uz * u + b.ux * v]; props.push({ kind: 'rail', x: 0, z: 0, yaw: 0, c: [], seg: [...q(-e), ...q(e), .08, 0] }); if (b.kind !== 'rope') { const l = [b.x + b.ux * s * (e + 2.4) - b.uz * (b.w / 2 + 1.4), b.z + b.uz * s * (e + 2.4) + b.ux * (b.w / 2 + 1.4)]; lamp(...l, 0); } }
   // dead wood and stumps scattered near roads
   for (let i = 0; i < 90; i++) { const r = ROADS[i % ROADS.length].p, q = r[(hash(i, 1, 40) * r.length) | 0], a = hash(i, 2, 40) * 6.283, d = 7 + hash(i, 3, 40) * 26, x = q[0] + Math.cos(a) * d, z = q[1] + Math.sin(a) * d; if (Math.hypot(x, z) < 20 || Math.hypot(x, z) > 960 || pathDist(x, z) < 3 || Math.hypot(x - LAKE.x, z - LAKE.z) < 130 || Math.abs(x - riverX(z)) < riverW(z) + 6 || height(x, z) < 1 || keepClear(x, z)) continue; const k = i % 4; add(['stumpA', 'log', 'stumpB', 'branches'][k], x, z, a, k === 1 ? line(-1.4, 0, 1.4, 0, .35, .6) : k === 3 ? [] : [[0, 0, .5]]); }
+  // finds of nature: drawn by render/vegetation.js, solid here
+  for (const f of FINDS) { const at = (k, u, v, yaw = 0, c = [], s = 1, o = {}) => { const a = f.yaw, x = f.x + u * Math.cos(a) + v * Math.sin(a), z = f.z - u * Math.sin(a) + v * Math.cos(a); props.push({ kind: 'wild', shape: k, x, z, yaw: a + yaw, c, s, ...o }); };
+    if (f.id === 'giant') at('giant', -8, 0, 0, [...line(0, 0, 19, 1.0, 1.05, 1.1).map(([x, z, r]) => [x, z + .25 * Math.sin(x / 6), r - x * .028]), [-.2, 1.5, .7], [-.2, -1.5, .7]]);
+    if (f.id === 'circle') { for (let i = 0; i < 9; i++) { const a = i * .698 + .2, s = .9 + hash(i, 3, 77) * .5; if (i === 6) { at('menhirA', Math.cos(a) * 9.6, Math.sin(a) * 9.6, 1, [[-1, 0, .5], [0, 0, .5], [1, 0, .5]], 1, { lie: 1 }); continue; } at(i % 2 ? 'menhirB' : 'menhirA', Math.cos(a) * 9.6, Math.sin(a) * 9.6, -a + Math.PI / 2, [[-.25, 0, .42], [.25, 0, .42]], s); } at('menhirA', -1.35, 0, Math.PI / 2, [[0, 0, .55]], .95); at('menhirA', 1.35, 0, Math.PI / 2, [[0, 0, .55]], .95); at('lintel', 0, 0, 0, [], 1.12, { dy: 2.62 }); at('slab', 0, 3.4, .4, [[-.6, 0, .8], [.6, 0, .8]], .9); }
+    if (f.id === 'cave') { at('siderock', -4.0, 0, 0, line(0, -2, 0, 2, 1.45, 1), 1.15); at('siderock', 4.0, .2, 3.14, line(0, -2, 0, 2, 1.45, 1), 1.12); at('siderock', 0, -3.6, 1.571, line(0, -2.4, 0, 2.4, 1.3, 1), 1.18); at('roofrock', 0, -.4, .1, [], 1.18, { dy: 3.0 }); at('stones', 4.6, 4.4, 1, [[0, 0, .7]], 1.3); at('stones', -5.2, 4.0, 3, [[0, 0, .7]], 1.5); at('twigs', 1.4, -.6, 0, [], 1.2); }
+    if (f.id === 'spring') { for (let i = 0; i < 11; i++) { const a = i * .571 + .1, R = 5.3 + hash(i, 5, 78) * 1.1; if (i === 3) continue; at(i % 3 === 1 ? 'slab' : 'stones', Math.cos(a) * R, Math.sin(a) * R, a * 2, [[0, 0, .75]], .75 + hash(i, 6, 78) * .75); } }
+    if (f.id === 'dam') at('dam', 0, 0, 0, line(-4.4, 0, 4.4, 0, .7, 1), .66, { dy: .55 });
+    if (f.id === 'jeep') { add('car', f.x, f.z, f.yaw, line(0, -1.5, 0, 1.5, .95, .7)); at('log', 1.1, 2.6, .3, line(-1.6, 0, 1.6, 0, .35, .6), 1); at('bush', -2, -1.2); at('bush', 1.8, -1.9, 1); add('tyre', f.x + 3.1, f.z + .7, 1, [[0, 0, .4]]); add('crateB', f.x - 2.6, f.z + 2.2, .5, [[0, 0, .6]]); }
+  }
   // ready-made houses: walls with openings, stairs, furniture
   for (const o of holdSolids()) props.push({ kind: 'rail', x: 0, z: 0, yaw: 0, c: [], ...o });
   return cache = { pieces, props };

@@ -1,4 +1,4 @@
-// Plays the real game in a phone-sized browser and checks it. usage: node tools/qa.mjs <blocks|combat|duel|controls|moves|animals|drive|camera|editor|app|play|online|tilt|build|save|settings|presets|screens> [screenshot folder]
+// Plays the real game in a phone-sized browser and checks it. usage: node tools/qa.mjs <blocks|survive|combat|duel|controls|moves|animals|drive|camera|editor|app|play|online|tilt|build|save|settings|presets|screens> [screenshot folder]
 import { open } from './browser.mjs';
 import fs from 'fs';
 const part = process.argv[2], shots = process.argv[3], t0 = Date.now(); let bad = 0, n = 0; const ok = (name, v, info = '') => { n++; if (!v) bad++; console.log(v ? '  ok  ' : 'FAIL  ', name, info === '' ? '' : `(${info})`); };
@@ -35,6 +35,45 @@ const parts = {
     // digging the ground until something drops, then walking over it
     await ev(() => { put(); K.cam.pitch = 1.1; K.cam.first = true; const b = K.sim.sys.craft.bagOf(K.me); b.s.fill(null); b.s[0] = ['shovel_iron', 1, 250]; b.v++; K.blocks.select(0); for (const [k, q] of [...K.sim.blocks.map]) for (const [x, y, z] of [...K.sim.blocks.list(k)]) { K.sim.blocks.del(x, y, z); K.view.blocks.touch(x, z); } T(5); }); const before = await ev(() => K.sim.g.version); const m = await mid2('#cBreak'); await touch('touchStart', [[m[0], m[1], 4]]); let dug = false; for (let i = 0; i < 20 && !dug; i++) { await ev(() => T(15)); dug = await ev(() => K.sim.sys.craft.drops.size > 0 || K.sim.sys.craft.bagOf(K.me).s.some((s, i) => i && s)); } await touch('touchEnd', []); ok('holding Break digs up something', dug && await ev(v => K.sim.g.version > v, before));
     await ev(() => { for (let i = 0; i < 5; i++) for (const d of [...K.sim.sys.craft.drops.values()]) { Object.assign(K.me, { x: d.x, z: d.z, px: d.x, pz: d.z, y: d.y, py: d.y }); T(20); } }); ok('walking over it puts it in the bag', await ev(() => K.sim.sys.craft.drops.size === 0 && K.sim.sys.craft.bagOf(K.me).s.some((s, i) => i && s)), await ev(() => JSON.stringify(K.sim.sys.craft.bagOf(K.me).s.filter(Boolean)))); await close();
+  },
+  /** Living off the land by real touches: dig three down, build with it, eat, cook, sleep till morning, take a place. */
+  async survive() {
+    const { p, close, touch, ev } = await start(390, 844, '&new'); await join(p);
+    const at = s => mid(p, s), tap = async (x, y) => { await p.touchscreen.tap(x, y); await ev(() => T(4)); }, hold = async (s, frames, until) => { const [x, y] = await at(s); await touch('touchStart', [[x, y]]); let done = false; for (let i = 0; i < frames && !done; i += 4) { await p.waitForTimeout(40); done = await ev(([u]) => { T(4); return u ? !!eval(u) : false; }, [until || '']); } await touch('touchEnd', []); await ev(() => T(4)); return done; };
+    await ev(() => { K.set.set('autoCam', 'off'); const S = K.sim, m = K.me; let best = null; for (let i = 0; i < 40000 && !best; i++) { const x = Math.floor((Math.random() - .5) * 1300) + .5, z = Math.floor((Math.random() - .5) * 1300) + .5, h = S.g.raw(x, z); if (h < 3 || !S.claimable(x, z)) continue; let good = true; for (let k = 0; k < 16 && good; k++) for (const r of [2, 4, 7]) { const X = x + Math.cos(k * .3927) * r, Z = z + Math.sin(k * .3927) * r; if (Math.abs(S.g.raw(X, Z) - h) > .2 || S.clearance(X, Z, m) < 1 || !S.claimable(X, Z)) { good = false; break; } } if (good) best = [x, z]; } S.land.disc(m.id, best[0], best[1], 14, (a, b, o) => !o && S.claimable(a, b));
+      window.put = (yaw = 0, pitch = .45, first = true) => { K.ctl.clear(); const y = S.floorAt(...best); Object.assign(m, { x: best[0], z: best[1], px: best[0], pz: best[1], y, py: y, vy: 0, air: false, speed: 0, dir: yaw, pdir: yaw, busy: 0, cool: 0 }); K.cam.yaw = yaw; K.cam.pitch = pitch; K.cam.first = first; T(4); };
+      window.bag = () => S.sys.craft.bagOf(m); window.count = k => bag().s.reduce((n, v) => n + (v?.[0] === k ? v[1] : 0), 0); window.spot = (dx, dz) => { const x = Math.floor(best[0]) + dx, z = Math.floor(best[1]) + dz; return [x, Math.round(S.g.raw(x + .5, z + .5)), z]; }; window.screenOf = (x, y, z) => { const v = new K.THREE.Vector3(x, y, z).project(K.view.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+      put(); K.api.build(true); const b = bag(); b.s.fill(null); b.s[0] = ['shovel_iron', 1, 250]; b.s[1] = ['pick_iron', 1, 250]; b.v++; T(3); });
+    // three cubes down, straight below
+    const cubes = 'K.sim.g.holes.save().reduce((n, v, i) => n + (i % 5 === 3 ? v.toString(2).split("1").length - 1 : 0), 0)', depth = () => ev(() => Math.max(0, ...K.sim.g.holes.save().filter((v, i) => i % 5 === 3).map(m => m.toString(2).length)));
+    await ev(() => { put(0, 1.25); });
+    for (let n = 0; n < 7 && await depth() < 3; n++) { await ev(n => { K.blocks.select(n < 2 ? 0 : 1); K.me.cool = 0; T(2); }, n); await hold('#cBreak', 240, `${cubes} > ${n}`); }
+    ok('the ground opens at least three cubes down', await depth() >= 3, await ev(() => JSON.stringify(K.sim.g.holes.save())));
+    await ev(() => { for (let i = 0; i < 3; i++) for (const d of [...K.sim.sys.craft.drops.values()]) { Object.assign(K.me, { x: d.x, z: d.z, px: d.x, pz: d.z, y: d.y, py: d.y }); T(20); } put(Math.PI); });
+    const got = await ev(() => bag().s.filter((v, i) => v && i > 1).map(v => `${v[0]} ${v[1]}`)); ok('what was dug is in the bag', got.length > 0, got.join());
+    // a small wall out of what was dug
+    const before = await ev(() => K.sim.blocks.size); for (const yaw of [Math.PI - .32, Math.PI, Math.PI + .32]) { await ev(yaw => { put(yaw, .62); K.blocks.select(2); T(3); }, yaw); const [x, y] = await at('#cPlace'); await touch('touchStart', [[x, y]]); await ev(() => T(4)); await touch('touchEnd', []); await ev(() => T(8)); }
+    ok('and goes back up as a small wall', await ev(n => K.sim.blocks.size >= n + 2, before), await ev(n => K.sim.blocks.size - n, before));
+    // eating
+    await ev(() => { put(0, .45, false); K.api.build(false); const b = bag(); b.s[2] = ['meat_cooked', 2]; b.v++; K.me.food = 6; T(20); });
+    ok('the Eat button shows when hungry with food', await ev(() => !document.querySelector('#liveBar .hgo').hidden)); ok('holding it eats one piece', await hold('#liveBar .hgo', 120, 'K.me.food > 12'), await ev(() => K.me.food.toFixed(1)));
+    // cooking at a camp fire
+    await ev(() => { put(0, .7); K.api.build(true); const [x, y, z] = spot(0, 3); K.sim.blocks.set(x, y, z, { t: 'campfire', o: K.me.id, h: 0 }); K.view.blocks.touch(x, z); const b = bag(); b.s.fill(null); b.s[0] = ['meat_raw', 1]; b.v++; K.blocks.select(1); T(30); });
+    await tap(...await ev(() => { const [x, y, z] = spot(0, 3); return screenOf(x + .5, y + .2, z + .5); })); await ev(() => T(10)); ok('touching the camp fire opens it', await ev(() => /Camp fire/.test(document.querySelector('.cpanel:not([hidden]) header')?.textContent || '')));
+    await tap(...await at('.cslot[data-at="b,0"]')); await ev(() => T(260)); ok('meat put on the fire comes out cooked', await ev(() => { const [x, y, z] = spot(0, 3); return K.sim.sys.craft.boxes.get(`${x},${y},${z}`)?.s[2]?.[0] === 'meat_cooked'; }));
+    await tap(...await at('.cpanel header [aria-label="Close"]'));
+    // a bed and the night
+    await ev(async () => { const { HOUR } = await import('./src/core/survive.js'); const F = K.sim.sys.survive; F.shift += (22.5 - F.hour() + 24) % 24 * HOUR; put(0, .75); const [x, y, z] = spot(0, 3); K.sim.blocks.del(x, y, z); K.view.blocks.touch(x, z); const b = bag(); b.s.fill(null); b.s[0] = ['bed', 1]; b.v++; K.blocks.select(0); K.sim.command(K.me.id, { t: 'c_place', x, y, z, i: 0, f: 2 }); T(20); });
+    const bed = await ev(() => { const [x, y, z] = spot(0, 3); return K.sim.blocks.get(x, y, z)?.t || ''; }); ok('a bed stands', /^bed/.test(bed), bed);
+    await ev(() => { K.me.cool = 0; }); await tap(...await ev(() => { const [x, y, z] = spot(0, 3); return screenOf(x + .5, y + .45, z + .5); })); await ev(() => T(2));
+    ok('at night a touch on the bed lays you down and the screen says so', await ev(() => !!K.me.sleep && !document.querySelector('#asleep').hidden), await ev(() => K.sim.hour().toFixed(1)));
+    if (shots) { await ev(() => { K.view.frame = window.draw; K.frame(.03); K.view.frame = () => {}; }); await p.screenshot({ path: `${shots}/survive-asleep.png` }); }
+    await ev(() => T(150)); ok('and morning comes', await ev(() => !K.me.sleep && K.sim.hour() > 5 && K.sim.hour() < 9 && document.querySelector('#asleep').hidden && document.querySelector('#dawn').classList.contains('go')), await ev(() => K.sim.hour().toFixed(1)));
+    // a ready-made place, taken by holding the button at its flag
+    await ev(async () => { const { HOLDS } = await import('./src/core/holds.js'); K.api.build(false); const h = window.H = HOLDS.find(q => q.id === 'mill'), m = K.me, [x, z] = h.flag, y = K.sim.floorAt(x, z); Object.assign(m, { x, z, px: x, pz: z, y, py: y, speed: 0, vy: 0, air: false }); K.cam.first = false; T(30); });
+    ok('holding the button at the flag makes the place yours', await hold('#holdBar .hgo', 400, 'K.sim.sys.holds.owner(H.id) === K.me.id'));
+    if (shots) { await ev(() => { K.view.frame = window.draw; K.frame(.03); K.view.frame = () => {}; }); await p.screenshot({ path: `${shots}/survive-taken.png` }); }
+    await close();
   },
   /** One friend against another over a real room (needs `npm run online -- --port 8790`). */
   duel() { return this.online(true); },
@@ -271,5 +310,5 @@ const parts = {
     }
   },
 };
-try { await Promise.race([parts[part](), new Promise((_, no) => setTimeout(() => no(new Error('took too long')), part === 'duel' ? 420000 : 170000))]); } catch (e) { bad++; console.log('FAIL   stopped:', e.message.slice(0, 700)); }
+try { await Promise.race([parts[part](), new Promise((_, no) => setTimeout(() => no(new Error('took too long')), part === 'duel' ? 420000 : 330000))]); } catch (e) { bad++; console.log('FAIL   stopped:', e.message.slice(0, 700)); }
 console.log(`${part}: ${n - bad} of ${n} passed in ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(bad ? 1 : 0);
