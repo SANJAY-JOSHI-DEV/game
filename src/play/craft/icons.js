@@ -18,9 +18,9 @@ function iso(x, item) {
   for (const q of [...list].sort((a, b) => (a[0] + a[2] + a[1] * 2) - (b[0] + b[2] + b[1] * 2))) {
     const [x0, y0, z0, x1, y1, z1] = q, up = tall && y0 >= 1, f0 = y => tall ? y - (up ? 1 : 0) : y;
     const src = (a, b, c, d) => [a * S, b * S, (c - a) * S, (d - b) * S];
-    face(x, albedo[layerOf(t, 2, up)], src(x0, 1 - f0(y1), x1, 1 - f0(y0)), Q(x0, y1, z1), sub(Q(x1, y1, z1), Q(x0, y1, z1)), sub(Q(x0, y0, z1), Q(x0, y1, z1)), .2);
-    face(x, albedo[layerOf(t, 0, up)], src(1 - z1, 1 - f0(y1), 1 - z0, 1 - f0(y0)), Q(x1, y1, z1), sub(Q(x1, y1, z0), Q(x1, y1, z1)), sub(Q(x1, y0, z1), Q(x1, y1, z1)), .42);
-    face(x, albedo[layerOf(t, 4, up)], src(x0, z0, x1, z1), Q(x0, y1, z0), sub(Q(x1, y1, z0), Q(x0, y1, z0)), sub(Q(x0, y1, z1), Q(x0, y1, z0)), 0);
+    face(x, albedo[q[6] ? L[q[6]] : layerOf(t, 2, up)], src(x0, 1 - f0(y1), x1, 1 - f0(y0)), Q(x0, y1, z1), sub(Q(x1, y1, z1), Q(x0, y1, z1)), sub(Q(x0, y0, z1), Q(x0, y1, z1)), .2);
+    face(x, albedo[q[6] ? L[q[6]] : layerOf(t, 0, up)], src(1 - z1, 1 - f0(y1), 1 - z0, 1 - f0(y0)), Q(x1, y1, z1), sub(Q(x1, y1, z0), Q(x1, y1, z1)), sub(Q(x1, y0, z1), Q(x1, y1, z1)), .42);
+    face(x, albedo[q[6] ? L[q[6]] : layerOf(t, 4, up)], src(x0, z0, x1, z1), Q(x0, y1, z0), sub(Q(x1, y1, z0), Q(x0, y1, z0)), sub(Q(x0, y1, z1), Q(x0, y1, z0)), 0);
   }
 }
 const poly = (x, pts, fill, stroke = 'rgba(10,8,6,.85)', w = 3) => { x.beginPath(); pts.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a, b)); x.closePath(); x.fillStyle = fill; x.fill(); x.strokeStyle = stroke; x.lineWidth = w; x.lineJoin = 'round'; x.stroke(); };
@@ -41,8 +41,19 @@ function draw(item) {
   else if (LUMP[item]) { const [a, b] = LUMP[item]; for (const [u, v, r] of [[36, 56, 24], [62, 50, 22], [50, 34, 18]]) { const g = x.createRadialGradient(u - r * .4, v - r * .4, 2, u, v, r); g.addColorStop(0, a); g.addColorStop(1, b); poly(x, Array.from({ length: 7 }, (_, i) => { const q = i / 7 * 6.283 + u, e = r * (.8 + ((i * 7 + v) % 5) / 12); return [u + Math.cos(q) * e, v + Math.sin(q) * e]; }), g, 'rgba(0,0,0,.7)', 2.5); } }
   else if (BAR[item]) { const [a, b] = BAR[item]; for (const [u, v] of [[8, 46], [30, 24]]) { poly(x, [[u + 12, v], [u + 56, v + 4], [u + 46, v + 18], [u + 2, v + 14]], a); poly(x, [[u + 2, v + 14], [u + 46, v + 18], [u + 46, v + 34], [u + 6, v + 30]], b); poly(x, [[u + 46, v + 18], [u + 56, v + 4], [u + 56, v + 18], [u + 46, v + 34]], b); } }
   else if (item === 'ladder') { x.lineCap = 'round'; for (const a of [26, 70]) stickShape(x, a, 86, a, 10); for (const b of [22, 40, 58, 76]) stickShape(x, 28, b, 68, b); }
-  else if (INFO[placed(item, 0)].shape || albedo) iso(x, item);
+  else if (FOODS[item]) FOODS[item](x);
+  else if (placed(item, 0) && albedo) iso(x, item);
   return c.toDataURL();
 }
+const blob = (x, u, v, rx, ry, a, b, turn = 0) => { const g = x.createRadialGradient(u - rx * .35, v - ry * .45, 2, u, v, Math.max(rx, ry)); g.addColorStop(0, a); g.addColorStop(1, b); x.beginPath(); x.ellipse(u, v, rx, ry, turn, 0, 6.3); x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(10,8,6,.8)'; x.lineWidth = 2.5; x.stroke(); };
+const meat = (x, a, b, fat) => { blob(x, 50, 50, 32, 22, a, b, -.5); blob(x, 40, 56, 9, 7, fat, b, -.5); stickShape(x, 70, 36, 82, 22); blob(x, 83, 21, 7, 7, '#fffdf4', '#b9b2a0'); };
+const FOODS = {
+  berries: x => { stickShape(x, 48, 14, 52, 36); for (const [u, v] of [[34, 52], [60, 46], [48, 68], [68, 66], [30, 72]]) blob(x, u, v, 13, 13, '#ff7a86', '#8c0f24'); },
+  mushroom: x => { blob(x, 50, 66, 13, 22, '#fff8ea', '#c3ae8a'); blob(x, 50, 40, 34, 21, '#f08a5a', '#8e2f14'); for (const [u, v] of [[36, 36], [55, 30], [66, 44]]) blob(x, u, v, 5, 4, '#fff', '#e8d8c0'); },
+  meat_raw: x => meat(x, '#ff9c9c', '#a8283a', '#ffe1d6'), meat_cooked: x => meat(x, '#d99a58', '#6b3414', '#f1c58a'),
+  hide: x => poly(x, [[20, 24], [36, 30], [50, 18], [66, 30], [80, 22], [74, 46], [86, 68], [66, 66], [52, 82], [38, 68], [14, 72], [26, 48]], '#b1824f'),
+  string: x => { x.strokeStyle = '#efe7d3'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * 19, r = 8 + i / 60 * 24; x.lineTo(48 + Math.cos(a) * r, 50 + Math.sin(a) * r * .7); } x.stroke(); },
+  backpack: x => { poly(x, [[24, 34], [34, 20], [62, 20], [72, 34], [74, 82], [22, 82]], '#3f6e4c'); poly(x, [[32, 54], [64, 54], [62, 76], [34, 76]], '#2f5239'); stickShape(x, 40, 20, 40, 44); stickShape(x, 56, 20, 56, 44); },
+};
 /** Data URL of an item's picture, or '' until the surfaces have loaded. */
 export function icon(item) { let u = cache.get(item); if (u) return u; if (!albedo) return ''; cache.set(item, u = draw(item)); return u; }

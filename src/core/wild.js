@@ -43,7 +43,7 @@ export class Wild {
     if (first && spread) for (const o of c.h.l) if (o !== c && o.mode !== 'flee' && Math.hypot(o.x - c.x, o.z - c.z) < 26 && !S.tame) { o.bx = x; o.bz = z; o.bt = .12 + this.rnd() * .55; }
     if (first && !S.tame && c.h.cry !== this.sim.tick) { c.h.cry = this.sim.tick; this.sim.emit({ type: 'cry', k: c.k, x: c.x, z: c.z }); }
   }
-  free(c, S, x, z) { const m = this.sim, y = m.g.at(x, z); return inWorld(x, z) && (m.g.onDeck(x, z) || y > .3) && Math.abs(m.floorAt(x, z, c.y + .7) - c.y) < .9 && m.clearance(x, z, undefined, c.y + .5, c.y + 1.5) > S.r && m.carGap(x, z, { y: c.y }) > S.r; }
+  free(c, S, x, z) { const m = this.sim, y = m.g.at(x, z); return inWorld(x, z) && !m.g.holes.open(x, z) && (m.g.onDeck(x, z) || y > .3) && Math.abs(m.floorAt(x, z, c.y + .7) - c.y) < .9 && m.clearance(x, z, undefined, c.y + .5, c.y + 1.5) > S.r && m.carGap(x, z, { y: c.y }) > S.r; }
   step() {
     const S = this.sim, tick = S.tick; if (tick % 15 === 1) { const l = S.list.filter(r => r.online && !r.bot); for (const h of this.herds) { const was = h.awake; h.awake = l.some(r => Math.hypot(r.x - h.x, r.z - h.z) < AWAKE + (was ? 25 : 0) || h.l.some(c => Math.hypot(r.x - c.x, r.z - c.z) < 90)); } this.up = this.herds.filter(h => h.awake); }
     for (const h of this.up) { if ((h.t -= STEP) < 0) this.roam(h); for (const c of h.l) this.live(c); }
