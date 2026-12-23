@@ -1,5 +1,5 @@
 // Chunk + field generation. Runs inside a worker, or on the main thread where workers are blocked.
-import { height, cover, groundTile, scatterTile, forestDensity, pathDist, common, inWorld, WORLD } from './world.js';
+import { height, cover, groundTile, scatterTile, decorTile, forage, forestDensity, pathDist, common, inWorld, WORLD } from './world.js';
 export function chunk(x, z, size) {
   const n = size <= 32 ? 32 : 24, w = n + 1, e = size / n, W = w + 2, H = new Float32Array(W * W);
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) H[j * W + i] = height(x + (i - 1) * e, z + (j - 1) * e);
@@ -20,4 +20,4 @@ export function mapPicture(N) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * e - E, z = j * e - E, h = H[j * W + i], sx = (H[j * W + i + 1] - h) / e, sz = (H[(j + 1) * W + i] - h) / e, s = Math.max(.4, Math.min(1.45, 1 - (sx + sz) * .85)); let c; if (h < 0) c = [58, 92, 108]; else { const f = forestDensity(x, z), up = Math.min(90, h) * .5; c = [104 + up - f * 44, 112 + up * .7 - f * 30, 66 + up - f * 26]; if (Math.hypot(sx, sz) > .85) c = [128, 122, 112]; if (common(x, z)) c = c.map((v, k) => v * .72 + [52, 48, 36][k]); if (pathDist(x, z) < 2.6) c = [196, 172, 126]; c = c.map(v => v * s); } if (!inWorld(x, z)) c = c.map(v => v * .5); const q = (j * N + i) * 4; px[q] = c[0]; px[q + 1] = c[1]; px[q + 2] = c[2]; px[q + 3] = 255; }
   return { px, N };
 }
-export const jobs = { map: ([n]) => mapPicture(n), chunk: a => chunk(...a), tile: ([x, z]) => groundTile(x, z), scatter: ([x, z]) => scatterTile(x, z) };
+export const jobs = { map: ([n]) => mapPicture(n), chunk: a => chunk(...a), tile: ([x, z]) => groundTile(x, z), scatter: ([x, z]) => scatterTile(x, z), wild: ([x, z]) => { const trees = scatterTile(x, z); return { trees, decor: decorTile(x, z, trees), forage: forage(x, z).map(t => ({ ...t, y: height(t.x, t.z) })) }; } };
