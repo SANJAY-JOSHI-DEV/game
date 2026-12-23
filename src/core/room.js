@@ -15,7 +15,7 @@ const plain = ({ id, owner, kind, pts, closed, levels, tone, hp }) => ({ id, own
 /** Events only the person they are about needs, and events that person already plays by prediction. */
 const PRIVATE = new Set(['goal', 'gift', 'alarm']), PREDICTED = new Set(['jump', 'climb', 'land', 'act', 'crash', 'swing', 'shot', 'roll', 'reload']);
 /** Moments of a fight: only sent to people near by, and not kept for phones that come back later. */
-const BRIEF = new Set(['swing', 'shot', 'roll', 'reload', 'hurt', 'spared']);
+const BRIEF = new Set(['swing', 'shot', 'roll', 'reload', 'hurt', 'spared', 'arrow', 'arrowhit', 'animalhit']);
 
 export class Room {
   constructor({ save, send, close, bots = ROOM_BOTS, token } = {}) { this.host = new Host({ save, bots, capacity: ROOM_SIZE, token }); this.sim = this.host.sim; this.epoch = Math.random().toString(36).slice(2); this.send = send; this.close = close; this.on = new Map(); this.seq = 0; this.log = []; this.out = []; this.tick = 0; this.sim.drain(); }
