@@ -47,7 +47,7 @@ def occlusion(L,W,n):
     h=hashlib.md5(b''.join(np.round(p.hi[0],4).astype(np.float32).tobytes() for p in L)).hexdigest();f=f'{W}/{n}_ao.pkl'
     if os.path.exists(f):
         q=pickle.load(open(f,'rb'))
-        if q[0]==h: return q[1]
+        if q[0]==h or os.environ.get('KEEP_AO') and len(q[1])==len(L) and all(len(a)==len(p.hi[0]) for a,p in zip(q[1],L)): return q[1]
     a=bk.vertex_ao([(p.hi[0],p.hi[1]) for p in L],samples=int(os.environ.get('AO','16')));pickle.dump((h,a),open(f,'wb'));return a
 def build(n,W,size=2048,only=None):
     t0=time.time();o=pieces(n,W);o.near=tree(np.concatenate([o.all.v]),o.all.f);L=o.L;print('pieces',len(L),'%.0fs'%(time.time()-t0),flush=True);keys={}
@@ -59,24 +59,37 @@ def build(n,W,size=2048,only=None):
         if p.share:
             if p.share in keys and keys[p.share].f.shape==p.f.shape: p.src=keys[p.share]
             else: keys[p.share]=p
-    for k in(0,1): bk.pack([p for p in L if p.src is p and p.sheet==k])
+    uvf=f'{W}/{n}_uv.pkl';kept=[q for q in L if q.src is q]
+    if only and os.path.exists(uvf):  # quick look: same layout as last time, only some pieces painted again
+        for q,u in zip(kept,pickle.load(open(uvf,'rb'))): q.__dict__.update(u)
+    else:
+        b4=[set(q.__dict__) for q in kept]
+        for k in(0,1): bk.pack([p for p in kept if p.sheet==k])
+        pickle.dump([{k:q.__dict__[k] for k in q.__dict__ if k not in b or k=='uv'} for q,b in zip(kept,b4)],open(uvf,'wb'))
+    if only=='layout': return o
     for p in L:
         if p.src is not p: p.uv=p.src.uv[:,::-1] if p.src.rev!=p.rev else p.src.uv
     for p in L: p.lo=p.level(p.low);p.hi=p.level(p.high)
     print('low tris',sum(len(p.lo[1])*2 for p in L),'high tris',sum(len(p.hi[1])*2 for p in L),'%.0fs'%(time.time()-t0),flush=True);ao=occlusion(L,W,n);print('ao %.0fs'%(time.time()-t0),flush=True)
     out=[[np.full((size,size,3),.2,np.float32),np.full((size,size,3),.5,np.float32),np.ones((size,size),np.float32),np.zeros((size,size),bool)] for _ in(0,1)];M=dict(paint.MAT);M.update(face.MAT);px={}
     for p,a in zip(L,ao):
-        if p.src is p: px[p.name]=bk.bake(p,a,size,lambda c,p=p:M[p.mat](c,o),out[p.sheet])
+        if p.src is p and (not only or p.mat in only.split(',')): px[p.name]=bk.bake(p,a,size,lambda c,p=p:M[p.mat](c,o),out[p.sheet])
     print('painted %.0fs'%(time.time()-t0),{k:round(v*1000,2) for k,v in px.items() if k in('head','jacket','pants','boot','belt','pack')},flush=True)
     for i,(c,nm,a,m) in enumerate(out):
-        c,nm,a=bk.fill(c,m),bk.fill(nm,m),bk.fill(a,m);Image.fromarray((np.dstack([c,a])*255+.5).clip(0,255).astype(np.uint8),'RGBA').save(f'{W}/{n}_c{i}.png');Image.fromarray((nm*255+.5).clip(0,255).astype(np.uint8)).save(f'{W}/{n}_n{i}.png')
+        c,nm,a=bk.fill(c,m),bk.fill(nm,m),bk.fill(a,m)
+        if only:
+            c0=np.asarray(Image.open(f'{W}/{n}_c{i}.png'),np.float32)/255;n0=np.asarray(Image.open(f'{W}/{n}_n{i}.png'),np.float32)/255;import scipy.ndimage as nd;g=nd.binary_dilation(m,iterations=2);k=g[...,None];c=np.where(k,c,c0[...,:3]);a=np.where(g,a,c0[...,3]);nm=np.where(k,nm,n0)
+        Image.fromarray((np.dstack([c,a])*255+.5).clip(0,255).astype(np.uint8),'RGBA').save(f'{W}/{n}_c{i}.png');Image.fromarray((nm*255+.5).clip(0,255).astype(np.uint8)).save(f'{W}/{n}_n{i}.png')
     save(o,n,W);print('done %.0fs'%(time.time()-t0),flush=True);return o
 def save(o,n,W):
     """Low meshes as one list of triangles per sheet, with MakeHuman bone weights."""
     from rig import blink
     S_=[];V=[];F=[];U=[];K=[];Mt=[];Sh=[];Wt=[];Nn=[];off=0
     for p in o.L:
-        v,f,c=p.lo;u=bk.uvs(p,p.low);nl=normals(v,f)
+        v,f,c=p.lo;u=bk.uvs(p,p.low)
+        if p.src is not p and p.mat=='eye':  # the other eye: every corner takes the place of its mirror image
+            w=p.src;a=v[f];b=w.lo[0][w.lo[1]];a=(a-a.mean((0,1)))*[-1,1,1];b=b-b.mean((0,1));fi=np.argmin(((a.mean(1)[:,None]-b.mean(1)[None])**2).sum(-1),1);ci=np.argmin(((a[:,:,None]-b[fi][:,None])**2).sum(-1),2);u=bk.uvs(w,w.low)[fi[:,None],ci]
+        nl=normals(v,f)
         if p.follow=='self': w=p.w0[:len(v)]
         elif p.rigid is not None: w=np.repeat(p.rigid[0].weights(p.rigid[1][None],12),len(v),0)
         else: w=p.follow.weights(v)
@@ -86,4 +99,4 @@ def save(o,n,W):
     np.savez(f'{W}/{n}.npz',shut=np.concatenate(V2),v=np.concatenate(V),n=np.concatenate(Nn),f=np.concatenate(F),uv=np.concatenate(U),w=np.concatenate(Wt),sheet=np.concatenate(Sh),mask=np.concatenate(Mt),piece=np.concatenate(K),names=[p.name for p in o.L])
 if __name__=='__main__':
     if len(sys.argv)>4 and sys.argv[4]=='hair': pieces(sys.argv[1],sys.argv[2]);sys.exit()
-    build(sys.argv[1],sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else 2048)
+    build(sys.argv[1],sys.argv[2],int(sys.argv[3]) if len(sys.argv)>3 else 2048,sys.argv[4] if len(sys.argv)>4 else None)

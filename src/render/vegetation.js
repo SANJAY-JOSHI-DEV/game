@@ -38,7 +38,7 @@ export class Grass {
         float wide=1.+smoothstep(2.5,26.,distance(root,cameraPosition.xz))*4.2;
         vec2 bend=dr*blade.w*t*t*H+gust(root)*t*t*H*.75; vec2 away=root-uRun.xz; float rd=length(away); bend+=away/max(rd,.05)*smoothstep(.75*uRun.w,.1,rd)*t*H*1.1; float press=1.-.55*smoothstep(.6*uRun.w,.1*uRun.w,rd);
         transformed=vec3(root.x+bend.x-dr.y*position.x*wide,fieldH(root)-.03+t*H*press*(1.-.25*dot(bend,bend)/max(H*H,.01)),root.y+bend.y+dr.x*position.x*wide); if(keep<.02)transformed=vec3(0.,-99.,0.);
-        vG=vec3(t,off.w,cv.g); vB=tn; vL=vec2(min(tc*.60*uSubtle,.90),(tl+tc*wave(root))*(.3+.7*uSubtle)); vNy=.8;`,
+        vG=vec3(t,off.w,cv.g); vB=tn; vL=vec2(min(stain(tc,distance(root,cameraPosition.xz)),.8),(tl+tc*wave(root))*(.3+.7*uSubtle)); vNy=.8;`,
       head: 'varying vec3 vG; varying vec3 vB; varying vec2 vL; varying float vNy; uniform vec4 uC;',
       map: /* glsl */`{ vec3 gt=grassTint(vW.xz); vec3 b0=vec3(.036,.046,.016),b1=vec3(.178,.196,.066); vec3 c=mix(b0,b1,vG.x)*gt*(.72+.62*vG.y); c=mix(c,vec3(.27,.215,.11)*(.35+.65*vG.x),step(.80,vG.y)*.8);
         float l=dot(c,vec3(.3,.55,.15)); c=mix(c,vB*mix(vec3(1.),vB,.62)*(l*2.3+.008)+c*.11,vL.x); diffuseColor.rgb=c; }`,
@@ -68,12 +68,12 @@ export class Flora {
         float te=distance(w,vec2(${TERRACE.x}.,${TERRACE.z}.)),tb=smoothstep(47.,40.,te); clump=max(clump+tb*.10,smoothstep(9.5,6.,te));
         float k; float dens;                                          // choose species from habitat
         if(cv.g>.35){ k=off.z<.52?0.:off.z<.64?1.:off.z<.88?6.:off.z<.94?2.:0.; dens=k==2.?.4:.85; }
-        else { k=off.z<.20?3.:off.z<.32?5.:off.z<.50?4.:off.z<.95?7.:3.; dens=k==4.?smoothstep(.45,.62,sel):k==7.?.95*smoothstep(.44,.58,texture2D(uNoise,w*.0123+.37).g+tb*.12):.62; }
+        else { k=off.z<.20?3.:off.z<.32?5.:off.z<.50?4.:off.z<.95?7.:3.; dens=k==4.?smoothstep(.45,.62,sel):k==7.?.62*smoothstep(.47,.64,texture2D(uNoise,w*.0123+.37).g+tb*.07):.62; }
         float keep=smoothstep(1.,.80,dd)*step(off.w,smoothstep(.40,.68,clump)*dens)*step(cv.r,.35)*step(cv.b,.4); float y0=fieldH(w); keep*=step(.55,y0);
         float S=.7+.6*fract(off.w*7.3+off.z*3.1); vec2 sz=SZ[int(k)]*S; float a=off.w*50.; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a)); vec2 q=R*position.xz*sz.x; vec2 bn=gust(w)*position.y*position.y*sz.y*.4; vec2 aw=w-uRun.xz; float rd=length(aw); bn+=aw/max(rd,.05)*smoothstep(.9*uRun.w,.2,rd)*position.y*sz.y*.6;
         transformed=keep<.5?vec3(0.,-99.,0.):vec3(w.x+q.x+bn.x,y0-.04+position.y*sz.y,w.y+q.y+bn.y); vMapUv=(vec2(mod(k,4.),k<4.?1.:0.)+vec2(uv.x*.98+.01,uv.y*.97+.015))*vec2(.25,.5); vP2=k==2.?vec3(.40,.62,.34):k==5.?vec3(.85,.78,.62):vec3(1.05); vF=vec3(position.y,k==7.?1.+mix(fract(off.w*91.+off.x*7.),smoothstep(.35,.65,texture2D(uNoise,w*.021+.5).r),.6):0.,1.-step(3.5,k)*step(k,4.5)); vNy=.7;`,
       head: 'varying vec3 vF; varying vec3 vP2; varying float vNy; uniform vec4 uC;',
-      map: `#include <map_fragment>\n{ vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))); diffuseColor.a*=1.+mip*.28; if(vF.y>.5){ float pk=smoothstep(.02,.16,min(diffuseColor.r,diffuseColor.b)-diffuseColor.g*1.05); float h=vF.y-1.; vec3 pc=h<.42?vec3(.70,.17,.36):h<.70?vec3(.34,.17,.60):h<.92?vec3(.86,.36,.52):vec3(.80,.76,.70); diffuseColor.rgb=mix(diffuseColor.rgb,pc*(.12+.62*diffuseColor.r),pk); } vec3 tn;float tc,tl; territory(vW.xz,tn,tc,tl); diffuseColor.rgb*=vP2; float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,min(l,.16)*tn*mix(vec3(1.),tn,.6)*2.+diffuseColor.rgb*.14,min(tc*.5*uSubtle,.85)*vF.z); }`,
+      map: `#include <map_fragment>\n{ vec2 px=vMapUv*vec2(2048.,1024.); float mip=max(0.,.5*log2(max(dot(dFdx(px),dFdx(px)),dot(dFdy(px),dFdy(px))))); diffuseColor.a*=1.+mip*.28; if(vF.y>.5){ float pk=smoothstep(.02,.16,min(diffuseColor.r,diffuseColor.b)-diffuseColor.g*1.05); float h=vF.y-1.; vec3 pc=h<.30?vec3(.52,.24,.36):h<.52?vec3(.33,.25,.50):h<.70?vec3(.66,.55,.16):vec3(.70,.67,.60); diffuseColor.rgb=mix(diffuseColor.rgb,pc*(.12+.62*diffuseColor.r),pk); } vec3 tn;float tc,tl; territory(vW.xz,tn,tc,tl); diffuseColor.rgb*=vP2; float l=dot(diffuseColor.rgb,vec3(.3,.55,.15)); diffuseColor.rgb=mix(diffuseColor.rgb,min(l,.16)*tn*mix(vec3(1.),tn,.6)*2.+diffuseColor.rgb*.14,min(stain(tc,distance(vW,cameraPosition)),.7)*vF.z); }`,
       normal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);', ao: LEAF_LIGHT('(.40+.60*vF.x)', '1.5'),
     });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.scene.add(this.mesh);

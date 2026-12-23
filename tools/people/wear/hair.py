@@ -49,12 +49,13 @@ class Head:
         for i in range(n-1):
             for j in (0,1): a=b+i*3+j;s.F+=[(a,a+1,a+4),(a,a+4,a+3)]
         s.k+=n*3
-    def grow(s,n,r,flow,length,width,lift=.4,grav=1.,mess=.35,h=(.002,.016),seg=6,wt=None,curl=0.,roll=.35,v=(0,1),stiff=0.):
+    def grow(s,n,r,flow,length,width,lift=.4,grav=1.,mess=.35,h=(.002,.016),seg=6,wt=None,curl=0.,roll=.35,v=(0,1),stiff=0.,hug=False):
         P,Nn=s.roots(n,r,wt)
         for p,nr in zip(P,Nn):
             L=length(p)*r.uniform(.8,1.18);d=flow(p,nr);d=d/np.linalg.norm(d);d=d+r.normal(0,mess,3)*.6;d-=nr*(d@nr);d/=np.linalg.norm(d)+1e-9;d=d+nr*lift*r.uniform(.4,1.4);d/=np.linalg.norm(d);q=p-nr*.003;Q=[q];M=[nr];layer=r.uniform(0,1);ax=r.normal(size=3);ax/=np.linalg.norm(ax);ph=r.uniform(0,6.28)
             for i in range(1,seg):
-                f=i/(seg-1);q=q+d*L/(seg-1);q,m=s.push(q,h[0]+(h[1]-h[0])*layer*min(1,f*2.2))
+                f=i/(seg-1);q=q+d*L/(seg-1);g=h[0]+(h[1]-h[0])*layer*min(1,f*2.2);q,m=s.push(q,g)
+                if hug: c_,n_,_,_=s.bvh.find_nearest(Vector(q));q=np.array(c_)+np.array(n_)*g;m=np.array(n_);d=flow(q,m);d=d-m*(d@m);d/=np.linalg.norm(d)+1e-9  # combed flat
                 if curl: q=q+ax*curl*np.sin(ph+f*7)*.006
                 M.append(m if m is not None else M[-1]);Q.append(q);d=d+np.array([0,-grav*.16,0])+(flow(q,M[-1])-d)*.12*(1-stiff);d=d-M[-1]*min(0,d@M[-1])*.8;d/=np.linalg.norm(d)
             M=np.array(M);T=np.gradient(np.array(Q),axis=0);T/=np.linalg.norm(T,axis=1,keepdims=True);a=r.normal(0,roll);M=M*np.cos(a)+np.cross(T,M)*np.sin(a);t=np.linspace(0,1,seg);s.card(Q,M,width*r.uniform(.75,1.25)*(1-.35*t**2),r.integers(COL),r.random()<.5,*v)

@@ -28,7 +28,7 @@ export class Terrain {
         vec4 cn=texture2D(uNoise,vW.xz*.045); vec3 canopy=mix(vec3(.020,.034,.012),vec3(.060,.085,.024),cn.r*cn.g*2.2); alb=mix(alb,canopy,fo*smoothstep(uTreeFar*.72,uTreeFar*1.1,dist)*.92);
         float wet=max(smoothstep(1.1,.05,vW.y)*step(-6.,vW.y),uRain*(.35+.5*dirt)); alb*=1.-.55*wet;
         float snow=smoothstep(360.,520.,vW.y+(mac.r-.5)*170.)*smoothstep(.55,.80,N0.y); alb=mix(alb,vec3(.72,.76,.82),snow);
-        vec3 tint;float cov,line; territory(vW.xz,tint,cov,line); line+=cov*wave(vW.xz); float lum=dot(alb,vec3(.3,.55,.15)); alb=mix(alb,tint*mix(vec3(1.),tint,.72)*(lum*1.9+.008)+alb*.09,min(cov*.76*uSubtle,.92));
+        vec3 tint;float cov,line; territory(vW.xz,tint,cov,line); line+=cov*wave(vW.xz); float lum=dot(alb,vec3(.3,.55,.15)); alb=mix(alb,tint*mix(vec3(1.),tint,.72)*(lum*1.9+.008)+alb*.09,min(stain(cov,dist),.8));
         diffuseColor.rgb=alb; float gAO=mix(.55,1.,n.z)*mix(1.,.72,fo*(1.-far)); float gR=mix(mix(.93,.80,rk),.38,wet*.8);`,
       rough: 'float roughnessFactor=gR;',
       normal: `n.xy*=mix(1.,.35,far*(1.-rk)); vec3 gn=normalize(N0+vec3(n.x,0.,-n.y)*mix(.75,1.05,rk)+vec3(0.,0.,0.)); normal=normalize((viewMatrix*vec4(gn,0.)).xyz);`,

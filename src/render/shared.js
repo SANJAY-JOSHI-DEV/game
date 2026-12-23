@@ -50,6 +50,8 @@ void territory(vec2 p,out vec3 tint,out float cov,out float line){
     float fl=texture2D(uNoise,p*.021+vec2(uTime*.021,-uTime*.017)).r,fk=texture2D(uNoise,p*.17-uTime*.09).g; line=(exp(-d*d*95.)*(.75+.9*smoothstep(.42,.72,fl))+.17*exp(-d*2.4)*(.5+fk)); }
   if(c.g>.05)line=max(line,smoothstep(.62,.98,c.g)*.95);
 }
+/** How much of the owner's colour lies on the ground: a hint underfoot, more from afar where borders are hard to see. */
+float stain(float cov,float d){ return cov*mix(.13,.42,smoothstep(30.,220.,d))*uSubtle; }
 /** Rings of light that run over owned land after a claim. */
 float wave(vec2 p){ float l=0.; for(int i=0;i<4;i++){ float q=(distance(p,uWave[i].xy)-uWave[i].z)*.55; l+=uWave[i].w*exp(-q*q)*.30; } return l; }`;
 
