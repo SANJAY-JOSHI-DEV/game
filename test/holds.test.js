@@ -85,3 +85,7 @@ test('every place has its model: unpacks, three detail levels within their budge
     for (const q of HOLDS) { const P = await unpack(new URL(`${q.id}.bin`, dir).href), tri = l => Object.values(P).reduce((s, m) => s + m.range[Math.min(l, m.range.length - 1)][1] / 3, 0); assert.ok(P.solid && P.glass && P.cloth, q.id); assert.ok(tri(0) <= 90000 && tri(1) <= 15000, `${q.id} ${tri(0)} ${tri(1)}`); if (['cabin', 'lodge', 'mill'].includes(q.id)) assert.ok(tri(0) <= 12000 && tri(1) <= 3000, `${q.id} ${tri(0)} ${tri(1)}`); assert.ok(P.solid.ball.every(Number.isFinite)); const n = P.solid.at.position.a.length / P.solid.at.position.w; assert.ok(P.solid.index.every(i => i < n)); }
   } finally { globalThis.fetch = was; }
 });
+test('whoever sleeps in a taken place lies along its bed, the head on the pillow at the back wall', () => {
+  const { s, a } = world(), h = ALL.find(q => q.id === 'cabin') || ALL[0], F = s.sys.survive; s.sys.holds.give(h, a); stand(s, a, h.bed); F.night = () => true; assert.ok(s.command(a.id, { t: 'hold_bed', id: h.id }).sleep);
+  assert.ok(Math.abs(Math.sin(a.dir) + Math.sin(h.yaw)) < 1e-9 && Math.abs(Math.cos(a.dir) + Math.cos(h.yaw)) < 1e-9);
+});
