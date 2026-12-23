@@ -7,7 +7,7 @@ const TALL = { container: 2.6, hut: 3, windmill: 8, lookout: 6, castledoor: 3, c
 /** Free way along a direction (unit vector) up to `max` metres: ground, walls, blocks, trunks, rocks and props stop it. Cars are checked apart. */
 export function free(sim, x, y, z, dx, dy, dz, max) {
   let end = max; const g = sim.g, flat = Math.hypot(dx, dz);
-  for (let t = .6, s = .6; t < end; t += s, s = Math.min(1.6, s * 1.1)) { const X = x + dx * t, Z = z + dz * t; if (y + dy * t < g.raw(X, Z)) { end = Math.max(.1, t - s * .5); break; } }
+  for (let t = .6, s = .6; t < end; t += s, s = Math.min(1.6, s * 1.1)) { const X = x + dx * t, Z = z + dz * t; if (g.holes.earth(X, y + dy * t, Z)) { end = Math.max(.1, t - s * .5); break; } }
   if (flat < 1e-3) return end; const seen = new Set();
   for (let t = 0; t <= end * flat + 4; t += 4) {
     const X = x + dx / flat * Math.min(t, end * flat), Z = z + dz / flat * Math.min(t, end * flat);

@@ -1,14 +1,16 @@
 // Block-world side of the game: bag, crafting, chests, furnaces, digging, felled trees, drops. Runs inside the simulation:
 // every order is checked here, and a phone in a room only sends orders and shows what comes back.
 import { BLOCKS, LEGACY, INFO, FACE, baseKind } from './blocks.js';
-import { hash, height } from './world.js';
+import { hash, height, pathDist, common } from './world.js';
+import { DEPTH } from './holes.js';
 import { segDist } from './build.js';
 import { WEAPONS } from './combat/data.js';
 import { ITEMS, RECIPES, FOOD, SMELT, SMELT_TIME, FUEL, has, stackOf, placed, rule, breakTime, dropOf, matches } from './craft/items.js';
 import { BAG, HOTBAR, BOX, empty, tidy, add, count, take, useOne, wear, move } from './craft/bag.js';
 import { lootSpots, lootFor } from './craft/loot.js';
 
-export const REACH_BLOCK = 6.5, DIG_REACH = 5.5, TREE_REACH = 3.2, PURSE = 400, MAX_DROPS = 250, DROP_LIFE = 300, PICK = 1.3, FLY = 5.5, LADDER = 2.4, REFILL = 900;
+export const REACH_BLOCK = 6.5, DIG_REACH = 5.5, TREE_REACH = 3.2, PURSE = 400, MAX_DROPS = 250, DROP_LIFE = 300, PICK = 1.3, FLY = 5.5, LADDER = 2.4, REFILL = 900, MAX_HOLE = 1500;
+const FACE6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const cooks = k => Object.hasOwn(FOOD, k) && !!SMELT[k], fl = Math.floor, r2 = v => Math.round(v * 100) / 100, yes = x => ({ ok: true, ...x }), no = why => ({ ok: false, why });
 const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, key = (x, y, z) => `${x},${y},${z}`;
 /** The first-nine kind whose chips and sound stand in for a newer one (the screen code knows only those). */
@@ -48,7 +50,7 @@ export class Craft {
   touched(r) { this.bagOf(r).v++; }
   // ---- orders
   orders = {
-    c_place: (r, c) => this.place(r, c), c_dig: (r, c) => this.dig(r, c), c_ground: (r, c) => this.ground(r, c), c_chop: (r, c) => this.chop(r, c), c_use: (r, c) => this.use(r, c),
+    c_place: (r, c) => this.place(r, c), c_dig: (r, c) => this.dig(r, c), c_hole: (r, c) => this.hole(r, c), c_chop: (r, c) => this.chop(r, c), c_use: (r, c) => this.use(r, c),
     c_close: r => { r.box = null; this.touched(r); return yes(); }, c_move: (r, c) => this.moveItems(r, c.a, c.b, c.n), c_quick: (r, c) => this.quick(r, c.a), c_drop: (r, c) => this.throwItem(r, c.i, c.n),
     c_craft: (r, c) => this.make(r, c.r, c.n), c_mode: (r, c) => this.mode(r, !!c.on), c_give: (r, c) => this.give(r, c.k, c.i), c_fly: (r, c) => this.fly(r, !!c.on), c_rise: (r, c) => { r.rise = c.v > 0 ? 1 : c.v < 0 ? -1 : 0; return yes(); },
   };
@@ -57,7 +59,7 @@ export class Craft {
   placeWhy(r, c) {
     const S = this.sim, { x, y, z } = c, f = c.f & 3, item = this.held(r, c.i), t = item && placed(item, f); if (!t) return { why: 'Pick a block in the bar first' }; if (![x, y, z].every(Number.isInteger)) return { why: 'Bad block' };
     const cells = [[x, y, z, t]]; let why = this.plan(r, { x, y, z, b: 'dirt' });
-    const solid = (a, b, d) => { const q = S.blocks.get(a, b, d); return !!q && !INFO[q.t].shape; }, floored = () => !!S.blocks.get(x, y - 1, z) && !INFO[S.blocks.get(x, y - 1, z).t].open || Math.max(S.g.raw(x + .5, z + .5), S.g.raw(x, z)) >= y - .55;
+    const solid = (a, b, d) => { const q = S.blocks.get(a, b, d); return q ? !INFO[q.t].shape : S.g.holes.near(a + .5, d + .5) && S.g.holes.solid(a, b, d); }, floored = () => !!S.blocks.get(x, y - 1, z) && !INFO[S.blocks.get(x, y - 1, z).t].open || Math.max(S.g.floor(x + .5, z + .5, y + .05), S.g.floor(x, z, y + .05)) >= y - .55;
     const kind = INFO[t].base;
     if (!why && kind === 'ladder') { const [fx, fz] = FACE[f]; if (!solid(x - fx, y, z - fz)) why = 'A ladder needs a wall behind it'; }
     if (!why && kind === 'door') {
@@ -65,7 +67,7 @@ export class Craft {
       else { S.blocks.set(x, y, z, { t, o: r.id, h: 0 }); why = this.plan(r, { x, y: y + 1, z, b: 'dirt' }); S.blocks.del(x, y, z); cells.push([x, y + 1, z, t]); }
     }
     if (!why && kind === 'bed') {
-      const [fx, fz] = FACE[f], X = x + fx, Z = z + fz; if (!floored() || !(S.blocks.get(X, y - 1, Z) || Math.max(S.g.raw(X + .5, Z + .5), S.g.raw(X, Z)) >= y - .55)) why = 'A bed needs a flat floor two blocks long';
+      const [fx, fz] = FACE[f], X = x + fx, Z = z + fz; if (!floored() || !(S.blocks.get(X, y - 1, Z) || Math.max(S.g.floor(X + .5, Z + .5, y + .05), S.g.floor(X, Z, y + .05)) >= y - .55)) why = 'A bed needs a flat floor two blocks long';
       else { S.blocks.set(x, y, z, { t, o: r.id, h: 0 }); why = this.plan(r, { x: X, y, z: Z, b: 'dirt' }); S.blocks.del(x, y, z); cells.push([X, y, Z, 'bedh' + f]); }
     }
     return { why, cells, item };
@@ -124,19 +126,30 @@ export class Craft {
     }
     if (h < 1.2) return d > 1 ? 'gravel' : 'sand'; return d < .35 ? 'grass' : u < .12 ? 'gravel' : 'dirt';
   }
-  groundWhy(r, x, z) {
-    const S = this.sim; if (!Number.isFinite(x) || !Number.isFinite(z)) return 'Nothing to dig'; if (r.car) return 'Get out of the car first'; if (Math.hypot(x - r.x, z - r.z) > DIG_REACH || Math.abs(S.g.raw(x, z) - r.y) > 4) return 'Too far away';
-    if (!S.canEdit(r.id, x, z)) return S.land.get(x, z) ? 'This land belongs to someone else' : 'Claim this land first'; if (S.g.onDeck(x, z) || S.touching(x, z)) return 'Not this close to a building'; if (S.blocks.get(fl(x), Math.round(S.g.raw(x, z)), fl(z))) return 'A block is in the way'; return null;
+  /** Why the cube of earth (x,y,z) cannot be taken out, or null. */
+  holeWhy(r, x, y, z) {
+    const S = this.sim, H = S.g.holes; if (![x, y, z].every(Number.isInteger)) return 'Nothing to dig'; if (r.car) return 'Get out of the car first'; if (!this.near(r, x, y, z)) return 'Too far away';
+    const mx = x + .5, mz = z + .5; if (!S.canEdit(r.id, mx, mz)) return S.land.get(mx, mz) ? 'This land belongs to someone else' : 'Claim this land first';
+    if (!H.solid(x, y, z) || S.blocks.get(x, y, z)) return 'Nothing to dig'; if (!FACE6.some(([a, b, d]) => !H.solid(x + a, y + b, z + d))) return 'Dig from the open side';
+    const t = H.level(x, z); if (y < t - DEPTH) return 'Too deep: solid bedrock';
+    if (S.g.onDeck(mx, mz) || pathDist(mx, mz) < 3) return 'Not under a road or a bridge'; if (S.touching(mx, mz)) return 'Not this close to a building';
+    if (common(mx, mz)) return 'This is common ground'; if (S.sys.holds?.inside(mx, mz)) return 'Not inside a place you can take over';
+    if (y <= 0 && [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, 3], [3, -3], [-3, -3]].some(([a, b]) => S.g.raw(mx + a, mz + b) < 0)) return 'Water would rush in';
+    for (let h = t; h < t + 6; h++) { const b = S.blocks.get(x, h, z); if (b?.o && !this.friend(b.o, r.id)) return "Not under someone else's building"; }
+    for (const o of S.near(mx, mz, 1)) if (Math.hypot(o.x - mx, o.z - mz) < o.r + .7) return o.kind.startsWith('rock') ? 'A boulder is in the way' : 'A tree is in the way';
+    for (const c of S.cars.values()) if (Math.hypot(c.x - mx, c.z - mz) < 2.6 && Math.abs(c.y - t) < 2) return 'A car is parked here';
+    if ((H.count.get(r.id) || 0) >= MAX_HOLE) return 'You have dug as much as one person may'; return null;
   }
-  ground(r, c) {
-    const S = this.sim, { x, z } = c, w = this.groundWhy(r, x, z); if (w) return no(w);
-    const bag = this.bagOf(r), item = this.held(r, c.i), d = Math.max(0, -S.g.delta(Math.round(x), Math.round(z))), mat = this.stratum(x, z, d), R = rule(mat), id = `g${Math.round(x)},${Math.round(z)}`;
-    if (!bag.creative) { const done = this.work(r, id, breakTime(R, item) * .9); this.swing(r, R.tool); if (!done) { if (!(r.tick > S.time)) { r.tick = S.time + .28; S.emit({ type: 'c_dig', id: r.id, x, z, k: mat, done: false }); } return yes({ p: r.dig.p }); } }
+  /** Takes one cube of earth out. It drops what it was: grass or dirt on top, stone and ores deeper down. */
+  hole(r, c) {
+    const S = this.sim, H = S.g.holes, { x, y, z } = c, w = this.holeWhy(r, x, y, z); if (w) return no(w);
+    const bag = this.bagOf(r), item = this.held(r, c.i), t = H.level(x, z), mat = this.stratum(x + .5, z + .5, t - 1 - y), R = rule(mat);
+    if (!bag.creative) { const done = this.work(r, `g${key(x, y, z)}`, breakTime(R, item)); this.swing(r, R.tool); if (!done) { if (!(r.tick > S.time)) { r.tick = S.time + .28; S.emit({ type: 'c_dig', id: r.id, x, y, z, k: mat, done: false }); } return yes({ p: r.dig.p }); } }
     else if (r.cool > S.time) return no('Busy');
-    const y = S.g.raw(x, z), box = S.g.edit(x, z, 1.5, 'dig', .5, (a, b) => S.canEdit(r.id, a, b) && !S.touching(a, b)); r.dig = null; r.cool = S.time + .14; if (!box || S.g.raw(x, z) > y - .02) return no('You cannot dig any deeper here');
-    S.emit({ type: 'c_dig', id: r.id, x, z, y, k: mat, done: true, box });
-    if (!bag.creative) { const drop = mat === 'grass' ? (hash(Math.round(x), Math.round(z), 4700) < .3 ? 'grass' : 'dirt') : mat === 'stone' ? (item && ITEMS[item]?.tool === 'pick' ? 'cobble' : null) : dropOf(mat, item); if (drop) this.spawn(drop, 1, x, S.g.raw(x, z) + .3, z); if (ITEMS[item]?.tool) this.wearOut(r, c.i); }
-    return yes({ done: true });
+    r.dig = null; r.cool = S.time + .14; const old = H.get(x, z), o = old?.o || r.id, m = (old?.m || 0) | 1 << t - 1 - y; H.set(x, z, t, m, o); S.g.version++; S.sys.survive.toil(r, .02);
+    S.emit({ type: 'hole', id: r.id, x, z, t, m, o }); S.emit({ type: 'c_dig', id: r.id, x, y, z, k: mat, done: true }); S.count(r, 'dug');
+    if (!bag.creative) { const drop = mat === 'grass' ? (hash(x, z, 4700) < .3 ? 'grass' : 'dirt') : mat === 'stone' ? (ITEMS[item]?.tool === 'pick' ? 'cobble' : null) : dropOf(mat, item); if (drop) this.spawn(drop, 1, x + .5, y + .3, z + .5); if (ITEMS[item]?.tool) this.wearOut(r, c.i); }
+    this.popped(r, x, y, z); return yes({ done: true });
   }
   // ---- trees and boulders
   chop(r, c) {
@@ -222,7 +235,7 @@ export class Craft {
     if (!has(k) || !(n > 0)) return;
     for (const d of this.drops.values()) if (d.k === k && k !== 'backpack' && !ITEMS[k].tool && d.n + n <= stackOf(k) && Math.hypot(d.x - x, d.z - z) < .7 && Math.abs(d.y - y) < 1) { d.n += n; this.sim.emit({ type: 'c_left', d: d.id, n: d.n }); return; }
     while (this.drops.size >= MAX_DROPS) this.gone([...this.drops.values()].find(d => d.k !== 'backpack').id);
-    const d = { id: this.nextDrop++, k, n, x: r2(x), y: r2(Math.max(this.sim.floorAt(x, z, y + .2), this.sim.g.raw(x, z))), z: r2(z), t: this.sim.time, wait: delay, ...(wearLeft ? { w: wearLeft } : {}) }; this.drops.set(d.id, d); this.sim.emit({ type: 'c_drop', d: [d.id, k, n, d.x, d.y, d.z] });
+    const d = { id: this.nextDrop++, k, n, x: r2(x), y: r2(this.sim.floorAt(x, z, y + .2)), z: r2(z), t: this.sim.time, wait: delay, ...(wearLeft ? { w: wearLeft } : {}) }; this.drops.set(d.id, d); this.sim.emit({ type: 'c_drop', d: [d.id, k, n, d.x, d.y, d.z] });
   }
   gone(id, by, k, n) { this.drops.delete(id); this.sim.emit({ type: 'c_gone', d: id, ...(by ? { id: by, k, n } : {}) }); }
   pickUp() {

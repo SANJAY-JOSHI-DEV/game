@@ -13,7 +13,7 @@ export class CameraRig {
   recentre(dir) { this.back = dir; }
   /** What a camera-sized ball at this point would touch: 0 nothing, 1 something solid, 2 a tree or pole that sight may pass. */
   touch(x, y, z, r = BALL) {
-    const g = this.sim.g; if (y < Math.max(0, g.raw(x, z)) + r) return 1; if (g.onDeck(x, z)) { const d = g.at(x, z); if (y < d + r && y > d - 1.4) return 1; }
+    const g = this.sim.g; if (g.holes.size && g.holes.near(x, z) ? g.holes.earth(x, y - r, z) : y < Math.max(0, g.raw(x, z)) + r) return 1; if (g.onDeck(x, z)) { const d = g.at(x, z); if (y < d + r && y > d - 1.4) return 1; }
     for (const [l, s] of this.sim.segs(x, z)) { const P = PIECES[s.kind]; if (!P || s.kind === 'fence' || s.kind === 'lamp') continue; if (segDist(x, z, l[0], l[1], l[2], l[3]) < l[4] + r) { const top = g.raw(l[0], l[1]) + (P.h || 3) * (s.kind === 'house' ? (s.levels || 1) : 1) * (s.top || 1) + (s.kind === 'house' ? 2.4 : .5); if (y < top) return 1; } }
     if (this.sim.blocks.size && this.sim.blocks.gap(x, z, y - .2, y + .2, r - .08) < 0) return 1;
     if (!this.driving) for (const c of this.sim.cars.values()) { if (Math.abs(c.x - x) > 3 || Math.abs(c.z - z) > 3 || y > c.y + 2 || y < c.y) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z; if (Math.abs(dx * k - dz * s) < .95 + r && Math.abs(dx * s + dz * k) < 2.1 + r) return 1; }
@@ -60,7 +60,7 @@ export class CameraRig {
     // Leaves hide everything when the eye is in a crown: come closer than the first of them, gently in and out.
     const open = car ? 1 : this.clearOfLeaves(ox, p.y, oz, this.yaw, this.pitch, want * this.k, hi * this.k); this.near0 = this.first ? open : damp(this.near0 ?? 1, open, open < (this.near0 ?? 1) ? 12 : 2.5, dt);
     const place = () => { const c = Math.cos(this.pitch), d = want * this.k * this.near0; const n = this.near0, mx = p.x + (ox - p.x) * n, mz = p.z + (oz - p.z) * n; this.pos.set(mx - sx * c * d, p.y + Math.sin(this.pitch) * d + hi * this.k * n, mz - cz * c * d); return d; }; let d = place(); for (let i = 0; i < 8 && this.touch(this.pos.x, this.pos.y, this.pos.z, .22) && this.k * want > .75; i++) { this.k *= .86; d = place(); }
-    const g = Math.max(0, this.sim.g.raw(this.pos.x, this.pos.z)) + .3; if (this.pos.y < g) this.pos.y = g; this.near = d; C.position.copy(this.pos); C.rotation.set(-this.pitch * .96, this.yaw + Math.PI, 0, 'YXZ');
+    if (!this.sim.g.holes.near(this.pos.x, this.pos.z)) { const g = Math.max(0, this.sim.g.raw(this.pos.x, this.pos.z)) + .3; if (this.pos.y < g) this.pos.y = g; } this.near = d; C.position.copy(this.pos); C.rotation.set(-this.pitch * .96, this.yaw + Math.PI, 0, 'YXZ');
     const fv = damp(this.fov, calm ? 0 : car ? 9 * smooth(6, 30, v) : clamp((v - 4.2) / 2.2, 0, 1) * 5, 3.5, dt); if (Math.abs(fv - this.fov) > .002) { C.fov += fv - this.fov; this.fov = fv; C.updateProjectionMatrix(); }
     if (this.shake > 0) { if (!calm) { const t = performance.now() * .034, a = this.shake * this.shake; C.position.x += Math.sin(t) * .06 * a; C.position.y += Math.sin(t * 1.3 + 2) * .06 * a; C.rotation.z += Math.sin(t * .9) * .012 * a; } this.shake = Math.max(0, this.shake - dt * 2.4); } C.updateMatrixWorld(); this.first = false;
   }

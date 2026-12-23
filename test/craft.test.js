@@ -64,13 +64,24 @@ test('rivals break blocks slowly, not while the owner is away, and never by home
   s.blocks.set(x, y, z, { t: 'dirt', o: a.id, h: 0, i: 1 }); s.setOnline(a.id, false); assert.ok(!order(s, b, { t: 'c_dig', x, y, z, i: 0 }).ok); assert.ok(!order(s, b, { t: 'mine', x, y, z }).ok);
   s.setOnline(a.id, true); Object.assign(a, { home: { x: x + .5, z: z + .5 } }); assert.ok(!order(s, b, { t: 'c_dig', x, y, z, i: 0 }).ok); 
 });
-test('digging the ground gives dirt first and stone with ores deeper, the same everywhere for the same place', () => {
-  const [s, r, C] = fresh(), x = r.x + 2.5, z = r.z; const seen = new Set(); hold(s, r, [['pick_iron', 1, 250]]);
-  for (let k = 0; k < 14; k++) { const q = mine(s, r, { t: 'c_ground', x, z, i: 0 }); if (!q.ok) break; for (const d of C.drops.values()) seen.add(d.k); C.drops.clear(); }
-  assert.ok(seen.has('dirt') || seen.has('grass'), [...seen].join()); assert.ok(seen.has('cobble') || seen.has('coal') || seen.has('raw_iron'), [...seen].join()); assert.ok(s.g.delta(Math.round(x), Math.round(z)) < -2);
+test('cubes come out of the ground: dirt first, stone and ores deeper, the same everywhere, only on your own land', () => {
+  const [s, r, C] = fresh(), H = s.g.holes, x = Math.floor(r.x) + 3, z = Math.floor(r.z), t = H.level(x, z); const seen = new Set(); hold(s, r, [['pick_iron', 1, 250]]);
+  const go = y => mine(s, r, { t: 'c_hole', x, y, z, i: 0 });
+  assert.equal(go(t - 3).why, 'Dig from the open side'); { const q = go(t - 1); assert.ok(q.ok, q.why); } assert.equal(s.g.at(x + .5, z + .5), t - 1); assert.ok(H.open(x + .5, z + .5)); assert.equal(go(t - 1).why, 'Nothing to dig');
+  for (let d = 1; d < 3; d++) assert.ok(go(t - 1 - d).ok); assert.equal(s.g.at(x + .5, z + .5), t - 3);
+  for (const d of C.drops.values()) seen.add(d.k); assert.ok(seen.has('dirt') || seen.has('grass'), [...seen].join()); assert.ok(seen.has('cobble') || seen.has('coal'), [...seen].join()); assert.equal(H.count.get(r.id), 3);
+  assert.ok(s.clearance(x + .5, z + .5) < .5 && s.clearance(x + .5, z + .5, r, t - 3 + .55, t - 3 + 1.7) > 0, 'walls around, room inside');
   const d = new Sim(undefined, { cars: false, wild: false }).sys.craft; for (let i = 0; i < 50; i++) assert.equal(C.stratum(i * 7, -i * 3, 3), d.stratum(i * 7, -i * 3, 3));
   const kinds = new Set(); for (let i = -900; i < 900; i += 3) for (let j = -900; j < 900; j += 9) kinds.add(C.stratum(i, j, 4.5)); for (const k of ['coal_ore', 'iron_ore', 'gold_ore', 'stone']) assert.ok(kinds.has(k), k);
-  Object.assign(r, { x: r.x + 60 }); assert.ok(!order(s, r, { t: 'c_ground', x: r.x + 2, z, i: 0 }).ok, 'not my land');
+  for (const bad of [{ x: x + .5 }, { y: 'x' }, { x: 1e9 }, { z: NaN }, { y: t + 40 }]) assert.ok(!order(s, r, { t: 'c_hole', x, y: t - 4, z, i: 0, ...bad }).ok, JSON.stringify(bad));
+  const q = new Sim(JSON.parse(JSON.stringify(s.save())), { cars: false, wild: false }); assert.equal(q.g.at(x + .5, z + .5), t - 3); assert.equal(q.g.holes.count.get(r.id), 3);
+  delete r.cool; Object.assign(r, { x: r.x + 60 }); assert.equal(order(s, r, { t: 'c_hole', x: Math.floor(r.x) + 2, y: H.level(Math.floor(r.x) + 2, z) - 1, z, i: 0 }).why, 'Claim this land first');
+});
+test('a person walks into a hole, stands on its floor, cannot walk through its walls and jumps out of a shallow one', () => {
+  const [s, r] = fresh(), H = s.g.holes, x = Math.floor(r.x) + 2, z = Math.floor(r.z), t = H.level(x, z); hold(s, r, [['shovel_iron', 1, 250]]);
+  H.set(x, z, t, 1, r.id); Object.assign(r, { x: x - .6, z: z + .5, y: s.g.at(x - .6, z + .5) }); const walk = (a, sec, f) => { for (let i = 0; i < sec * 30; i++) { s.input(r.id, { a, m: .5, s: false }); f?.(i); s.step(); } };
+  walk(Math.PI / 2, 1.1); assert.ok(Math.abs(r.y - (t - 1)) < .05, `stands on the floor ${r.y - t}`); walk(Math.PI / 2, 1.5); assert.ok(r.x < x + 1, 'the far wall holds');
+  walk(-Math.PI / 2, 3, i => i % 20 === 0 && s.command(r.id, { t: 'jump' })); assert.ok(r.x < x - .1 && r.y > t - .7, `climbed out, ${r.x - x} ${r.y - t}`);
 });
 test('a tree falls after a few blows, leaves logs to walk over, and the axe needs fewer', () => {
   const [s, r, C] = fresh(); let o = null; for (const q of s.near(r.x, r.z, 260)) if (q.kind[0] !== 'r' && !s.land.get(q.x, q.z)) { o = q; break; }

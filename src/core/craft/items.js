@@ -36,7 +36,7 @@ export const RECIPES = {
   planks: R('planks', 4, { log: 1 }), planks_pale: R('planks_pale', 4, { log_pine: 1 }), planks_timber: R('planks', 4, {}, { wood: 2 }), stick: R('stick', 4, { '#planks': 2 }),
   ...Object.fromEntries([1, 2, 3].flatMap(t => { const m = ['', '#planks', 'cobble', 'iron'][t]; return [['pick', 3], ['axe', 3], ['shovel', 1]].map(([k, n]) => [`${k}_${TIERS[t]}`, R(`${k}_${TIERS[t]}`, 1, { [m]: n, stick: 2 })]); })),
   chest: R('chest', 1, { '#planks': 8 }), campfire: R('campfire', 1, { '#log': 3, stick: 3 }), bed: R('bed', 1, { hide: 2, '#planks': 3 }), string: R('string', 2, { leaves: 3 }), sinew: R('string', 4, { hide: 1 }),
-  bow: { out: null, n: 6, need: { stick: 3, string: 3 }, arm: 'bow', whole: true }, arrows: { out: null, n: 6, need: { stick: 1, cobble: 1 }, arm: 'bow' }, furnace: R('furnace', 1, { cobble: 8 }), door: R('door', 1, { '#planks': 6 }), ladder: R('ladder', 3, { stick: 7 }), fence: R('fence', 3, { '#planks': 4, stick: 2 }),
+  furnace: R('furnace', 1, { cobble: 8 }), door: R('door', 1, { '#planks': 6 }), ladder: R('ladder', 3, { stick: 7 }), fence: R('fence', 3, { '#planks': 4, stick: 2 }),
   slab: R('slab', 6, { '#planks': 3 }), stairs: R('stairs', 4, { '#planks': 6 }), cslab: R('cslab', 6, { cobble: 3 }), cstairs: R('cstairs', 4, { cobble: 6 }),
   lamp: R('lamp', 2, { glass: 1, coal: 1 }), lantern: R('lantern', 1, { iron: 1, coal: 1 }), planks_dark: R('planks_dark', 4, { '#planks': 4, coal: 1 }),
   cobble: R('cobble', 1, {}, { stone: 1 }), brick: R('brick', 4, { stone: 4 }), mossy: R('mossy', 2, { cobble: 2, leaves: 1 }), bricks: R('bricks', 4, { dirt: 4, coal: 1 }), roof: R('roof', 4, { bricks: 2 }),

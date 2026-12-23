@@ -68,7 +68,16 @@ export class CraftView {
     V.set(centred ? 0 : px / innerWidth * 2 - 1, centred ? 0 : 1 - py / innerHeight * 2, .5).unproject(C).sub(o).normalize(); const d = [V.x, V.y, V.z];
     const t0 = Math.max(.2, ((me.x - o.x) * d[0] + (me.y + 1.5 - o.y) * d[1] + (me.z - o.z) * d[2]) * .9), p = [o.x + d[0] * t0, o.y + d[1] * t0, o.z + d[2] * t0], max = 10;
     let best = null; const hit = sim.blocks.ray(p, d, max); if (hit) best = { kind: 'block', d: hit.d, hit, cell: { x: hit.x + hit.n[0], y: hit.y + hit.n[1], z: hit.z + hit.n[2] } };
-    for (let t = 0; t < (best ? best.d : max); t += .08) { const x = p[0] + d[0] * t, z = p[2] + d[2] * t; if (p[1] + d[1] * t < sim.g.at(x, z)) { best = { kind: 'ground', d: t, x, z, cell: this.floorCell(Math.floor(x), Math.floor(z)) }; break; } }
+    // the ground: the smooth surface, or a cube of it where someone has dug
+    const H = sim.g.holes; let was = p;
+    for (let t = 0; t < (best ? best.d : max); t += .08) {
+      const x = p[0] + d[0] * t, y = p[1] + d[1] * t, z = p[2] + d[2] * t, i = Math.floor(x), j = Math.floor(z), dug = H.size ? H.get(i, j) : null;
+      if (dug ? H.earth(x, y, z) : y < sim.g.at(x, z)) {
+        const top = H.level(i, j) - 1, cube = { x: i, y: Math.min(Math.floor(y), top), z: j }, wx = Math.floor(was[0]), wz = Math.floor(was[2]), inHole = H.size && H.get(wx, wz);
+        best = { kind: 'ground', d: t, x, z, cube, cell: inHole && !H.solid(wx, Math.floor(was[1]), wz) ? { x: wx, y: Math.floor(was[1]), z: wz } : this.floorCell(i, j) }; break;
+      }
+      was = [x, y, z];
+    }
     for (const q of sim.near(me.x, me.z, 6)) {
       const rock = q.kind.startsWith('rock'), R = rock ? q.r * .92 : q.r + .12, ex = p[0] - q.x, ez = p[2] - q.z, a = d[0] * d[0] + d[2] * d[2], b = ex * d[0] + ez * d[2], k = b * b - a * (ex * ex + ez * ez - R * R); if (k < 0 || a < 1e-6) continue;
       const t = (-b - Math.sqrt(k)) / a, y = p[1] + d[1] * t; if (t < -.5 || t > (best ? best.d : max) || y < q.y - .3 || y > q.y + (rock ? q.r * 1.3 : 5)) continue; best = { kind: 'tree', d: t, o: q };
@@ -80,7 +89,7 @@ export class CraftView {
     return best;
   }
   /** The first free cell above the ground in a column (not above `below`). */
-  floorCell(x, z, below = Infinity) { const B = this.c.sim.blocks; let y = Math.round(this.c.sim.g.raw(x + .5, z + .5)); while (y < below && B.get(x, y, z)) y++; return { x, y, z }; }
+  floorCell(x, z, below = Infinity) { const B = this.c.sim.blocks; let y = this.c.sim.g.holes.get(x, z) ? Math.floor(this.c.sim.g.holes.floor(x + .5, z + .5, below) ?? 0) : Math.round(this.c.sim.g.raw(x + .5, z + .5)); while (y < below && B.get(x, y, z)) y++; return { x, y, z }; }
   usable(t) { if (t?.kind !== 'block') return null; const k = t.hit.b.t, base = INFO[k].base; return container(k) || (base === 'door' || base === 'doorx' ? 'door' : null); }
   /** Which way a block placed now would turn: its front to you; a ladder to the wall you tap. */
   facing(t, item) {
@@ -109,7 +118,7 @@ export class CraftView {
   dig(t) {
     if (!t) return; const { me, sim } = this.c, item = this.held();
     if (t.kind === 'block') { const q = this.send({ t: 'c_dig', x: t.hit.x, y: t.hit.y, z: t.hit.z, i: this.sel }, true); this.note(q, `${t.hit.x},${t.hit.y},${t.hit.z}`, rule(t.hit.b.t), item); if (q.ok) this.chips(t, t.hit.b.t); return q; }
-    if (t.kind === 'ground') { const q = this.send({ t: 'c_ground', x: t.x, z: t.z, i: this.sel }, true); const mat = this.craft().stratum(t.x, t.z, Math.max(0, -sim.g.delta(Math.round(t.x), Math.round(t.z)))); this.note(q, `g${Math.round(t.x)},${Math.round(t.z)}`, rule(mat), item); if (q.ok) this.chips(t, mat); return q; }
+    if (t.kind === 'ground') { const { x, y, z } = t.cube, q = this.send({ t: 'c_hole', x, y, z, i: this.sel }, true), mat = this.craft().stratum(x + .5, z + .5, sim.g.holes.level(x, z) - 1 - y); this.note(q, `g${x},${y},${z}`, rule(mat), item); if (q.ok) this.chips(t, mat); return q; }
     if (t.kind === 'tree') { const q = this.send({ t: 'c_chop', o: t.o.id, i: this.sel }, true); if (q.ok) this.c.bodies.get(me.id)?.act(t.o.kind.startsWith('rock') ? 'pick' : 'axe', .36); else this.note(q); return q; }
   }
   /** Keeps a crack estimate where the answer is not at hand (online), and says why breaking is refused. */
@@ -120,7 +129,7 @@ export class CraftView {
   }
   /** A steady little spray from the spot being worked on. */
   chips(t, k) {
-    if (this.t.chip > 0) return; this.t.chip = .17; const { view } = this.c, q = t.kind === 'block' ? [t.hit.x + .5 + t.hit.n[0] * .52, t.hit.y + .5 + t.hit.n[1] * .52, t.hit.z + .5 + t.hit.n[2] * .52] : [t.x, this.c.sim.g.at(t.x, t.z) + .08, t.z];
+    if (this.t.chip > 0) return; this.t.chip = .17; const { view } = this.c, q = t.kind === 'block' ? [t.hit.x + .5 + t.hit.n[0] * .52, t.hit.y + .5 + t.hit.n[1] * .52, t.hit.z + .5 + t.hit.n[2] * .52] : [t.cube.x + .5, Math.min(t.cube.y + 1, this.c.sim.g.at(t.x, t.z)) + .08, t.cube.z + .5];
     view.rubble.burst(...q, dustOf(k), 2, { spread: .35, up: 1.6, out: 1.1, size: .035 });
   }
   // ---- what happens in the world
@@ -136,8 +145,9 @@ export class CraftView {
     if (e.type === 'c_made' && own) { ui.got(e.k ? `+${e.n} ${ITEMS[e.k].name}` : 'Done'); sound.play('take', .7); }
     if (e.type === 'c_dig') {
       const v = own ? 1 : near(e) * .7, hard = !['dirt', 'grass', 'sand'].includes(e.k); if (e.box) { view.touch(e.box); for (let x = e.box.x0; x <= e.box.x1; x += 2) for (let z = e.box.z0; z <= e.box.z1; z += 2) view.blocks.touch(x, z); }
-      sound.play(hard ? 'pick' : 'spade', v * (e.done ? 1 : .6)); if (v > .05) view.rubble.burst(e.x, sim.g.at(e.x, e.z) + .15, e.z, dustOf(e.k), e.done ? 16 : 4, { spread: .8, up: e.done ? 2.6 : 1.4, size: e.done ? .09 : .05 }); if (own && e.done && set.get('buzz')) navigator.vibrate?.(14);
+      sound.play(hard ? 'pick' : 'spade', v * (e.done ? 1 : .6)); if (v > .05) view.rubble.burst(e.y === undefined || e.box ? e.x : e.x + .5, e.y === undefined || e.box ? sim.g.at(e.x, e.z) + .15 : e.y + .7, e.box ? e.z : e.z + .5, dustOf(e.k), e.done ? 16 : 4, { spread: .8, up: e.done ? 2.6 : 1.4, size: e.done ? .09 : .05 }); if (own && e.done && set.get('buzz')) navigator.vibrate?.(14);
     }
+    if (e.type === 'hole') view.blocks.hole(e.x, e.z);
     if (e.type === 'mine' && e.done) { if (own) { this.est = null; if (set.get('buzz')) navigator.vibrate?.(14); } if (near(e) > .05) { view.rubble.burst(e.x + .5, e.y + .5, e.z + .5, dustOf(e.k), own ? 22 : 10, { spread: .85, up: 2.4, out: 2, size: .085 }); sound.play('break', (own ? .8 : near(e) * .5)); } }
     if (e.type === 'block' && me && Math.hypot(e.x - me.x, e.z - me.z) < 8 && e.id === me.id) { this.c.bodies.get(me.id)?.act('grab', .3); if (set.get('buzz')) navigator.vibrate?.(8); }
     if (e.type === 'enter' && own && this.on) this.exit();
@@ -149,7 +159,7 @@ export class CraftView {
   }
   /** Every frame while playing. */
   frame(dt) {
-    const { me, view, S, cam } = this.c; if (!this.made || !me) return; if (this.panel.open) this.panel.render(); if (!this.on) return; if (me.car) { this.exit(); return; }
+    const { me, view, S, cam, sim } = this.c; if (!this.made || !me) return; if (this.panel.open) this.panel.render(); if (!this.on) return; if (me.car) { this.exit(); return; }
     this.settle(performance.now()); const C = this.craft(), bag = C.bagOf(me), t = this.touch?.digging ? this.aim(this.touch.x, this.touch.y) : this.aim(); this.target = t; this.pillar = me.air ? .25 : (this.pillar || 0) - dt;
     for (const k in this.t) this.t[k] -= dt;
     if (bag.creative) this.purse = null; const item = this.purse || (bag.creative ? bag.c[this.sel]?.[0] : bag.s[this.sel]?.[0]), kind = item && placed(item, t ? this.facing(t, item) : 0), use = this.usable(t);
@@ -159,14 +169,15 @@ export class CraftView {
     // outline, ghost, cracks
     const hit = t?.kind === 'block' ? t.hit : null, cell = !breaking && !use && kind && t?.cell ? t.cell : null; let why = null; if (cell) why = this.why(cell, this.facing(t, item), kind);
     view.blocks.aim(hit, cell, !why, cell && INFO[kind].shape ? this.ghostBox(kind) : null);
+    if (t?.kind === 'ground' && !cell) view.blocks.mark(t.cube, sim.g.holes.get(t.cube.x, t.cube.z) ? 0 : sim.g.raw(t.cube.x + .5, t.cube.z + .5));
     let p = 0, at = null;
     if (breaking && !bag.creative) {
       const real = !this.c.online && me.dig; if (hit) { at = hit; p = real ? me.dig.id === `${hit.x},${hit.y},${hit.z}` ? me.dig.p : 0 : this.est?.id === `${hit.x},${hit.y},${hit.z}` ? this.est.p : 0; }
-      else if (t?.kind === 'ground') p = real ? me.dig.p : this.est?.p || 0;
+      else if (t?.kind === 'ground') { const c = t.cube, id = `g${c.x},${c.y},${c.z}`; p = real ? me.dig.id === id ? me.dig.p : 0 : this.est?.id === id ? this.est.p : 0; at = c; }
     }
     view.blocks.crack(at, p);
     // labels and buttons
-    let text = ''; if (t?.kind === 'tree') text = `${breaking ? '' : 'Hold Break: '}${t.o.kind.startsWith('rock') ? 'Boulder' : 'Tree'}`; else if (breaking && p > 0 && !at) text = `Digging ${Math.round(p * 100)}%`; else if (breaking && hit) text = ''; else if (use) text = { door: 'Tap to open or close the door', chest: 'Chest', furnace: 'Furnace' }[use]; else if (why) text = why; else if (this.purse && cell) text = `${BLOCKS[this.purse].name}: ${[BLOCKS[this.purse].wood && BLOCKS[this.purse].wood + ' wood', BLOCKS[this.purse].stone && BLOCKS[this.purse].stone + ' stone'].filter(Boolean).join(' and ')}`;
+    let text = ''; if (t?.kind === 'tree') text = `${breaking ? '' : 'Hold Break: '}${t.o.kind.startsWith('rock') ? 'Boulder' : 'Tree'}`; else if (breaking && p > 0 && t?.kind === 'ground') text = `Digging ${Math.round(p * 100)}%`; else if (breaking && hit) text = ''; else if (use) text = { door: 'Tap to open or close the door', chest: 'Chest', furnace: 'Furnace' }[use]; else if (why) text = why; else if (this.purse && cell) text = `${BLOCKS[this.purse].name}: ${[BLOCKS[this.purse].wood && BLOCKS[this.purse].wood + ' wood', BLOCKS[this.purse].stone && BLOCKS[this.purse].stone + ' stone'].filter(Boolean).join(' and ')}`;
     if (this.label.textContent !== text) this.label.textContent = text;
     const verb = use ? 'Open' : 'Place'; if (this.placeText.textContent !== verb) this.placeText.textContent = verb; this.placeBtn.classList.toggle('off', !use && (!cell && !this.hold.place || !!why));
     const key = `${this.sel}|${this.purse}|${bag.v}|${bag.creative}|${bag.fly}|${JSON.stringify(bag.creative ? bag.c : bag.s.slice(0, HOTBAR))}`;
