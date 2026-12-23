@@ -222,6 +222,6 @@ if __name__=='__main__':
             if n!='body_glass' and not quick: m['d'][:,3]=np.clip(ao(m['v'],m['f'],.50 if n=='body' else .18),0,1)**.8
             v,N,c,d,f=shade(m,50);k=len(v);assert k<65536 and np.abs(c[:,4:]).max()<31;f=f.ravel();t=len(f)//3;tot+=t*{'wheel':4,'axle':2,'spring':4}.get(n,1);f=np.r_[f,[0]] if len(f)%2 else f
             b=np.round(np.c_[v/3,np.zeros(k)]*32767).astype('<i2').tobytes()+np.round(np.c_[N*127,np.zeros(k)]).astype('i1').tobytes()+np.c_[np.round(np.sqrt(np.clip(c[:,:3],0,1))*255),c[:,3]].astype('u1').tobytes()+np.round(np.c_[d[:,0]*255,d[:,1]*255,d[:,2]*10,d[:,3]*255]).astype('u1').tobytes()+np.round(c[:,4:]*1024).astype('<i2').tobytes()+f.astype('<u2').tobytes();b+=b'\0'*(-len(b)%4)
-            H[f'{n}{q}']=[k,len(f),off,1];off+=len(b);B.append(b);print(n,q,k,t,flush=True)
+            H[f'{n}{q}']=[k,t*3,off,1];off+=len(b);B.append(b);print(n,q,k,t,flush=True)
         print('level',q,'drawn triangles',tot)
     j=json.dumps(H,separators=(',',':')).encode();j+=b' '*(-len(j)%4);open(out,'wb').write(b'KKM1'+struct.pack('<I',len(j))+j+b''.join(B));print(os.path.getsize(out))
