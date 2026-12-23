@@ -3,6 +3,7 @@
 import { BLOCKS, LEGACY, INFO, FACE, baseKind } from './blocks.js';
 import { hash, height, pathDist, common } from './world.js';
 import { DEPTH } from './holes.js';
+import { holdAt } from './holds.js';
 import { segDist } from './build.js';
 import { WEAPONS } from './combat/data.js';
 import { ITEMS, RECIPES, FOOD, SMELT, SMELT_TIME, FUEL, has, stackOf, placed, rule, breakTime, dropOf, matches } from './craft/items.js';
@@ -133,7 +134,7 @@ export class Craft {
     if (!H.solid(x, y, z) || S.blocks.get(x, y, z)) return 'Nothing to dig'; if (!FACE6.some(([a, b, d]) => !H.solid(x + a, y + b, z + d))) return 'Dig from the open side';
     const t = H.level(x, z); if (y < t - DEPTH) return 'Too deep: solid bedrock';
     if (S.g.onDeck(mx, mz) || pathDist(mx, mz) < 3) return 'Not under a road or a bridge'; if (S.touching(mx, mz)) return 'Not this close to a building';
-    if (common(mx, mz)) return 'This is common ground'; if (S.sys.holds?.inside(mx, mz)) return 'Not inside a place you can take over';
+    if (common(mx, mz)) return 'This is common ground'; if (holdAt(mx, mz, 1)) return 'Not inside a place you can take over';
     if (y <= 0 && [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, 3], [3, -3], [-3, -3]].some(([a, b]) => S.g.raw(mx + a, mz + b) < 0)) return 'Water would rush in';
     for (let h = t; h < t + 6; h++) { const b = S.blocks.get(x, h, z); if (b?.o && !this.friend(b.o, r.id)) return "Not under someone else's building"; }
     for (const o of S.near(mx, mz, 1)) if (Math.hypot(o.x - mx, o.z - mz) < o.r + .7) return o.kind.startsWith('rock') ? 'A boulder is in the way' : 'A tree is in the way';

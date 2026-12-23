@@ -4,6 +4,7 @@ import { TERRACE, TILE, inWorld, common, hash, PLACES, BRIDGES, pathDist } from 
 import { Ground, tkey, inside } from './ground.js';
 import { Land } from './land.js';
 import { landmarks } from './landmarks.js';
+import { holdAt } from './holds.js';
 import { PEOPLE, personOf } from './people.js';
 import { Blocks, BLOCKS, INFO, KINDS, YMAX } from './blocks.js';
 import { JUMP_COST } from './survive.js';
@@ -43,7 +44,7 @@ export class Sim {
   segs(x, z) { return this.seg.get(Math.floor(x / 8) * 8192 + Math.floor(z / 8)) || []; }
   /** Free distance to the nearest wall, trunk or rock (negative = inside it). Gates open for the owner's friends. */
   clearance(x, z, r, y0, y1) {
-    let d = 9; for (const [l, s] of this.segs(x, z)) { if (l[5] && r && (s.owner === r.id || this.friend(s.owner, r.id))) continue; if (y0 !== undefined && PIECES[s.kind] && s.kind !== 'house' && s.kind !== 'tower' && y0 > this.g.raw(l[0], l[1]) + PIECES[s.kind].h * (s.top || 1) - .2) continue; d = Math.min(d, segDist(x, z, l[0], l[1], l[2], l[3]) - l[4] - PAD); }
+    let d = 9; for (const [l, s] of this.segs(x, z)) { if (l[5] && r && (s.owner === r.id || this.friend(s.owner, r.id))) continue; if (s.hold && y0 !== undefined && (y0 >= s.y1 || y1 <= s.y0)) continue; if (y0 !== undefined && PIECES[s.kind] && s.kind !== 'house' && s.kind !== 'tower' && y0 > this.g.raw(l[0], l[1]) + PIECES[s.kind].h * (s.top || 1) - .2) continue; d = Math.min(d, segDist(x, z, l[0], l[1], l[2], l[3]) - l[4] - PAD); }
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = this.stat.get(this.sk(x + i * 4, z + j * 4)); if (l) for (const o of l) d = Math.min(d, Math.hypot(x - o.x, z - o.z) - o.r - PAD); }
     for (const o of this.near(x, z, 3)) d = Math.min(d, Math.hypot(x - o.x, z - o.z) - o.r - PAD);
     if (this.blocks.size) { if (y0 === undefined) { y0 = this.g.at(x, z) + STEPUP; y1 = y0 + BODY - STEPUP; } d = Math.min(d, this.blocks.gap(x, z, y0, y1, PAD)); }
@@ -251,7 +252,7 @@ export class Sim {
     for (const [, x, z] of c) { if (o.length >= n) break; if (o.some(q => Math.hypot(q.x - x, q.z - z) < 85) || !this.spot(x, z)) continue; const p = PLACES.reduce((b, q) => { const d = Math.hypot(q.x - x, q.z - z); return d < b[0] ? [d, q] : b; }, [1e9])[1]; o.push({ x, z, near: p.name }); } return o;
   }
   spot(x, z) {
-    if (this.list.some(p => Math.hypot(p.home.x - x, p.home.z - z) < 60)) return false; const h = this.g.raw(x, z); if (h < 1.2) return false; for (let a = 0; a < 6.2; a += .79) for (const R of [5, 10, 17]) { const u = x + Math.cos(a) * R, v = z + Math.sin(a) * R; if (this.land.get(u, v) || !this.claimable(u, v) || Math.abs(this.g.raw(u, v) - h) > .9 + R * .16) return false; }
+    if (holdAt(x, z, 18)) return false; if (this.list.some(p => Math.hypot(p.home.x - x, p.home.z - z) < 60)) return false; const h = this.g.raw(x, z); if (h < 1.2) return false; for (let a = 0; a < 6.2; a += .79) for (const R of [5, 10, 17]) { const u = x + Math.cos(a) * R, v = z + Math.sin(a) * R; if (this.land.get(u, v) || !this.claimable(u, v) || Math.abs(this.g.raw(u, v) - h) > .9 + R * .16) return false; }
     if (this.clearance(x, z) < .6) return false; let t = 0; for (const o of this.near(x, z, 10)) if (o) t++; return t < 7;
   }
   /** The hour of the day, 0..24. Sleeping moves it on. */

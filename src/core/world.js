@@ -1,5 +1,6 @@
 // Deterministic world: height, ground cover and placement come from pure functions of (x, z).
 // Metres; y = 0 is the water level. Client and server get the same map from the same seed.
+import { pad, bare, keepClear, holdFloor } from './holds.js';
 export const WORLD = 2048;           // metres across; land is stored in sparse tiles, so this can grow later
 const SEED = 7331;
 
@@ -87,9 +88,9 @@ for (const [ri, kind] of [[0, 'stone'], [5, 'wood'], [6, 'rope']]) {
 // a second road crossing in front of the bridge would look broken, so roads bend onto the bridge axis
 for (const b of BRIDGES) { b.ux = Math.cos(b.yaw); b.uz = -Math.sin(b.yaw); for (const r of ROADS) for (const p of r.p) { const u = (p[0] - b.x) * b.ux + (p[1] - b.z) * b.uz, v = -(p[0] - b.x) * b.uz + (p[1] - b.z) * b.ux; if (Math.abs(v) > 40) continue; const k = 1 - smooth(b.len * .55, b.len * 1.3, Math.abs(u)); p[0] += b.uz * v * k; p[1] -= b.ux * v * k; } }
 roadCells.clear(); for (const r of ROADS) for (let i = 0; i < r.p.length - 1; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], m = 9; for (let a = Math.floor((Math.min(ax, bx) - m) / RC); a <= Math.floor((Math.max(ax, bx) + m) / RC); a++) for (let b = Math.floor((Math.min(az, bz) - m) / RC); b <= Math.floor((Math.max(az, bz) + m) / RC); b++) { const k = rk(a, b); (roadCells.get(k) || roadCells.set(k, []).get(k)).push([ax, az, bx - ax, bz - az, 1 / ((bx - ax) ** 2 + (bz - az) ** 2 || 1), 2 / r.w]); } }
-export function deck(x, z) {
+export function deck(x, z, max) {
   for (const b of BRIDGES) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > b.len * b.len * .3) continue; const u = dx * b.ux + dz * b.uz, v = -dx * b.uz + dz * b.ux; if (Math.abs(u) <= b.len / 2 && Math.abs(v) <= b.w / 2) return deckY(b, u); }
-  return null;
+  return holdFloor(x, z, max);
 }
 export function deckY(b, u) { if (b.ya === undefined) { b.ya = height(b.x - b.ux * b.len / 2, b.z - b.uz * b.len / 2) + .06; b.yb = height(b.x + b.ux * b.len / 2, b.z + b.uz * b.len / 2) + .06; } const t = u / b.len + .5; return lerp(b.ya, b.yb, t) + b.arch * 4 * t * (1 - t); }
 
@@ -125,7 +126,7 @@ export function height(x, z) {
   h = lerp(-2.4 + .5 * noise(x / 9, z / 9, 77), h, bank);
   const pd = pathDist(x, z); if (pd < 2.2) h -= .16 * (1 - smooth(.9, 2.2, pd));   // worn track
   for (const p of PLACES) { if (p.top) continue; const q = p.r * 1.75, dx = x - p.x, dz = z - p.z; if (dx * dx + dz * dz < q * q) h = lerp(h, padHeight(p), 1 - smooth(p.r * .8, q, Math.sqrt(dx * dx + dz * dz))); }
-  return h;
+  return pad(x, z, h);
 }
 let foot; const rampFoot = () => foot ??= rolling(TERRACE.x, TERRACE.foot, Math.hypot(TERRACE.x, TERRACE.foot)), padFloor = f => rolling(f.px, f.pz, Math.hypot(f.px, f.pz)) + 1.6;
 /** Water level of the two ponds under the terrace. */
@@ -142,6 +143,7 @@ export function cover(x, z, h, slope) {
   dirt = Math.max(dirt, .85 * smooth(.42, .62, fbm(x / 21, z / 21, 2, 63) + .1 * n));
   for (const p of PLACES) { if (p.top) continue; const e = Math.hypot(x - p.x, z - p.z); if (e < p.r * 1.3) dirt = Math.max(dirt, (p.r > 20 ? .62 * smooth(-.25, .25, noise(x / 11, z / 11, 71) + .3 * smooth(p.r * .8, p.r * .2, e)) : 1) * (1 - smooth(p.r * .55, p.r * 1.15, e + n * 4))); }
   dirt = Math.max(dirt, 1 - smooth(.25, 1.1, h + n * .5));             // damp shore
+  dirt = Math.max(dirt, bare(x, z));
   const te = Math.hypot(x - TERRACE.x, z - TERRACE.z); if (te < 47) dirt = Math.min(dirt, pd < 2.6 && te > 20 ? dirt : .25 * smooth(.3, .6, noise(x / 9, z / 9, 87))); for (const f of TERRACE.falls) dirt = Math.max(dirt, 1 - smooth(6.4, 8.6, Math.hypot(x - f.px, z - f.pz) + n * 2));
   const forest = Math.max(smooth(.35, .8, forestDensity(x, z) + n * .25) * (te < 47 ? 0 : 1), 1 - smooth(3, 5.5, te + n * 3)) * (1 - dirt);
   const alt = smooth(190, 420, h + n * 60);
@@ -179,7 +181,7 @@ export function scatterTile(tx, tz) {
   const out = [], S = 8, K = 3; let n = 0;
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) for (let k = 0; k < K; k++) {
     n++; const ci = tx * 8 + i, cj = tz * 8 + j, x = (ci + hash(ci, cj, 100 + k)) * S, z = (cj + hash(ci, cj, 200 + k)) * S, u = hash(ci, cj, 300 + k), d = Math.hypot(x, z);
-    if (u > .46 && u < .955) continue; if (d < 13 || pathDist(x, z) < 2.7) continue; let bad = false;
+    if (u > .46 && u < .955) continue; if (d < 13 || pathDist(x, z) < 2.7 || keepClear(x, z)) continue; let bad = false;
     for (const p of PLACES) if (Math.hypot(x - p.x, z - p.z) < p.r + 1) { bad = true; break; } if (!bad && Math.abs(x - TERRACE.x) < 90 && Math.abs(z - TERRACE.z) < 124) for (const f of TERRACE.falls) { const u = (x - f.px) * f.dx + (z - f.pz) * f.dz, v = Math.abs((z - f.pz) * f.dx - (x - f.px) * f.dz); if (u > -16 && u < 44 && v < 13 + Math.max(0, u) * .3) bad = true; } if (bad || (common(x, z) && deckNear(x, z))) continue;
     const f = forestDensity(x, z), tree = u < .024 + .33 * f * f + .1 * smooth(960, 1080, d) * f, rock = !tree && u > .980 - .016 * f; if (!tree && !rock) continue;
     const h = height(x, z); if (h < .9 || h > 430) continue; const yaw = hash(ci, cj, 400 + k) * 6.283, s = hash(ci, cj, 500 + k), id = `${tx},${tz},${n}`;

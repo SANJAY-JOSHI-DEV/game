@@ -1,4 +1,5 @@
 // Block mode: bag, placing, breaking, digging, trees, drops, crafting, chests, furnaces, doors, ladders, saving and rooms.
+import { holdAt } from '../src/core/holds.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Sim, STEP, BODY } from '../src/core/sim.js';
 import { Host } from '../src/core/host.js';
@@ -11,7 +12,7 @@ import { Remote } from '../src/app/remote.js';
 /** A person on a level spot of their own land, with a wide claim around them. */
 function fresh(host) {
   const s = host ? host.sim : new Sim(undefined, { cars: false, wild: false });
-  let at = null; for (let k = 0; k < 4000 && !at; k++) { const x = 60 + (k % 63) * 7 + .5, z = -200 - Math.floor(k / 63) * 7 + .5, h = s.g.raw(x, z); if (h < 2 || h > 40) continue; let ok = true; for (let i = -6; i <= 6 && ok; i += 2) for (let j = -6; j <= 6; j += 2) if (Math.abs(s.g.raw(x + i, z + j) - h) > .45 || s.clearance(x + i, z + j) < .3) { ok = false; break; } if (ok) at = [x, z]; }
+  let at = null; for (let k = 0; k < 4000 && !at; k++) { const x = 60 + (k % 63) * 7 + .5, z = -200 - Math.floor(k / 63) * 7 + .5, h = s.g.raw(x, z); if (h < 2 || h > 40 || holdAt(x, z, 20)) continue; let ok = true; for (let i = -6; i <= 6 && ok; i += 2) for (let j = -6; j <= 6; j += 2) if (Math.abs(s.g.raw(x + i, z + j) - h) > .45 || s.clearance(x + i, z + j) < .3) { ok = false; break; } if (ok) at = [x, z]; }
   const r = s.add({ name: 'A', x: at[0], z: at[1] }); r.goal = 99; s.land.disc(r.id, r.x, r.z, 14, () => true); s.step(); return [s, r, s.sys.craft];
 }
 const floor = (s, x, z) => Math.round(s.g.raw(x + .5, z + .5));

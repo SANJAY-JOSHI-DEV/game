@@ -2,6 +2,7 @@
 // Only herds near a person are awake, so a big world costs nothing.
 import { WORLD, PLACES, height, hash, forestDensity, pathDist, inWorld } from './world.js';
 import { CAR } from './car.js';
+import { holdAt } from './holds.js';
 const STEP = 1 / 30, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 /** Sizes in metres, speeds in m/s. `see`: starts to watch a walking person, `flee`: runs away; tame animals only step aside. */
 export const SPECIES = {
@@ -23,7 +24,7 @@ export class Wild {
     for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {
       for (let q = 0; q < 2; q++) {
         const x = (i + .15 + .7 * hash(i, j, 700 + q)) * CELL, z = (j + .15 + .7 * hash(i, j, 710 + q)) * CELL, r = hash(i, j, 720 + q); if (Math.hypot(x, z) > 930) continue; const y = g.raw(x, z); if (y < 1.4 || Math.max(Math.abs(g.raw(x + 7, z) - y), Math.abs(g.raw(x, z + 7) - y)) > 2.6 || pathDist(x, z) < 5) continue;
-        const f = forestDensity(x, z), v = PLACES.reduce((d, p) => Math.min(d, Math.hypot(p.x - x, p.z - z) - p.r), 1e9); let k = null; if (v < 4) continue;
+        const f = forestDensity(x, z), v = PLACES.reduce((d, p) => Math.min(d, Math.hypot(p.x - x, p.z - z) - p.r), 1e9); let k = null; if (v < 4 || holdAt(x, z, 8)) continue;
         if (q === 0) k = v < 90 && f < .4 ? 'cow' : f < .30 ? (r < .55 ? 'horse' : 'stag') : f < .85 ? (r < .8 ? 'stag' : null) : r < .35 ? 'stag' : null; else k = f > .4 ? (r < .5 ? 'fox' : null) : r < .6 ? 'hare' : r > .86 ? 'fox' : null;
         if (!k) continue; const m = { cow: 3, horse: 3, stag: 4, fox: 1, hare: 2 }[k] + Math.floor(hash(i, j, 730 + q) * { cow: 3, horse: 3, stag: 3, fox: 1.3, hare: 2 }[k]), h = { x, z, k, l: [], awake: false, tx: x, tz: z, t: 0 };
         for (let e = 0; e < m; e++) { const a = hash(i, j, 740 + e) * 6.28, d = (k === 'fox' || k === 'hare' ? 2 : 3) + e * 2.1, c = { id: id++, k: k === 'stag' && e ? 'hind' : k, h, x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, y: 0, dir: hash(i, j, 760 + e) * 6.28, v: 0, want: 0, mode: 'graze', t: 2 + hash(i, j, 750 + e) * 8, look: null, calm: 0, size: .93 + .14 * hash(i, j, 770 + e), tone: hash(i, j, 780 + e), rx: 0, rz: 0 }; c.hx = c.x - x; c.hz = c.z - z; c.aim = c.dir; this.ground(c); c.px = c.x; c.pz = c.z; c.py = c.y; c.pdir = c.dir; h.l.push(c); this.map.set(c.id, c); }

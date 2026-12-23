@@ -2,6 +2,7 @@
 // goes, slides past walls before it touches them and never ends up inside anything. Your own drag always has priority for a moment.
 import * as THREE from 'three';
 import { PIECES, segDist } from '../core/build.js';
+import { holdCover } from '../core/holds.js';
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 const BALL = .28, REST = .2;
 export class CameraRig {
@@ -14,8 +15,8 @@ export class CameraRig {
   /** What a camera-sized ball at this point would touch: 0 nothing, 1 something solid, 2 a tree or pole that sight may pass. */
   touch(x, y, z, r = BALL) {
     const g = this.sim.g; if (g.holes.size && g.holes.near(x, z) ? g.holes.earth(x, y - r, z) : y < Math.max(0, g.raw(x, z)) + r) return 1; if (g.onDeck(x, z)) { const d = g.at(x, z); if (y < d + r && y > d - 1.4) return 1; }
-    for (const [l, s] of this.sim.segs(x, z)) { const P = PIECES[s.kind]; if (!P || s.kind === 'fence' || s.kind === 'lamp') continue; if (segDist(x, z, l[0], l[1], l[2], l[3]) < l[4] + r) { const top = g.raw(l[0], l[1]) + (P.h || 3) * (s.kind === 'house' ? (s.levels || 1) : 1) * (s.top || 1) + (s.kind === 'house' ? 2.4 : .5); if (y < top) return 1; } }
-    if (this.sim.blocks.size && this.sim.blocks.gap(x, z, y - .2, y + .2, r - .08) < 0) return 1;
+    for (const [l, s] of this.sim.segs(x, z)) { if (s.hold && s.y1 - s.y0 > 1.3 && y > s.y0 - r && y < s.y1 + r && segDist(x, z, l[0], l[1], l[2], l[3]) < l[4] + r) return 1; const P = PIECES[s.kind]; if (!P || s.kind === 'fence' || s.kind === 'lamp') continue; if (segDist(x, z, l[0], l[1], l[2], l[3]) < l[4] + r) { const top = g.raw(l[0], l[1]) + (P.h || 3) * (s.kind === 'house' ? (s.levels || 1) : 1) * (s.top || 1) + (s.kind === 'house' ? 2.4 : .5); if (y < top) return 1; } }
+    if (holdCover(x, y, z, r)) return 1; if (this.sim.blocks.size && this.sim.blocks.gap(x, z, y - .2, y + .2, r - .08) < 0) return 1;
     if (!this.driving) for (const c of this.sim.cars.values()) { if (Math.abs(c.x - x) > 3 || Math.abs(c.z - z) > 3 || y > c.y + 2 || y < c.y) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z; if (Math.abs(dx * k - dz * s) < .95 + r && Math.abs(dx * s + dz * k) < 2.1 + r) return 1; }
     for (const o of this.sim.near(x, z, .3)) { const d = Math.hypot(o.x - x, o.z - z), rock = o.kind[0] === 'r', top = rock ? o.y + o.scale * .9 : o.y + 9; if (d < o.r + r - .06 && y < top) return rock ? 1 : 2; } return 0;
   }
