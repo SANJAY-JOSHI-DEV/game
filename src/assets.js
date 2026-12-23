@@ -28,6 +28,8 @@ const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
 // Plain <img> decoding: hosts with a strict content policy refuse the fetch() of blob URLs that ImageBitmap needs.
 gl.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'img-textures' }; });
 export const model = p => gl.loadAsync(url(p));
+/** GLB inside a gzip file (.bin); read as it is when the server has unpacked it already. */
+export const packed = async p => { const r = await fetch(url(p)); if (!r.ok) throw new Error('Could not load ' + p); let b = await r.arrayBuffer(); if (new Uint8Array(b, 0, 1)[0] === 31) b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); return gl.parseAsync(b, ''); };
 export const json = p => fetch(url(p)).then(r => r.json());
 /** Named meshes of a GLB with their world transform baked in. */
 export async function meshes(p) { const g = await model(p), o = []; g.scene.updateMatrixWorld(true); g.scene.traverse(m => { if (m.isMesh) { const n = m.name && !m.name.startsWith('mesh') ? m.name : m.parent.name; for (const k of ['position', 'normal']) { const a = m.geometry.attributes[k], f = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); } m.geometry.setAttribute(k, new THREE.BufferAttribute(f, 3)); } m.geometry.applyMatrix4(m.matrixWorld); o.push({ name: n, geometry: m.geometry, material: m.material }); } }); return o; }
