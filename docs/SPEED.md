@@ -32,6 +32,19 @@ So script time did **not** change by more than the noise; draws, triangles and g
 
 A setting eased in play (one run each): shaders built 10 before, 1 after; worst following frame 168 ms before, 42 ms after.
 
+## Script, second round
+
+Profile of run, bots and drive: drawing submission in three.js is most of a frame (about 4 of 6 ms here), object matrices 0.4-0.9 ms,
+view updates about 1 ms, simulation and bots about 0.3 ms, text on screen next to nothing. So bots and HUD were left alone.
+
+Changed: object matrices are computed once a frame (not again for the mirror), parked cars and animals that wait their turn are not
+composed again, and drawing does not walk through animal bones. Counted in one standing view with 16 animals and 8 cars:
+`updateMatrix` calls a frame 1362 -> 614, matrix products 1743 -> 1014, one walk over the scene 0.058 -> 0.030 ms.
+
+Frame processor time, ms (two 10 s runs each, machine shared, load about 10): run 5.7, 4.7 -> 4.1, 5.3; bots 5.1, 4.5 -> 4.0, 5.1;
+drive 4.7, 4.2 -> 4.1, 4.3. **The gain (about 0.3 ms on average) is smaller than the spread between runs.** Script is still far above
+what a clearly higher frame rate needs; that would take fewer draws (merging car and animal parts), not attempted.
+
 ## Not reached
 
 - "No frame over 8 ms of script": 8-11 % of the frames in run and drive are over it (before: 8-18 %).
