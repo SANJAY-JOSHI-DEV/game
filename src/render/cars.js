@@ -1,5 +1,6 @@
 // The off-road cars: one own model at three detail levels, drawn as core/car.js moves them (body, springs, wheels).
 import * as THREE from 'three';
+import { surf } from './water.js';
 import { U, patch } from './shared.js';
 import { CAR, TYPES, stance, typeOf } from '../core/car.js';
 import { binary, tiles } from '../assets.js';
@@ -73,7 +74,7 @@ export class Cars {
       const x = lerp(c.px, c.x, k), z = lerp(c.pz, c.z, k), y = lerp(c.py, c.y, k), dir = c.pdir + wrap(c.dir - c.pdir) * k, d = Math.hypot(x - cam.x, z - cam.z, y - cam.y); if (d > L[2] + 60 || d > 420) { if (d > 460) this.drop(c.id); else if (this.map.has(c.id)) this.map.get(c.id).root.visible = false; continue; }
       if (typeOf(c) === TYPES[1] && !this.open) { this.late(); continue; } if (this.map.has(c.id) && this.map.get(c.id).K !== typeOf(c)) this.drop(c.id); const o = this.map.get(c.id) || this.make(c); if (!o.root.visible) o.fresh = true; o.root.visible = true; const lod = d < L[0] + (o.lod === 0 ? 1.5 : 0) ? 0 : d < L[1] + (o.lod === 1 ? 3 : 0) ? 1 : 2;
       if (lod !== o.lod) { o.lod = lod; o.hull.forEach((m, i) => { m.visible = i === lod; }); }
-      const on = c.driver, live = on || Math.abs(c.v) + Math.abs(c.s) > .02 || c.air || c.right || c.py !== c.y || c.proll !== c.roll || o.fresh || o.moving > 0; if (live) this.ride(o, c, h, x, y, z, dir, k); /* parked: nothing changes */ o.moving = on || c.air || c.right || Math.abs(c.v) > .02 || c.py !== c.y || c.proll !== c.roll ? 2 : (o.moving || 0) - h;
+      const on = c.driver, live = on || c.sink && c.sink < 1 || Math.abs(c.v) + Math.abs(c.s) > .02 || c.air || c.right || c.py !== c.y || c.proll !== c.roll || o.fresh || o.moving > 0; if (live) this.ride(o, c, h, x, y, z, dir, k); /* parked: nothing changes */ o.moving = on || c.air || c.right || Math.abs(c.v) > .02 || c.py !== c.y || c.proll !== c.roll ? 2 : (o.moving || 0) - h;
       const near = d < 60, br = c.brake && on ? 1 : 0; o.u.uLit.value.set(on ? .35 + night * 5 : 0, on ? br * 2.6 + night * .45 : 0, on ? .2 + night * .5 : 0, 0);
       if (near && dust && !c.air) { const slip = Math.max(c.slip, c.brake ? Math.abs(c.v) * .25 : 0), v = Math.abs(c.v) + c.slip; if (v > 3) { o.puff -= h * (v * .5 + slip * 3); while (o.puff < 0) { o.puff += 1; const w = o.wheels[2 + (Math.random() * 2 | 0)]; w.hub.getWorldPosition(V); dust(V.x, V.y - o.K.tyre + .05, V.z, clamp(v / 16 + slip / 6, .15, 1), dir, c.v); } } }
     }
@@ -81,7 +82,7 @@ export class Cars {
   /** The picture of what the rules worked out: body, springs, axles and wheels, between the last step and this one (k). */
   ride(o, c, h, x, y, z, dir, k) {
     o.dirty = true; const K = o.K, R = K.tyre, first = o.fresh; o.fresh = false; if (c.pitch === undefined) { const q = stance(this.sim, x, z, dir, y + .2, K); c.pitch = c.ppitch = q.pitch; c.roll = c.proll = q.roll; }
-    o.p = lerp(c.ppitch, c.pitch, k); o.r = c.proll + wrap(c.roll - c.proll) * k; o.y = y; o.steer = first ? c.steer : o.steer + (c.steer - o.steer) * Math.min(1, h * 14); o.root.position.set(x, y, z); o.root.rotation.set(-o.p, dir, o.r); o.root.updateMatrix(); const yaw = c.v * Math.tan(c.steer) / K.base;
+    o.p = lerp(c.ppitch, c.pitch, k); o.r = c.proll + wrap(c.roll - c.proll) * k; if (c.sink && c.sink < .6) { const w = surf(x, z); y += w * 1.5; o.p += w; } o.y = y; o.steer = first ? c.steer : o.steer + (c.steer - o.steer) * Math.min(1, h * 14); o.root.position.set(x, y, z); o.root.rotation.set(-o.p, dir, o.r); o.root.updateMatrix(); const yaw = c.v * Math.tan(c.steer) / K.base;
     o.wheels.forEach((w, i) => {
       o.comp[i] = R + clamp(lerp(c.pcomp[i], c.comp[i], k), -.13, .17); w.hub.position.y = o.comp[i]; w.hub.rotation.y = i < 2 ? o.steer : 0; const v = c.v + (i % 2 ? 1 : -1) * yaw * .76 + (c.spin || 0) * (c.v < 0 ? -1 : 1); o.spin[i] = (o.spin[i] + (c.hand && i > 1 ? 0 : v) * h / R) % 6.2832; w.spin.rotation.x = o.spin[i];
       for (const p of w.sp) { p.position.set(p.position.x, o.comp[i] + .05, w.z - .02); p.scale.y = Math.max(.12, .80 - o.comp[i]); p.updateMatrix(); } w.hub.updateMatrix(); w.spin.updateMatrix();

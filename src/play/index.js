@@ -4,4 +4,5 @@ import { CraftView } from './craftview.js';
 import { HoldsView } from './holdsview.js';
 import { SurvivalView } from './survivalview.js';
 import { FlameView } from './flames.js';
-export const screens = ctx => { const craft = new CraftView(ctx); return [new CombatView(ctx), craft, new HoldsView(ctx, craft), new SurvivalView(ctx, craft), new FlameView(ctx)]; };
+import { WaterView } from './waterview.js';
+export const screens = ctx => { const craft = new CraftView(ctx); return [new CombatView(ctx), craft, new HoldsView(ctx, craft), new SurvivalView(ctx, craft), new FlameView(ctx), new WaterView(ctx)]; };

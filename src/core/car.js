@@ -139,6 +139,7 @@ export function drive(sim, c, dt, w) {
     if (d > 1e-4) { nu = (a - u) / d; nf = (b - f) / d; dep = r - d; } else if (HW - Math.abs(u) < HL - Math.abs(f)) { nu = -Math.sign(u) || 1; dep = r + HW - Math.abs(u); } else { nf = -Math.sign(f) || 1; dep = r + HL - Math.abs(f); } block(B.x + a * B.cs + b * B.sn, B.z - a * B.sn + b * B.cs, nu * B.cs + nf * B.sn, nf * B.cs - nu * B.sn, dep);
   };
   const gap = (x, z) => Math.min(sim.blocks.gap(x, z, B.y + .45, B.y + CAR.h, RR), sim.g.holes.size ? sim.g.holes.gap(x, z, B.y + .45, B.y + CAR.h, RR) : 9);
+  if (c.wade > .8) { const k = Math.min(1, dt * 2.5); B.p -= B.p * k * .5; B.r -= wrap(B.r) * k * .5; B.wp *= 1 - k; B.wr *= 1 - k; B.axes(); } // it floats level
   for (let a = 0; a < n; a++) {
     B.vy = Math.max(-45, B.vy - G * h); let load = 0; wheels = 0; touch = 0;
     for (let i = 0; i < 4; i++) { // springs
