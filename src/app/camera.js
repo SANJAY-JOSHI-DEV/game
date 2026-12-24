@@ -17,7 +17,7 @@ export class CameraRig {
     const g = this.sim.g; if (g.holes.size && g.holes.near(x, z) ? g.holes.earth(x, y - r, z) : y < Math.max(this.under ? -99 : 0, g.raw(x, z)) + r) return 1; if (g.onDeck(x, z)) { const d = g.at(x, z); if (y < d + r && y > d - 1.4) return 1; }
     for (const [l, s] of this.sim.segs(x, z)) { if (s.hold && s.y1 - s.y0 > 1.3 && y > s.y0 - r && y < s.y1 + r && segDist(x, z, l[0], l[1], l[2], l[3]) < l[4] + r) return 1; const P = PIECES[s.kind]; if (!P || s.kind === 'fence' || s.kind === 'lamp') continue; if (segDist(x, z, l[0], l[1], l[2], l[3]) < l[4] + r) { const top = g.raw(l[0], l[1]) + (P.h || 3) * (s.kind === 'house' ? (s.levels || 1) : 1) * (s.top || 1) + (s.kind === 'house' ? 2.4 : .5); if (y < top) return 1; } }
     if (holdCover(x, y, z, r)) return 1; if (this.sim.blocks.size && this.sim.blocks.gap(x, z, y - .2, y + .2, r - .08) < 0) return 1;
-    if (!this.driving) for (const c of this.sim.cars.values()) { if (Math.abs(c.x - x) > 3 || Math.abs(c.z - z) > 3 || y > c.y + 2 || y < c.y) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z; if (Math.abs(dx * k - dz * s) < .95 + r && Math.abs(dx * s + dz * k) < 2.1 + r) return 1; }
+    if (!this.driving && !this.leave) for (const c of this.sim.cars.values()) { if (Math.abs(c.x - x) > 3 || Math.abs(c.z - z) > 3 || y > c.y + 2 || y < c.y) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), dx = x - c.x, dz = z - c.z; if (Math.abs(dx * k - dz * s) < .95 + r && Math.abs(dx * s + dz * k) < 2.1 + r) return 1; }
     for (const o of this.sim.near(x, z, .3)) { const d = Math.hypot(o.x - x, o.z - z), rock = o.kind[0] === 'r', top = rock ? o.y + o.scale * .9 : o.y + 9; if (d < o.r + r - .06 && y < top) return rock ? 1 : 2; } return 0;
   }
   hit(x, y, z) { return this.touch(x, y, z) > 0; }
@@ -39,7 +39,7 @@ export class CameraRig {
   }
   /** m: { x, y, z, speed, dir, focus = eye height, low, sprint, car: { v, s, steer } or null } */
   update(dt, m) {
-    const S = this.s, calm = S.get('calm'), car = m.car || null, auto = S.get('autoCam') === 'move', tall = this.cam.aspect < .8, C = this.cam; this.idle += dt; if (!!car !== this.driving) { this.driving = !!car; this.hold = 0; this.idle = Math.max(this.idle, 1); if (car) this.back = m.dir; }
+    const S = this.s, calm = S.get('calm'), car = m.car || null, auto = S.get('autoCam') === 'move', tall = this.cam.aspect < .8, C = this.cam; this.idle += dt; this.leave = Math.max(0, (this.leave || 0) - dt); if (!!car !== this.driving) { this.driving = !!car; this.leave = car ? 0 : 1.1 /* s: getting out starts inside the car, which must not push the camera into the person */; this.hold = 0; this.idle = Math.max(this.idle, 1); if (car) this.back = m.dir; }
     this.under = !!m.under; // the eye follows a diver below the surface
     // How far away: a step back for running, a bigger one for the car, growing with speed; closer when crouching.
     const v = car ? Math.abs(car.v) : m.speed, base = S.get('dist'), far = car ? (Math.max(base, 4) + 2.8 + (calm ? 0 : Math.min(1.9, v * .075))) / base : 1 + (calm ? 0 : .07 * smooth(2.2, 4.2, v) + .11 * smooth(4.6, 6.4, v)) - (m.low ? .12 : 0); this.far = this.first ? far : damp(this.far, far, car ? 2.4 : 2.0, dt); const want = base * this.far * (tall ? 1.06 : 1);
