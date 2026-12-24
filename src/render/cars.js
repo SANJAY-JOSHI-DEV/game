@@ -1,9 +1,9 @@
-// The off-road cars: one own model at three detail levels, wheels that follow the ground one by one, and a body that rides on springs.
+// The off-road cars: one own model at three detail levels, drawn as core/car.js moves them (body, springs, wheels).
 import * as THREE from 'three';
 import { U, patch } from './shared.js';
 import { CAR, TYPES, stance, typeOf } from '../core/car.js';
 import { binary, tiles } from '../assets.js';
-const lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), G = 9.81;
+const lerp = (a, b, t) => a + (b - a) * t, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Paint colours (linear): olive, sand, slate blue, brick, white, graphite. */
 export const PAINT = [[.115, .135, .070], [.47, .33, .175], [.075, .135, .205], [.30, .050, .028], [.66, .65, .60], [.045, .048, .054]];
 /** What differs between the closed car and the open pickup. seat: the driver's root, right-hand side; wheel: hub of the steering wheel. */
@@ -49,7 +49,7 @@ export class Cars {
   late() { return this.geo2 ||= Promise.all([binary('vehicles/dhool.bin'), tiles('vehicles/dhool.webp')]).then(([g, t]) => { this.sheet.value = t; this.open = g; }).catch(() => { setTimeout(() => { this.geo2 = null; }, 4000); }); }
   make(c) {
     const K = typeOf(c), T = K === TYPES[1], B = BODY[T ? 1 : 0], g = T ? this.open : this.geo, u = { uSheet: this.sheet,  uTint: { value: new THREE.Vector3(...PAINT[c.tint % PAINT.length]) }, uLit: { value: new THREE.Vector4() } }, body = material({ ...u, uWear: { value: new THREE.Vector2(.9, .62) } }, T);
-    const o = { K, B, root: new THREE.Group(), u, body, hull: [], wheels: [], axles: [], lod: -1, y: 0, vy: 0, p: 0, vp: 0, r: 0, vr: 0, v0: 0, spin: [0, 0, 0, 0], h: [0, 0, 0, 0], steer: 0, acc: 0, lat: 0, fresh: true, comp: [0, 0, 0, 0], puff: 0, dirty: true }; o.root.rotation.order = 'YXZ';
+    const o = { K, B, root: new THREE.Group(), u, body, hull: [], wheels: [], axles: [], lod: -1, y: 0, p: 0, r: 0, spin: [0, 0, 0, 0], steer: 0, fresh: true, comp: [0, 0, 0, 0], puff: 0, dirty: true }; o.root.rotation.order = 'YXZ';
     // the places where parts sit; they are moved by ride() and carry the merged mesh with them
     const node = (parent, x = 0, y = 0, z = 0) => { const n = new THREE.Object3D(); n.position.set(x, y, z); parent.add(n); return n; };
     const hold = node(o.root, ...B.wheel); hold.rotation.x = -.42; const wheel = node(hold); wheel.rotation.order = 'ZYX'; o.turn = [wheel];
@@ -73,19 +73,19 @@ export class Cars {
       const x = lerp(c.px, c.x, k), z = lerp(c.pz, c.z, k), y = lerp(c.py, c.y, k), dir = c.pdir + wrap(c.dir - c.pdir) * k, d = Math.hypot(x - cam.x, z - cam.z, y - cam.y); if (d > L[2] + 60 || d > 420) { if (d > 460) this.drop(c.id); else if (this.map.has(c.id)) this.map.get(c.id).root.visible = false; continue; }
       if (typeOf(c) === TYPES[1] && !this.open) { this.late(); continue; } if (this.map.has(c.id) && this.map.get(c.id).K !== typeOf(c)) this.drop(c.id); const o = this.map.get(c.id) || this.make(c); if (!o.root.visible) o.fresh = true; o.root.visible = true; const lod = d < L[0] + (o.lod === 0 ? 1.5 : 0) ? 0 : d < L[1] + (o.lod === 1 ? 3 : 0) ? 1 : 2;
       if (lod !== o.lod) { o.lod = lod; o.hull.forEach((m, i) => { m.visible = i === lod; }); }
-      const on = c.driver, live = on || Math.abs(c.v) + Math.abs(c.s) > .02 || c.air || o.fresh || o.moving > 0; if (live) this.ride(o, c, h, x, y, z, dir); else if (o.still) { /* parked: nothing changes */ } o.moving = on || c.air || Math.abs(c.v) > .02 ? 2 : (o.moving || 0) - h;
+      const on = c.driver, live = on || Math.abs(c.v) + Math.abs(c.s) > .02 || c.air || c.right || c.py !== c.y || c.proll !== c.roll || o.fresh || o.moving > 0; if (live) this.ride(o, c, h, x, y, z, dir, k); /* parked: nothing changes */ o.moving = on || c.air || c.right || Math.abs(c.v) > .02 || c.py !== c.y || c.proll !== c.roll ? 2 : (o.moving || 0) - h;
       const near = d < 60, br = c.brake && on ? 1 : 0; o.u.uLit.value.set(on ? .35 + night * 5 : 0, on ? br * 2.6 + night * .45 : 0, on ? .2 + night * .5 : 0, 0);
-      if (near && dust && !c.air) { const slip = Math.abs(c.s) + (c.brake ? Math.abs(c.v) * .25 : 0), v = Math.abs(c.v); if (v > 3) { o.puff -= h * (v * .5 + slip * 3); while (o.puff < 0) { o.puff += 1; const w = o.wheels[2 + (Math.random() * 2 | 0)]; w.hub.getWorldPosition(V); dust(V.x, V.y - o.K.tyre + .05, V.z, clamp(v / 16 + slip / 6, .15, 1), dir, c.v); } } }
+      if (near && dust && !c.air) { const slip = Math.max(c.slip, c.brake ? Math.abs(c.v) * .25 : 0), v = Math.abs(c.v) + c.slip; if (v > 3) { o.puff -= h * (v * .5 + slip * 3); while (o.puff < 0) { o.puff += 1; const w = o.wheels[2 + (Math.random() * 2 | 0)]; w.hub.getWorldPosition(V); dust(V.x, V.y - o.K.tyre + .05, V.z, clamp(v / 16 + slip / 6, .15, 1), dir, c.v); } } }
     }
   }
-  /** Springs: the body chases the plane under the wheels, squats when it speeds up, dives when it brakes and leans out of a bend. */
-  ride(o, c, h, x, y, z, dir) {
-    o.dirty = true; const S = this.sim, K = o.K, R = K.tyre, q = stance(S, x, z, dir, y + .2, K), first = o.fresh; o.fresh = false; const s = Math.sin(dir), k = Math.cos(dir); if (h > 0) { const a = clamp((c.v - o.v0) / h, -16, 16); o.acc += (a - o.acc) * Math.min(1, h * 7); o.v0 = c.v; } const yaw = c.v * Math.tan(c.steer) / K.base; o.lat += (clamp(yaw * c.v + c.s * 1.5, -11, 11) - o.lat) * Math.min(1, h * 7);
-    const ty = c.air ? y : y, tp = (c.air ? o.p : q.pitch) + o.acc * .0085, tr = (c.air ? o.r * .98 : q.roll) + o.lat * .0105 * (c.v < 0 ? -1 : 1); if (first) { o.y = ty; o.p = q.pitch; o.r = q.roll; o.vy = o.vp = o.vr = 0; o.h = q.h.map(v => v); }
-    if (c.land) { o.vy -= c.land * 3.2; c.land = 0; } const n = Math.max(1, Math.ceil(h / .012)), e = h / n; for (let i = 0; i < n; i++) { if (c.air) { o.vy += ((ty - o.y) * 260 - o.vy * 26) * e; } else o.vy += ((ty - o.y) * 150 - o.vy * 12) * e; o.y += o.vy * e; o.vp += ((tp - o.p) * 120 - o.vp * 9.5) * e; o.p += o.vp * e; o.vr += ((tr - o.r) * 130 - o.vr * 10) * e; o.r += o.vr * e; }
-    // following error of a smooth climb is not a bump
-    o.y = clamp(o.y, ty - .13, ty + .13); o.root.position.set(x, o.y, z); o.root.rotation.set(-o.p, dir, o.r); o.root.updateMatrix(); M.copy(o.root.matrix).invert(); o.steer += (c.steer - o.steer) * Math.min(1, h * 14);
-    o.wheels.forEach((w, i) => { const wx = x + w.x * k + w.z * s, wz = z - w.x * s + w.z * k, g = q.h[i]; o.h[i] += (g - o.h[i]) * Math.min(1, h * 30); const ly = V.set(wx, (c.air ? -1e3 : o.h[i]) + R, wz).applyMatrix4(M).y; const to = clamp(c.air ? R - .13 : ly, R - .13, R + .15); o.comp[i] += (to - o.comp[i]) * (first ? 1 : Math.min(1, h * 34)); w.hub.position.y = o.comp[i]; w.hub.rotation.y = i < 2 ? o.steer : 0; const v = c.v + (i % 2 ? 1 : -1) * yaw * .76; o.spin[i] = (o.spin[i] + (c.hand && i > 1 ? 0 : v) * h / R) % 6.2832; w.spin.rotation.x = o.spin[i]; for (const p of w.sp) { p.position.set(p.position.x, o.comp[i] + .05, w.z - .02); p.scale.y = Math.max(.12, .80 - o.comp[i]); p.updateMatrix(); } w.hub.updateMatrix(); w.spin.updateMatrix(); });
+  /** The picture of what the rules worked out: body, springs, axles and wheels, between the last step and this one (k). */
+  ride(o, c, h, x, y, z, dir, k) {
+    o.dirty = true; const K = o.K, R = K.tyre, first = o.fresh; o.fresh = false; if (c.pitch === undefined) { const q = stance(this.sim, x, z, dir, y + .2, K); c.pitch = c.ppitch = q.pitch; c.roll = c.proll = q.roll; }
+    o.p = lerp(c.ppitch, c.pitch, k); o.r = c.proll + wrap(c.roll - c.proll) * k; o.y = y; o.steer = first ? c.steer : o.steer + (c.steer - o.steer) * Math.min(1, h * 14); o.root.position.set(x, y, z); o.root.rotation.set(-o.p, dir, o.r); o.root.updateMatrix(); const yaw = c.v * Math.tan(c.steer) / K.base;
+    o.wheels.forEach((w, i) => {
+      o.comp[i] = R + clamp(lerp(c.pcomp[i], c.comp[i], k), -.13, .17); w.hub.position.y = o.comp[i]; w.hub.rotation.y = i < 2 ? o.steer : 0; const v = c.v + (i % 2 ? 1 : -1) * yaw * .76 + (c.spin || 0) * (c.v < 0 ? -1 : 1); o.spin[i] = (o.spin[i] + (c.hand && i > 1 ? 0 : v) * h / R) % 6.2832; w.spin.rotation.x = o.spin[i];
+      for (const p of w.sp) { p.position.set(p.position.x, o.comp[i] + .05, w.z - .02); p.scale.y = Math.max(.12, .80 - o.comp[i]); p.updateMatrix(); } w.hub.updateMatrix(); w.spin.updateMatrix();
+    });
     o.axles.forEach((a, j) => { const l = o.comp[j * 2], r = o.comp[j * 2 + 1]; a.h.position.y = (l + r) / 2; a.h.rotation.z = Math.atan2(l - r, K.track); }); for (const a of o.axles) a.h.updateMatrix(); for (const t of o.turn || []) { t.rotation.z = -o.steer * 9; t.updateMatrix(); }
   }
   /** Places a seated person: position and tilt of the driver's seat. */

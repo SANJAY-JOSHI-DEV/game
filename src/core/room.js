@@ -2,6 +2,7 @@
 // `send(session, text)` and `close(session, why)` are given by the server around it.
 import { Host } from './host.js';
 import { TOOLS, STEP } from './sim.js';
+import { leanBits } from './car.js';
 export const PROTOCOL = 3, EMOTES = [null, 'wave', 'clap', 'cheer', 'dance', 'sit'], TOOLKEYS = Object.keys(TOOLS), ROOM_BOTS = 5, ROOM_SIZE = 8;
 const EVERY = 3, LOG = 3000, IDLE = 600, r2 = v => Math.round(v * 100) / 100;
 /** What everyone may know about a player. Tokens, bags and bot memories stay on the server. */
@@ -29,7 +30,7 @@ export class Room {
   }
   balls(all) { const o = []; for (const b of this.sim.balls.values()) if (all || Math.abs(b.x - b.sx) + Math.abs(b.y - b.sy) + Math.abs(b.z - b.sz) > .01) { b.sx = b.x; b.sy = b.y; b.sz = b.z; o.push([b.id, r2(b.x), r2(b.y), r2(b.z)]); } return o; }
   /** Cars that moved, turned or changed driver since the last report. */
-  cars(all) { const o = []; for (const c of this.sim.cars.values()) { const q = [c.id, r2(c.x), r2(c.y), r2(c.z), r2(c.dir), r2(c.v), r2(c.s), r2(c.steer), (c.air ? 1 : 0) | (c.brake ? 2 : 0) | (c.hand ? 4 : 0), c.driver || 0], k = q.join(); if (all || k !== c.sent) o.push(q); if (!all) c.sent = k; } return o; }
+  cars(all) { const o = []; for (const c of this.sim.cars.values()) { const q = [c.id, r2(c.x), r2(c.y), r2(c.z), r2(c.dir), r2(c.v), r2(c.s), r2(c.steer), (c.air ? 1 : 0) | (c.brake ? 2 : 0) | (c.hand ? 4 : 0) | leanBits(c), c.driver || 0], k = q.join(); if (all || k !== c.sent) o.push(q); if (!all) c.sent = k; } return o; }
   me(r) { return { sys: this.sim.sys.net(r), inv: r.inv, goal: r.goal, score: r.score, contest: r.contest && { t: r2(r.contest.t), held: !!r.contest.held }, tool: r.tool, x: r2(r.x), y: r2(r.y), z: r2(r.z), dir: r2(r.dir), car: r.car ? (c => [c.id, r2(c.v), r2(c.s), r2(c.steer), Math.round(c.dir * 1e3) / 1e3])(this.sim.cars.get(r.car)) : undefined }; }
   message(session, m) {
     const c = this.on.get(session); if (!c || !m || typeof m !== 'object') return; if (--c.budget < 0) { if (c.budget < -400) this.drop(session, 'flood'); return; }
