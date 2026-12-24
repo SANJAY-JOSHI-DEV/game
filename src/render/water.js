@@ -30,13 +30,13 @@ const FRAG = /* glsl */`varying vec3 vW; varying vec4 vP; varying vec2 vS; unifo
         // the river is read along its own bed, so its pattern follows every bend; the lake drifts with the wind
         vec2 q=p; if(river>.5) q.x-=142.+46.*sin(p.y/150.+.6)+19.*sin(p.y/57.); vec2 f=river>.5?vec2(0.,.42):up>.5?vec2(.75,-.12):uWind.xy*.05*(1.-pond); vec2 g=q-f*uTime; float t=uTime,calm=(1.-.6*pond);
         vec4 a=texture2D(uWaveT,(g-uWind.xy*t*.55)*.047),b=texture2D(uWaveT,R1*(g*1.)*.139+vec2(-.052,.031)*t); vec4 c4=uFine>.5&&d<70.?texture2D(uWaveT,R2*g*.43+vec2(.09,.05)*t):vec4(.5);
-        float gu=.62+.62*smoothstep(.36,.66,texture2D(uNoise,p*.0071-uWind.xy*t*.004).r); vec2 sl=((a.rg-.5)*.30+((b.rg-.5)*R1)*.34*uFine+((b.rg-.5)*R1)*.18*(1.-uFine)+((c4.rg-.5)*R2)*.24*smoothstep(70.,14.,d))*gu*calm*(1.+uRain*.8); sl=sl*mix(1.,.62,smoothstep(30.,300.,d))+vS; vec2 soft=((a.rg-.5)*.34+((b.rg-.5)*R1)*.20*smoothstep(90.,8.,d))*gu+vS;
+        float gu=.62+.62*smoothstep(.36,.66,texture2D(uNoise,p*.0071-uWind.xy*t*.004).r); vec2 sl=((a.rg-.5)*.30+((b.rg-.5)*R1)*.34*uFine+((b.rg-.5)*R1)*.18*(1.-uFine)+((c4.rg-.5)*R2)*.32*smoothstep(70.,14.,d))*gu*calm*(1.+uRain*.8); sl=sl*mix(1.,.62,smoothstep(30.,300.,d))+vS; vec2 soft=((a.rg-.5)*.34+((b.rg-.5)*R1)*.20*smoothstep(90.,8.,d))*gu+vS;
         float in1=inWin(p); float dep=in1>.5?max(0.,vW.y-fieldH(p)):2.4; sl*=mix(.45,1.,smoothstep(.02,.55,dep));
         // rings of whatever moves in it (strength > 0) and lapping round whatever stands in it (< 0)
         float rf=0.; if(d<60.) for(int i=0;i<${RINGS};i++){ if(float(i)>=uRingN) break; vec4 k=uRing[i]; vec2 e=p-k.xy; float l=length(e),x=l-k.z; if(abs(x)>1.9) continue; float o; if(k.w>0.){ o=exp(-x*x*5.)*k.w; sl-=e/max(l,.05)*cos(x*8.)*o*.42; rf+=o*o*smoothstep(.25,.0,abs(x+.05)); } else { o=exp(-max(x,0.)*2.4)*-k.w*step(-.35,x); sl-=e/max(l,.05)*cos(x*11.-t*5.)*o*.20; rf+=-k.w*.8*smoothstep(.34,.0,abs(x-.06-.10*sin(t*2.1+k.x))); } }
         vec3 n=normalize(vec3(-sl.x,1.,-sl.y));
         if(uUnder>.5){ // from below: the bright round window straight up, the deep mirrored around it
-          vec3 r=refract(-v,-n,1.33); float wn=step(.01,dot(r,r)); vec3 deep=uHor*.8; float F=wn>.5?pow(1.-max(dot(-n,v),0.),3.):1.; vec3 c=mix(wn>.5?skyW(normalize(vec3(r.x,abs(r.y)+.02,r.z)))*vec3(.62,.86,.84):deep,deep*(1.+.8*(b.b-.5)),clamp(F,0.,1.)); c+=uSunCol*wn*.35*pow(max(dot(r,uSunDir),0.),60.); gl_FragColor=vec4(mix(deep,c,exp(-d*.085)),1.);
+          vec3 r=refract(-v,-n,1.33); float wn=step(.01,dot(r,r)); vec3 deep=uHor*.8; float F=wn>.5?pow(1.-max(dot(-n,v),0.),3.):1.; vec3 c=mix(wn>.5?skyW(normalize(vec3(r.x,abs(r.y)+.02,r.z)))*vec3(.62,.86,.84):deep,deep*(1.+.8*(b.b-.5)),clamp(F,0.,1.)); c+=uSunCol*wn*.35*pow(max(dot(r,uSunDir),0.),60.); gl_FragColor=vec4(mix(uHor,c,exp(-d*.075)),1.);
           ${OUT} return; }
         float nv=max(dot(n,v),0.),F=.02+.90*pow(1.-max(nv,.035),5.); vec3 r=reflect(-v,n); r.y=abs(r.y)+.01; r=normalize(r); vec3 rc;
         if(uReflOn>.5&&up<.5&&pond<.5){ vec4 m=vP; m.xy+=mix(soft,sl,.25)*vec2(.30,-.50)*vP.w*mix(1.,.30,smoothstep(5.,80.,d)); rc=texture2DProj(uRefl,m).rgb; } else rc=skyW(r); float lr=dot(rc,vec3(.3,.5,.2)); rc/=1.+max(0.,lr-1.1)*.55;
@@ -47,7 +47,7 @@ const FRAG = /* glsl */`varying vec3 vW; varying vec4 vP; varying vec2 vS; unifo
         vec3 h=normalize(v+uSunDir); float hn=max(dot(n,h),.05),tn=1./(hn*hn)-1.,s2=.0011+.0150*smoothstep(4.,170.,d)+uRain*.01,sp=exp(-tn/s2)*.0021/s2,tw=uFine>.5?smoothstep(.50,.74,mix(c4.b,b.b,smoothstep(20.,70.,d))*.55+b.a*.45):.35; c+=uSunCol*min(sp*(.25+2.4*tw),1.)*mix(1.1,.75,smoothstep(20.,120.,d))*(1.-.6*uRain); c+=lampLight(vW,vec3(0.,1.,0.))*.04;
         // foam: a thin lace that runs up the shore with each small wave, and round things and in the falls
         float lace=b.a*.50+(uFine>.5?c4.a:a.b)*.50,run=dep+.045*sin(t*1.25+mur*9.+p.x*.21)+.10*(a.b-.5),edge=smoothstep(.13,.02,run)*.9+.55*smoothstep(.05,.0,abs(run-.20-.06*sin(t*.7+p.y*.3)))*smoothstep(.40,.62,a.a); float swirl=river*smoothstep(.60,.80,a.a)*smoothstep(.5,.75,b.b)*.30*smoothstep(.4,1.2,dep); float pl=distance(p,vec2(${FALLS.x + 9}.,${FALLS.z}.)),ch=(1.-up)*smoothstep(17.,3.,pl+3.*lace);
-        float want=clamp(in1*edge+rf*.9+swirl+ch*1.25+up*.5,0.,1.35),foam=smoothstep(1.02-want*.58,1.26-want*.50,lace+.30)*smoothstep(0.,.25,want); foam=min(foam,.92); c=mix(c,(uAmbSky*.95+uSunCol*.24*max(uSunDir.y,.05))*(.45+.6*lace),foam*.78);
+        float want=clamp(in1*edge+min(rf,.62)*(.35+1.1*lace)+swirl+ch*1.25+up*.5,0.,1.35),foam=smoothstep(1.02-want*.58,1.26-want*.50,lace+.30)*smoothstep(0.,.25,want); foam=min(foam,.92); c=mix(c,(uAmbSky*.95+uSunCol*.24*max(uSunDir.y,.05))*(.45+.6*lace),foam*.78);
         float al=clamp(1.-exp(-way*.62)+F,0.,1.)*smoothstep(0.,.07,dep); gl_FragColor=vec4(aerial(c,vW),max(al,foam*.75*smoothstep(-.02,.03,dep)));
         ${OUT}}`;
 export class Water {
@@ -85,7 +85,7 @@ export class Water {
   /** Under water everything beyond a few metres dissolves into blue-green; the sky's own values come back above. */
   below(on) {
     if (on !== !!this.kept) { if (on) this.kept = { f: U.uFog.value.clone(), h: U.uHor.value.clone(), g: U.uGlow.value.clone() }; else { if (U.uFog.value.x === this.fog) { U.uFog.value.copy(this.kept.f); U.uHor.value.copy(this.kept.h); U.uGlow.value.copy(this.kept.g); } this.kept = null; } U.uUnder.value = on ? 1 : 0; }
-    if (!on) return; if (U.uFog.value.x !== this.fog) { this.kept.f.copy(U.uFog.value); this.kept.h.copy(U.uHor.value); this.kept.g.copy(U.uGlow.value); } const k = this.kept, l = U.uSunCol.value.y * Math.max(.1, U.uSunDir.value.y) * .035 + (k.h.x + k.h.y + k.h.z) * .05; this.fog = .115; U.uFog.value.set(this.fog, .0045); U.uHor.value.set(.16, .74, .78).multiplyScalar(l * 1.5); U.uGlow.value.copy(U.uHor.value).multiplyScalar(1.25);
+    if (!on) return; if (U.uFog.value.x !== this.fog) { this.kept.f.copy(U.uFog.value); this.kept.h.copy(U.uHor.value); this.kept.g.copy(U.uGlow.value); } const k = this.kept, l = U.uSunCol.value.y * Math.max(.1, U.uSunDir.value.y) * .035 + (k.h.x + k.h.y + k.h.z) * .05; this.fog = .088; U.uFog.value.set(this.fog, .0045); U.uHor.value.set(.12, .56, .66).multiplyScalar(l * 1.5); U.uGlow.value.copy(U.uHor.value).multiplyScalar(1.25);
   }
   /** Metres to the closest open water at y = 0. */
   near(p) { return Math.min(Math.abs(p.x - riverX(p.z)) - riverW(p.z), Math.hypot(p.x - LAKE.x, p.z - LAKE.z) - LAKE.r); }

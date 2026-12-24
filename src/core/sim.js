@@ -11,7 +11,7 @@ import { JUMP_COST } from './survive.js';
 import { tidy, HEAR } from './chat.js';
 import { GOALS, GUIDE, oldStep } from './goals.js';
 import { newBall, roll } from './ball.js';
-import { newCar, drive, stance, room, CAR, DHOOL, typeOf } from './car.js';
+import { newCar, drive, stance, meetAll, CAR, DHOOL, typeOf } from './car.js';
 import { Wild } from './wild.js';
 import { Wet, SWIM, LAND_ONLY, level, wadeK } from './water.js';
 import { Systems } from './systems.js';
@@ -84,7 +84,7 @@ export class Sim {
   nearCar(r, R = 3.4) { let b = null; for (const c of this.cars.values()) { const d = Math.hypot(c.x - r.x, c.z - r.z); if (d < R && Math.abs(c.y - r.y) < 2) { R = d; b = c; } } return b; }
   cmdEnter(r) { if (r.car) return no('Already driving'); if (r.air || r.busy > 0) return no('Busy'); const c = this.nearCar(r); if (!c) return no('Stand next to a car'); if (c.driver) return no('Someone is driving this car'); if (c.flood) return no('The engine is full of water'); if (Math.abs(c.v) > 2) return no('Wait for the car to stop'); c.driver = r.id; r.car = c.id; r.contest = null; r.want.th = r.want.st = 0; this.seat(r, c); r.px = r.x; r.pz = r.z; r.py = r.y; this.emit({ type: 'enter', id: r.id, c: c.id }); return yes(); }
   cmdExit(r) {
-    const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (Math.abs(c.v) > 6) return no('Slow down first'); for (const [a, b] of [[1.55, .1], [-1.55, .1], [1.55, -1.4], [-1.55, -1.4], [0, -2.9], [0, 3.2], [2.3, 0], [-2.3, 0], ...(c.wade > .5 ? [[3.4, 0], [-3.4, 0], [0, 4.6], [0, -4.6]] : [])]) { const x = c.x + a * Math.cos(c.dir) + b * Math.sin(c.dir), z = c.z - a * Math.sin(c.dir) + b * Math.cos(c.dir), L = this.level(x, z); let y = this.floorAt(x, z, c.y + 1); if (L !== null && L - y > SWIM.deep) y = L - SWIM.float; if (Math.abs(y - c.y) > (L === null ? 1.6 : 6) || !inWorld(x, z) || this.clearance(x, z, r, y + STEPUP, y + BODY) < 0) continue; this.leaveCar(r); Object.assign(r, { x, z, y, px: x, pz: z, py: y, speed: 0, dir: c.dir, pdir: c.dir }); this.emit({ type: 'exit', id: r.id, c: c.id, x, y, z, dir: c.dir }); return yes(); } return no('No room to get out here');
+    const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (Math.abs(c.v) > 6) return no('Slow down first'); for (const [a, b] of [[-1.55, .1], [1.55, .1], [-1.55, -1.4], [1.55, -1.4], [0, -2.9], [0, 3.2], [2.3, 0], [-2.3, 0], ...(c.wade > .5 ? [[3.4, 0], [-3.4, 0], [0, 4.6], [0, -4.6]] : [])]) { const x = c.x + a * Math.cos(c.dir) + b * Math.sin(c.dir), z = c.z - a * Math.sin(c.dir) + b * Math.cos(c.dir), L = this.level(x, z); let y = this.floorAt(x, z, c.y + 1); if (L !== null && L - y > SWIM.deep) y = L - SWIM.float; if (Math.abs(y - c.y) > (L === null ? 1.6 : 6) || !inWorld(x, z) || this.clearance(x, z, r, y + STEPUP, y + BODY) < 0) continue; this.leaveCar(r); Object.assign(r, { x, z, y, px: x, pz: z, py: y, speed: 0, dir: c.dir, pdir: c.dir }); this.emit({ type: 'exit', id: r.id, c: c.id, x, y, z, dir: c.dir }); return yes(); } return no('No room to get out here');
   }
   cmdHorn(r) { const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (r.said > this.time) return no('Busy'); r.said = this.time + .5; this.emit({ type: 'horn', id: r.id, x: c.x, z: c.z }); this.wild?.scare(c.x, c.z, 45); return yes(); }
   leaveCar(r) { const c = this.cars.get(r.car); if (c) { c.driver = 0; c.th = 0; } r.car = null; r.vy = 0; r.air = false; }
@@ -94,6 +94,7 @@ export class Sim {
       const r = c.driver ? this.get(c.driver) : null; if (c.driver && (!r || !r.online || r.car !== c.id)) c.driver = 0; c.rider = r; /* WATER */ const want = this.wet.ford(c, r?.want || c.ai || {}); const hit = Math.max(drive(this, c, STEP, want), this.wild?.dodge(c) || 0); this.wet.drift(c); /* WATER end */ if (r && !r.car) continue; if (hit > 2.2) this.emit({ type: 'crash', c: c.id, id: c.driver, x: c.x, z: c.z, f: Math.min(1, hit / 16) }); if (r) { this.seat(r, c); r.px = c.px; r.pz = c.pz; r.py = c.py; r.pdir = c.pdir; }
       const v = Math.hypot(c.v, c.s); if (v > .5) for (const p of this.players.values()) if (p.online && !p.car && !p.ko && Math.abs(p.y - c.y) < 1.4 && Math.hypot(p.x - c.x, p.z - c.z) < 4) { const g = this.carGap(p.x, p.z, p); if (g > .05) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), u = (p.x - c.x) * k - (p.z - c.z) * s, d = u >= 0 ? 1 : -1, q = CAR.wid / 2 + PAD + .12 - Math.abs(u), x = p.x + k * d * q, z = p.z - s * d * q; if (this.clearance(x, z, p, p.y + STEPUP, p.y + BODY) >= 0 && this.dry(x, z)) { p.x = x; p.z = z; } else c.v *= .4; if (v > 4 && !p.air) { p.vy = Math.min(4.2, v * .28); p.air = true; p.speed = Math.min(5, v * .4); p.dir = Math.atan2(k * d, -s * d); this.emit({ type: 'bump', id: p.id, x: p.x, z: p.z }); this.sys.combat.fight.struck(p, c, v); } }
     }
+    meetAll(this.cars, this.tick % 30 === 1, (a, b, v) => { if (v > 2.2) this.emit({ type: 'crash', c: a.id, id: a.driver || b.driver, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, f: Math.min(1, v / 16) }); });
   }
   // ---- blocks
   /** Where a block may go: own land, next to something solid, in reach, free of people and cars. */

@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Cuts, cleans and packs the recordings into assets/sound and writes src/audio/manifest.js.
 
-usage: python3 -I tools/sound/build.py <folder with the downloaded sources>   (see tools/sound/fetch.py)
+usage: python3 -I tools/sound/build.py <folder with the downloaded sources> [pack ...]   (see tools/sound/fetch.py)
+With pack names only those are built and the others stay as they are.
 
 Downloads are data only: nothing from them is run; ffmpeg decodes them. Needs ffmpeg, numpy, scipy.
 """
-import fnmatch, json, math, os, subprocess, sys
+import fnmatch, json, math, os, re, subprocess, sys
 import numpy as np
 from scipy import signal
 
 SR = 44100
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.append(os.path.join(ROOT, 'tools', 'sound'))
+import engine  # noqa: E402
 from recipes import SPRITES  # noqa: E402
 from sources import OGA, FREESOUND  # noqa: E402
 
@@ -48,6 +50,15 @@ def load(path):
             raise ValueError('no sound in ' + path)
         CACHE[path] = x
     return CACHE[path]
+
+
+def whole(src, name):
+    """All of a long recording, for the engine loops."""
+    path = find(src, name)
+    if ('all', path) not in CACHE:
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True)
+        CACHE['all', path] = np.frombuffer(r.stdout, np.float32)
+    return CACHE['all', path]
 
 
 def envelope(x, ms=8):
@@ -230,6 +241,9 @@ def make(src, spec):
     """All takes of one sound as finished float arrays, plus what the manifest says about them."""
     cls, meta = spec['class'], {}
     out = []
+    if 'engine' in spec:
+        x, hz = engine.layer(lambda f: whole(src, f), spec['engine'])
+        return [level(x, cls)], {'loop': 1, 'hz': round(hz, 4)}
     if 'grains' in spec:
         x = grains(src, spec['grains'], spec['seconds'], spec['rate'], 7)
         x = band(x, spec.get('hp', 60), spec.get('lp'))
@@ -280,20 +294,38 @@ def licence(out, used):
         lines += [f'{s["title"]} - {s["author"]} - CC0', f'  https://opengameart.org/content/{slug}']
     for i in sorted({u.split('/')[1] for u in used if u.startswith('freesound/')}):
         s = FREESOUND[i]
-        lines += [f'{s["title"]} - {s["author"]} - CC0 (freesound.org sound {i})', f'  {s["file"]}']
+        lines += [f'{s["title"]} - {s["author"]} - CC0 (freesound.org sound {i})', f'  {s.get("page", s["file"])}']
     with open(os.path.join(out, 'LICENSE.txt'), 'w') as f:
         f.write('\n'.join(lines) + '\n')
 
 
-def main(src):
+def parts_of(spec):
+    """Every recording a recipe names."""
+    if 'engine' in spec:
+        return [c[0] for _, cuts in spec['engine']['parts'] for c in cuts]
+    return [t['f'] if isinstance(t, dict) else t for t in spec.get('takes', []) + spec.get('grains', [])]
+
+
+def main(src, only=()):
     out = os.path.join(ROOT, 'assets', 'sound')
     os.makedirs(out, exist_ok=True)
     for f in os.listdir(out):
-        if f.endswith('.mp3'):
+        if f.endswith('.mp3') and (f[:-4] in only or not only or f[:-4] not in SPRITES):
             os.remove(os.path.join(out, f))
     mark = .05
     sounds, sprites, report, used, total = {}, {}, {}, set(), 0
+    if only:
+        old = open(os.path.join(ROOT, 'src', 'audio', 'manifest.js')).read()
+        kept = {m[1]: json.loads(m[2]) for m in re.finditer(r'^  "(\w+)": (\{.*\}),$', old, re.M)}
+        said = json.load(open(os.path.join(ROOT, 'tools', 'sound', 'report.json')))['sounds']
     for sprite, (kbps, group) in SPRITES.items():
+        used.update(p for spec in group.values() for p in parts_of(spec))
+        if only and sprite not in only:
+            sounds.update({n: kept[n] for n in group})
+            report.update({n: said[n] for n in group})
+            sprites[sprite] = sprite + '.mp3'
+            total += os.path.getsize(os.path.join(out, sprite + '.mp3'))
+            continue
         track = [np.zeros(int(.25 * SR))]
         track[0][int(mark * SR):int(mark * SR) + 2] = .95  # the click the player measures the decoder's delay by
         at = .25
@@ -310,7 +342,7 @@ def main(src):
                 if meta.get('loop'):
                     pad = int(.12 * SR)  # the loop carries on past both ends, so a shifted start still loops cleanly
                     piece = np.concatenate([x[-pad:], x, x[:pad]])
-                    where.append([round(at + .12, 5), round(dur, 5)])
+                    where.append([round(at + pad / SR, 7), round(dur, 7)])
                 else:
                     piece = x
                     where.append([round(at, 4), round(dur, 4)])
@@ -321,8 +353,6 @@ def main(src):
             report[name] = {'class': spec['class'], 'takes': len(takes), 'seconds': round(sum(len(x) for x in takes) / SR, 2),
                             'lufs': [round(float(min(map(loudness, takes))), 1), round(float(max(map(loudness, takes))), 1)],
                             'peak_db': round(float(20 * math.log10(max(np.abs(x).max() for x in takes))), 1)}
-            for t in spec.get('takes', []) + spec.get('grains', []):
-                used.add(t['f'] if isinstance(t, dict) else t)
         data = np.concatenate(track)
         path = os.path.join(out, sprite + '.mp3')
         encode(data, path, kbps)
@@ -341,4 +371,4 @@ def main(src):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:])
