@@ -7,9 +7,9 @@ import hard
 from hard import *
 def M(col,rough,metal,kind,tile,scale): m=Mat(col,rough,metal,kind);m.tile=tile;m.scale=scale;m.fit=None;return m
 def fit(m,ax,ay,r=(.02,.02,.98,.98)): q=M(m.col,m.rough,m.metal,m.kind,m.tile,1);q.fit=(ax,ay,r);return q
-PAINT=M((1,1,1),.34,0,1,0,.9);PLAST=M((.024,.024,.026),.62,0,7,1,.26);DARK=M((.007,.007,.008),.9,0,0,1,.4);STEEL=M((.060,.060,.064),.44,.6,7,2,.55);POWDER=M((.018,.018,.019),.42,.15,7,1,.10);ALU=M((.62,.62,.63),.36,.95,14,2,.45);CHROME=M((.86,.87,.88),.08,1,13,0,1);MIRROR=M((.92,.93,.94),.03,1,13,0,1)
-RUB=M((.021,.021,.022),.88,0,6,3,.20);SEAL=M((.010,.010,.011),.55,0,6,3,.3);RIM=M((.34,.34,.35),.34,.9,14,2,.6);RIMD=M((.035,.035,.038),.36,.6,14,2,.6);DISC=M((.42,.41,.40),.32,1,14,2,.25);IRON=M((.050,.042,.036),.75,.5,7,2,.3)
-SEAT=M((.034,.031,.029),.58,0,5,1,.17);QUILT=M((.30,.125,.052),.60,0,5,4,.24);TRIM=M((.10,.095,.088),.72,0,5,1,.12);CARPET=M((.030,.028,.026),.96,0,5,6,.10);WOOD=M((.50,.50,.50),.80,0,5,5,.5);CANVAS=M((.30,.27,.17),.93,0,5,6,.30);PLATE=M((.24,.24,.25),.42,.8,14,7,.24);ROPE=M((.62,.55,.42),.95,0,5,8,.05);BELT=M((.10,.012,.010),.8,0,5,6,.10)
+PAINT=M((1,1,1),.34,0,1,0,.9);PLAST=M((.024,.024,.026),.62,0,7,1,.26);DARK=M((.007,.007,.008),.9,0,0,1,.4);STEEL=M((.060,.060,.064),.44,.6,7,2,.55);POWDER=M((.020,.020,.021),.40,.10,7,12,.16);ALU=M((.62,.62,.63),.36,.95,14,2,.45);CHROME=M((.86,.87,.88),.08,1,13,0,1);MIRROR=M((.92,.93,.94),.03,1,13,0,1)
+RUB=M((.021,.021,.022),.88,0,6,3,.20);SEAL=M((.010,.010,.011),.55,0,6,3,.3);RIM=M((.34,.34,.35),.34,.9,14,2,.6);RIMD=M((.030,.030,.032),.34,.55,14,12,.3);DISC=M((.42,.41,.40),.32,1,14,2,.25);IRON=M((.050,.042,.036),.75,.5,7,2,.3)
+SEAT=M((.034,.031,.029),.58,0,5,1,.10);QUILT=M((.30,.125,.052),.60,0,5,4,.24);TRIM=M((.10,.095,.088),.72,0,5,1,.12);CARPET=M((.030,.028,.026),.96,0,5,6,.10);WOOD=M((.50,.50,.50),.80,0,5,5,.5);CANVAS=M((.30,.27,.17),.93,0,5,6,.30);PLATE=M((.24,.24,.25),.42,.8,14,7,.24);ROPE=M((.62,.55,.42),.95,0,5,8,.05);BELT=M((.10,.012,.010),.8,0,5,6,.10)
 LAMP=M((.95,.95,.92),.12,0,3,9,1);BOWL=M((.80,.81,.82),.12,1,15,0,1);RED=M((.42,.008,.006),.10,0,2,10,1);AMB=M((.72,.20,.012),.12,0,4,10,1);BACK=M((.70,.70,.68),.12,0,12,10,1);SCREEN=M((1,1,1),.10,0,9,11,1);SPEED=M((.02,.02,.02),.18,0,16,0,1);REVS=M((.02,.02,.02),.18,0,17,0,1);SIGN=M((.72,.68,.52),.50,0,0,1,.3);INK=M((.012,.012,.012),.5,0,0,1,.3);LETTER=M((.26,.255,.24),.80,0,6,1,.3)
 MUD=M((.075,.066,.055),.95,0,0,13,.4);MESH=M((.10,.10,.105),.5,.5,0,14,.12);CAN=M((.10,.125,.055),.48,.1,7,15,1);HOOK=M((.50,.030,.018),.36,.1,7,0,.3);ORANGE=M((.62,.11,.02),.5,0,7,1,.3);GLASS=M((.03,.04,.042),.04,0,8,0,1);LENS=M((.5,.5,.5),.03,1,8,0,1);YELLOW=M((.55,.36,.04),.4,.3,7,2,.3)
 def cbox(c,size,m,r=.012,R=None,taper=None,skip=()):
@@ -50,6 +50,7 @@ def cbox(c,size,m,r=.012,R=None,taper=None,skip=()):
     if R is not None: v=v@np.asarray(R).T
     return part(v+np.array(c,float),F,m)
 def pipe(P,r,m,n=8,closed=False,cap=False): return tube(P,r,m,[max(5,n),4,3][Q[0]]/[.9,.6,.4][Q[0]]-.01,closed=closed,cap=cap)
+def seal(P,m=SEAL): return tube(P,.0085,m,4.4,closed=True)
 def turn(P,m,n=20,axis='x',c=(0,0,0)): return lathe(P,m,[n,max(6,n*.5),5][Q[0]]/[1,.6,.3][Q[0]]+.01,axis,c)
 def near(*p): return flat(list(p)) if Q[0]==0 else []
 def mid(*p): return flat(list(p)) if Q[0]<2 else []
@@ -78,8 +79,10 @@ def word(t,h,place,m,d=0,bold=.24,gap=.42):
             a=np.array([x0-.5,y0-.7]);b=np.array([x1-.5,y1-.7]);e=unit(b-a);p=np.array([-e[1],e[0]])*bold/2;a=a-e*bold*.42;b=b+e*bold*.42;q=[(k[0]*r+k[1]*u)*s+o for k in(a-p,b-p,b+p,a+p)];V+=[k+N*d for k in q];F+=[(n,n+1,n+2),(n,n+2,n+3)]
             if d and Q[0]==0: V+=[k-N*.002 for k in q];F+=[f for k in range(4) for f in((n+k,n+4+k,n+4+(k+1)%4),(n+k,n+4+(k+1)%4,n+(k+1)%4))]
             n=len(V)
-    return part(V,F,m)
+    return {**part(V,F,m),'free':1}
 line=lambda o,r,u: (lambda t: (np.array(o,float)+np.array(r,float)*t,r,u))
+def mirrorglass(c,w,h,R=None,k=.9): # slightly domed, looks backwards
+    t=np.linspace(-1,1,5);return move(skin(lambda g: np.stack([g[...,0]*w/2,g[...,1]*h/2,k*((g[...,0]*w/2)**2+(g[...,1]*h/2)**2)],-1),t,t,MIRROR,(0,0,-1)),c,R)
 # ---- lamps, looking along +Z; the lens goes into the glass mesh
 def headlamp(c,r,R=None,ring=POWDER):
     if Q[0]==2: return [move(turn([(r,.0),(r*.8,.018),(0,.020)][::-1],LAMP,8,'z'),c,R)]
@@ -124,7 +127,7 @@ def wheel(R,W,r,style,spare=False):
             for k in range(18): a=2*np.pi*k/18;o.append(turn([(.0075,0),(.006,.008),(0,.009)][::-1],CHROME,6,'x',(s+.006,(r-.006)*np.cos(a),(r-.006)*np.sin(a))))
         else: # pressed steel with round windows
             F=lambda p: (lambda R_: np.stack([x0-.016+.040*np.clip((R_-.07)/.10,0,1)**1.3*np.clip((r-.024-R_)/.022,0,1)**.5,p[...,0],p[...,1]],-1))(np.hypot(p[...,0],p[...,1]));cc=lambda x,y,R_,n: np.stack([x+R_*np.cos(np.arange(n)*2*np.pi/n),y+R_*np.sin(np.arange(n)*2*np.pi/n)],1)
-            o.append(plate(cc(0,0,r-.027,30),F,A,h=.06,grid=.045,r=.004,d=.012,seg=1,holes=[cc(.128*np.cos(a),.128*np.sin(a),.027,10) for a in np.arange(8)*np.pi/4]))
+            o.append(plate(cc(0,0,r-.027,24),F,A,h=.07,grid=.055,r=.004,d=.012,seg=1,holes=[cc(.128*np.cos(a),.128*np.sin(a),  .027,8) for a in np.arange(8)*np.pi/4]))
         o.append(turn([(.082,x0-.030),(.084,x0-.010),(.060,x0+.002),(.046,x0+.006),(.042,x0+.030),(.034,x0+.040),(0,x0+.042)][::-1],A,18));o.append(turn([(.030,x0+.040),(.026,x0+.0445),(0,x0+.045)][::-1],POWDER,14))
         for k in range(6): a=2*np.pi*(k+.5)/6;o.append(turn([(.0105,0),(.0095,.018),(.004,.023),(0,.023)][::-1],CHROME,6,'x',(x0-.002,.066*np.cos(a),.066*np.sin(a))))
         o.append(pipe([(s-.030,r-.022,0),(s-.010,r-.040,0)],.004,DARK,5))
@@ -135,9 +138,9 @@ def wheel(R,W,r,style,spare=False):
     return o
 # ---- suspension, unit height from the axle to the frame
 def spring():
-    a=np.linspace(0,2*np.pi*5.5,40)
+    a=np.linspace(0,2*np.pi*5.5,34)
     if Q[0]: return [pipe([(0,0,0),(0,1.05,0)],.05,HOOK,5)]
-    return [tube(np.stack([.054*np.cos(a),.05+a/a[-1]*.88,.054*np.sin(a)],1),(.0095,.013),HOOK,5,cap=False),turn([(.062,.02),(.064,.045),(.02,.05)][::-1],IRON,12,'y'),turn([(.02,.95),(.064,.955),(.062,.99)][::-1],IRON,12,'y'),pipe([(.095,-.04,.02),(.095,.56,.02)],.026,YELLOW,9),pipe([(.095,.5,.02),(.095,1.05,.02)],.011,CHROME,6),pipe([(.095,-.055,-.01),(.095,-.055,.05)],.018,RUB,7,cap=True)]
+    return [tube(np.stack([.054*np.cos(a),.05+a/a[-1]*.88,.054*np.sin(a)],1),(.0095,.013),HOOK,4,cap=False),turn([(.062,.02),(.064,.045),(.02,.05)][::-1],IRON,12,'y'),turn([(.02,.95),(.064,.955),(.062,.99)][::-1],IRON,12,'y'),pipe([(.095,-.04,.02),(.095,.56,.02)],.026,YELLOW,9),pipe([(.095,.5,.02),(.095,1.05,.02)],.011,CHROME,6),pipe([(.095,-.055,-.01),(.095,-.055,.05)],.018,RUB,7,cap=True)]
 def axle(hx):
     o=[pipe([(-hx+.11,0,0),(hx-.11,0,0)],.042,IRON,9),turn([(0,-.15),(.070,-.13),(.128,-.05),(.134,.03),(.10,.09),(.05,.125),(.04,.17)][::-1],IRON,16,'z',(.12,0,0))]
     if Q[0]==0:
@@ -159,7 +162,7 @@ def seat(x,y,z,m=QUILT,b=SEAT,tilt=-13,w=.50):
     vb=[0,.04,.10,.3,.5,.7,.9,.96,1];o+=split(back,vb,(0,0,1));o.append(move(cbox((0,.30,-.012),(w-.03,.60,.085),b,.028,taper=lambda v: v*np.where(v[:,1:2]>0,[.84,1,.8],[1,1,1]),skip=[(2,1)]),bp,R))
     o.append(move(cbox((0,.700,.012),(.25,.155,.085),b,.030),bp,R));o+=near(move([cbox((0,.70,.056),(.17,.10,.012),m,.004)]+[pipe([(s*.055,.58,.005),(s*.055,.66,.008)],.007,CHROME,6) for s in(-1,1)],bp,R))
     for s in(-1,1):
-        a=.63*s;o+=near(pipe(cush(np.array([[a,v] for v in vs]))+[0,.003,0],.0045,TRIM,4),pipe(back(np.array([[a,v] for v in vb]))+[0,0,.003],.0045,TRIM,4),cbox((x+s*(H-.10),y-.075,z),(.035,.04,.46),STEEL,0))
+        a=.63*s;o+=near(pipe(back(np.array([[a,v] for v in vb]))+[0,0,.003],.0045,TRIM,4),cbox((x+s*(H-.10),y-.075,z),(.035,.04,.46),STEEL,0))
     return o
 def strap(P,w,m,side=(1,0,0)):
     """A belt: flat band along points, seen from both sides."""
@@ -196,7 +199,7 @@ def join(L):
             x,y,r=m.fit;lo=v.min(0);hi=v.max(0)
             t=[(w[:,c]-lo[c])/max(hi[c]-lo[c],1e-6) for c in(x,y)];uv=np.stack([r[0]+t[0]*(r[2]-r[0]),r[1]+(1-t[1])*(r[3]-r[1])],1)
         else: uv=np.stack([np.where(a==2,w[:,0],w[:,2]) if m is not WOOD else np.where(a==0,w[:,2],w[:,0]),np.where(a==1,w[:,0] if m is not WOOD else w[:,2],-w[:,1])],1)/m.scale;uv-=np.stack([np.floor(uv[a==j].min(0)) if (a==j).any() else np.zeros(2) for j in range(3)])[a]
-        V.append(w);F.append(inv.reshape(-1,3)+n);n+=k;C.append(np.concatenate([np.tile(m.col,(k,1)),np.full((k,1),m.tile),uv],1));D.append(np.tile([m.rough,m.metal,m.kind,1.],(k,1)))
+        V.append(w);F.append(inv.reshape(-1,3)+n);n+=k;C.append(np.concatenate([np.tile(m.col,(k,1)),np.full((k,1),m.tile),uv],1));D.append(np.tile([m.rough,m.metal,m.kind,2. if p.get('free') else 1.],(k,1)))
     return dict(v=np.concatenate(V),f=np.concatenate(F),c=np.concatenate(C),d=np.concatenate(D))
 def export(build,out,hinge,quick=False):
     """build(level)->{name: parts}; doors are baked where they hang and stored around their hinge."""
@@ -207,8 +210,9 @@ def export(build,out,hinge,quick=False):
         if not quick:
             for g in [solid]+[[k] for k in P if 'glass' not in k and k not in solid]:
                 V=np.concatenate([P[k]['v'] for k in g]);n=np.cumsum([0]+[len(P[k]['v']) for k in g]);F=np.concatenate([P[k]['f']+a for k,a in zip(g,n)]);A=np.clip(ao(V,F,.50 if g is solid else .18,96),0,1)**.8
-                for k,a,b in zip(g,n,n[1:]): P[k]['d'][:,3]=A[a:b]
+                for k,a,b in zip(g,n,n[1:]): P[k]['d'][:,3]=np.where(P[k]['d'][:,3]>1.5,1,A[a:b])
         for n,m in P.items():
+            m['d'][:,3]=np.minimum(m['d'][:,3],1)
             if n.startswith('door'): s=1 if n[4]=='L' else -1;m['v']=m['v']-[s*hinge[0],0,hinge[1]]
             v,N,c,d,f=shade(m,50);k=len(v);assert k<65536 and np.abs(c[:,4:]).max()<31,(n,k,np.abs(c[:,4:]).max());f=f.ravel();t=len(f)//3;tot+=t*{'wheel':4,'axle':2,'spring':4}.get(n,1);f=np.r_[f,[0]] if len(f)%2 else f
             b=np.round(np.c_[v/3,np.zeros(k)]*32767).astype('<i2').tobytes()+np.round(np.c_[N*127,np.zeros(k)]).astype('i1').tobytes()+np.c_[np.round(np.sqrt(np.clip(c[:,:3],0,1))*255),c[:,3]].astype('u1').tobytes()+np.round(np.c_[d[:,0]*255,d[:,1]*255,d[:,2]*10,d[:,3]*255]).astype('u1').tobytes()+np.round(c[:,4:]*1024).astype('<i2').tobytes()+f.astype('<u2').tobytes();b+=b'\0'*(-len(b)%4)

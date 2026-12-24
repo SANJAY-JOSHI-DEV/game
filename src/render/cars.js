@@ -20,8 +20,8 @@ vec3 mirrored(vec3 n,float rough){
 #ifdef USE_ENVMAP
   vec3 v=normalize(vViewPosition),r=reflect(-v,n),w=normalize((vec4(r,0.)*viewMatrix).xyz),e=getIBLRadiance(v,n,rough);
   vec2 a=w.xz/max(abs(w.x)+abs(w.z),.01); float t=textureLod(uNoise,a*.31+vW.xz*.0016,1.).r*.7+textureLod(uNoise,a*1.7+.3,1.).g*.3,h=.02+.42*t*t+.10*t,s=.02+rough*.5;
-  vec3 far=uAmbSky*vec3(.13,.17,.085)*(.55+.9*t)+uHor*.05,near=uAmbGnd*vec3(.55,.52,.40)+uSunCol*max(uSunDir.y,0.)*vec3(.034,.031,.017);
-  e=mix(e,far,smoothstep(h+s,h-s,w.y)); return mix(e,near*(.8+.4*t),smoothstep(.015+s,-.03-s,w.y));
+  vec3 far=uAmbSky*vec3(.13,.17,.085)*(.55+.9*t)+uHor*.05,near=uAmbGnd*vec3(.55,.52,.40)+uSunCol*max(uSunDir.y,0.)*mix(vec3(.018,.024,.008),vec3(.036,.030,.018),smoothstep(.3,.6,t));
+  e=mix(e,far,smoothstep(h+s,h-s,w.y)); return mix(e,near*(.5+.9*t),smoothstep(.015+s,-.03-s,w.y));
 #else
   return uAmbSky;
 #endif
@@ -43,7 +43,7 @@ function material(u) {
       if(vR<.5){ float arch=0.; for(int i=0;i<2;i++){ vec2 q=vO.zy-vec2(i==0?1.375:-1.315,.42); q.x=q.x*(q.x<0.?.72:1.25); arch=max(arch,smoothstep(1.0,.50,length(q))); } arch*=smoothstep(.52,.74,abs(vO.x));
         float low=smoothstep(1.0,.50,vO.y)*.9,d=max(low,arch*.95); k=smoothstep(.98-d*.62,1.20-d*.42,grime+.16)*(.30+.50*d)+smoothstep(.70,.78,e.r*.65+b.a*.35+d*.16)*smoothstep(.1,.5,d)*.5; k=max(k,d*d*.42*(.7+.6*e.b)); k=max(k,smoothstep(.55,1.,vON.y)*(.05+.16*smoothstep(.42,.66,a.b))); }
       else { float q=length(vO.yz); k=q>.385?.42+.35*smoothstep(.38,.62,grime):q>.215?.08+.34*smoothstep(.42,.66,grime):.05+.34*smoothstep(.48,.68,grime); }
-      k=max(k,(1.-smoothstep(.20,.70,shade))*.45*step(vO.y,1.0+vR)); if(is(3.)||is(2.)||is(4.)||is(12.)) k*=.35; if(is(5.)||vD.z>8.5&&vD.z<18.) k*=is(14.)?.8:.10; dirt=clamp(k,0.,.92)*uWear.x*1.05;
+      k=max(k,(1.-smoothstep(.20,.70,shade))*.45*step(vO.y,1.0+vR)); if(is(3.)||is(2.)||is(4.)||is(12.)) k*=.35; if(is(7.)) k*=.72; if(is(13.)||is(15.)) k*=.2; if(is(5.)||vD.z>8.5&&vD.z<18.) k*=is(14.)?.8:.10; dirt=clamp(k,0.,.92)*uWear.x*1.05;
       if(vD.z>15.5&&vD.z<17.5){ vec4 g=dial(vT.xy*2.-1.,is(16.)?uDash.x:uDash.y,is(16.)?1.1:.78); diffuseColor.rgb=g.rgb; glow=g.rgb*(.05+uLit.z*1.1)*(uLit.z>0.?1.:.0); dirt=0.; }
       if(is(9.)) glow=diffuseColor.rgb*(uLit.z>0.?.35+uLit.z*.35:0.);
       vec2 f=vT.xy*17.; spark=paint?uFlake*smoothstep(.62,.80,texture2D(uNoise,f).a)*smoothstep(1.4,.3,length(fwidth(f))*256.*.5):0.;
@@ -73,10 +73,10 @@ function dash(u, c, top) { const v = Math.abs(c.v), g = [0, .24, .46, .70, 1.01]
 /** The light of the head lamps on the ground: one patch over the land in front of the driven car that makes whatever is seen through it brighter. Only drawn at night. */
 class Beam {
   constructor(scene) {
-    const X = 14, Z = 18, g = new THREE.BufferGeometry(), i = []; this.n = (X + 1) * (Z + 1); this.at = []; for (let z = 0; z <= Z; z++) for (let x = 0; x <= X; x++) { const d = 2.3 + 34 * (z / Z) ** 1.7; this.at.push([(x / X * 2 - 1) * (1.6 + d * .55), d]); if (x < X && z < Z) { const a = z * (X + 1) + x; i.push(a, a + X + 1, a + 1, a + 1, a + X + 1, a + X + 2); } }
+    const X = 14, Z = 18, g = new THREE.BufferGeometry(), i = []; this.n = (X + 1) * (Z + 1); this.at = []; for (let z = 0; z <= Z; z++) for (let x = 0; x <= X; x++) { const d = 2.3 + 34 * (z / Z) ** 1.7; this.at.push([(x / X * 2 - 1) * (1.6 + d * 1.0), d]); if (x < X && z < Z) { const a = z * (X + 1) + x; i.push(a, a + X + 1, a + 1, a + 1, a + X + 1, a + X + 2); } }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('p', new THREE.BufferAttribute(new Float32Array(this.at.flat()), 2)); g.setIndex(i);
     this.power = { value: 0 }; const m = new THREE.ShaderMaterial({ uniforms: { k: this.power }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, vertexShader: 'attribute vec2 p; varying vec2 q; void main(){ q=p; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec2 q; uniform float k; void main(){ float l=0.; for(int i=0;i<2;i++){ float s=i==0?.5:-.5,z=q.y-1.7,a=(q.x-s-s*.06*z)/(z+.6); l+=exp(-a*a*14.)*.8+exp(-a*a*2.6)*.25; } float z=q.y-1.7; l*=smoothstep(.6,5.5,z)*smoothstep(33.,14.,z)/(1.+z*z*.0045); gl_FragColor=vec4(vec3(1.,.93,.80)*l*k,1.); }' });
+      fragmentShader: 'varying vec2 q; uniform float k; void main(){ float l=0.; for(int i=0;i<2;i++){ float s=i==0?.5:-.5,z=q.y-1.7,a=(q.x-s-s*.06*z)/(z+.6); l+=exp(-a*a*14.)*.8+exp(-a*a*4.5)*.25; } float z=q.y-1.7; l*=smoothstep(.4,3.5,z)*smoothstep(33.,14.,z)/(1.+z*z*.0045); gl_FragColor=vec4(vec3(1.,.93,.80)*l*k,1.); }' });
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2; this.mesh.matrixAutoUpdate = false; scene.add(this.mesh);
   }
   /** c: the car whose lamps are on, x z dir where it is drawn, or nothing. */
@@ -113,7 +113,7 @@ export class Cars {
     for (const z of [K.hubs[0][1], K.hubs[2][1]]) o.axles.push({ h: node(o.root, 0, K.tyre, z) });
     o.doors = [node(o.root, B.door[0], 0, B.door[1]), node(o.root, -B.door[0], 0, B.door[1])]; /* left, right: rotation.y opens them, minus for the left one; updateMatrix() after it and o.dirty = true */ const bones = [o.root, ...rolls, wheel, ...springs, ...o.axles.map(a => a.h), ...o.doors], skeleton = o.skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), update = skeleton.update.bind(skeleton); skeleton.update = () => { if (o.dirty) { o.dirty = false; update(); } };
     for (let q = 0; q < 3; q++) {
-      const G = this.merged[q + (T ? 3 : 0)] ||= merge([['body' + q, 0, true], ['doorL' + q, 12, true], ['doorR' + q, 13, true], ...[1, 2, 3, 4].map(b => ['wheel' + q, b, q > 0, true]), ['trim' + q, 0], ['steer' + q, 5, false], ...(q < 2 ? [6, 7, 8, 9].map(b => ['spring' + q, b]) : []), ...(q < 2 ? [10, 11].map(b => ['axle' + q, b]) : [])].filter(([n]) => g[n]).map(([n, bone, cast, roll]) => ({ g: g[n], bone, cast, roll })));
+      const G = this.merged[q + (T ? 3 : 0)] ||= merge([['body' + q, 0, true], ['doorL' + q, 12, true], ['doorR' + q, 13, true], ...[1, 2, 3, 4].map(b => ['wheel' + q, b, true, true]), ['trim' + q, 0], ['steer' + q, 5, false], ...(q < 2 ? [6, 7, 8, 9].map(b => ['spring' + q, b]) : []), ...(q < 2 ? [10, 11].map(b => ['axle' + q, b]) : [])].filter(([n]) => g[n]).map(([n, bone, cast, roll]) => ({ g: g[n], bone, cast, roll })));
       const m = new THREE.SkinnedMesh(G, body), h = new THREE.Group(), panes = [['body_glass' + q, 0], ['doorL_glass' + q, 12], ['doorR_glass' + q, 13]].filter(([n]) => g[n]), glass = panes.length && (this.merged[q + (T ? 9 : 6)] ||= merge(panes.map(([n, bone]) => ({ g: g[n], bone })))); m.onBeforeRender = () => { const c = this.sim.cars.get(id); if (c) dash(u, c, K.top[0]); }; m.bind(skeleton, new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.onBeforeShadow = shadowStart; m.onAfterShadow = shadowEnd; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), CAR.len / 2 + .8); m.computeBoundingSphere = () => {}; h.add(m);
       if (glass) { const b = new THREE.SkinnedMesh(glass, this.glass); b.bind(skeleton, new THREE.Matrix4()); b.boundingSphere = m.boundingSphere; b.computeBoundingSphere = () => {}; b.renderOrder = 3; h.add(b); } h.visible = false; o.root.add(h); o.hull.push(h);
     }

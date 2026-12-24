@@ -21,8 +21,8 @@ def scratches(n,l,seed,w=1):
 HT={};RO={}   # height in pixels, roughness -.5..+.5
 # 0 paint: even, with the faintest cloud; 1 grained plastic and leather; 2 metal: rolled, scratched, a trace of rust
 T[0]=rgb(.97+.05*(noise(30,seed=1)-.5));HT[0]=.0*xx+.5*noise(9,seed=2);RO[0]=.10*(noise(20,seed=3)-.5)
-g=noise(1.7,seed=6);g=np.minimum(g,noise(2.1,seed=60)+.12);T[1]=rgb(.86+.28*(g-.5)+.14*(noise(26,seed=7)-.5));HT[1]=1.5*g;RO[1]=.25*(.5-g)+.2*(noise(18,seed=61)-.5)
-c=scratches(34,70,10);a=.84+.22*(noise(22,.8,8)-.5)+.10*(noise(30,seed=9)-.5);ru=ss(.70,.86,noise(6,seed=11)*.75+noise(1,seed=12)*.25)*.5;T[2]=mix(rgb(a+.14*c),(.40,.24,.14),ru);HT[2]=.8*noise(20,.8,8)+.9*noise(3,seed=62)-.5*c;RO[2]=.5*ru+.12*(noise(16,.8,63)-.5)-.10*c
+g=noise(1.7,seed=6);g=np.minimum(g,noise(2.1,seed=60)+.12);T[1]=rgb(.86+.28*(g-.5)+.14*(noise(26,seed=7)-.5));HT[1]=1.0*g;RO[1]=.25*(.5-g)+.2*(noise(18,seed=61)-.5)
+c=scratches(34,70,10);a=.86+.12*(noise(22,.8,8)-.5)+.10*(noise(30,seed=9)-.5);ru=ss(.70,.86,noise(6,seed=11)*.75+noise(1,seed=12)*.25)*.5;T[2]=mix(rgb(a+.14*c),(.40,.24,.14),ru);HT[2]=.22*noise(20,.8,8)+.4*noise(3,seed=62)-.35*c;RO[2]=.5*ru+.12*(noise(16,.8,63)-.5)-.10*c
 T[3]=mix(rgb(.80+.26*(noise(1,seed=13)-.5)+.10*(noise(16,seed=14)-.5)),(.95,.80,.62),ss(.5,.85,noise(14,seed=15))*.22);HT[3]=.9*noise(1.2,seed=64);RO[3]=.1*(noise(10,seed=65)-.5)
 # 4 seat cover: upright pipes with a cross seam and stitches in a lighter thread
 r=np.abs(np.sin(np.pi*xx/64))**.38;q=np.abs(np.sin(np.pi*(yy+0)/128))**.16;g=noise(1.8,seed=16);a=(.42+.58*r)*(.55+.45*q)*(.90+.22*(g-.5)+.12*(noise(20,seed=17)-.5));T[4]=rgb(a);st=(np.minimum(np.abs(xx%64-6),np.abs(xx%64-58))<1.3)&(yy%11<7);T[4][st]=(1,.93,.80);HT[4]=9*r*q**.6+1.5*g+1.0*st;RO[4]=.15*(.5-g)
@@ -46,7 +46,7 @@ d=draw(bars);T[7]=rgb(np.clip(.66+.30*d+.18*(noise(9,seed=43)-.5)+.10*(noise(1,s
 # 9 light bar cell: four-sided reflector round a chip; 10 ribbed lens with prisms
 u,v=np.abs(xx-127.5)/128,np.abs(yy-127.5)/128;d=np.maximum(u,v);p=rgb(.35+.55*ss(.18,.95,d)*(.6+.4*(u>v)));p=mix(p,(1,1,1),1-ss(.16,.20,d));p=mix(p,(.05,.05,.05),ss(.93,.97,d));T[9]=p;HT[9]=30*d;RO[9]=0*xx
 pr=np.abs(((xx/16)%1)-.5)*2;pq=np.abs(((yy/32)%1)-.5)*2;T[10]=rgb(.62+.38*pr*(.6+.4*pq)-.30*ss(.90,1,np.maximum(u,v)));HT[10]=5*pr+3*pq;RO[10]=0*xx
-# 11 screen in the dash: own map with a route, 12 spare
+# 11 screen in the dash: own map with a route, 12 powder coat
 def dash(d,s):
     B=lambda b,**k: d.rectangle([c*s for c in b],**k)
     B((0,0,N,N),fill=(10,16,18))
@@ -54,7 +54,7 @@ def dash(d,s):
     d.line([(30*s,250*s),(60*s,190*s),(120*s,170*s),(150*s,110*s),(210*s,90*s),(240*s,20*s)],fill=(90,96,92),width=9*s);d.line([(30*s,250*s),(60*s,190*s),(120*s,170*s),(150*s,110*s)],fill=(255,176,40),width=9*s);d.ellipse([140*s,100*s,160*s,120*s],fill=(255,255,255));B((0,0,N,26),fill=(20,24,26))
     for k in range(4): d.ellipse([(12+k*24)*s,8*s,(22+k*24)*s,18*s],fill=(120,190,180))
     B((190,200,246,246),fill=(20,24,26),outline=(120,190,180),width=2*s);d.polygon([(218*s,208*s),(230*s,238*s),(218*s,230*s),(206*s,238*s)],fill=(240,240,235))
-T[11]=draw(dash,4,0,'RGB');HT[11]=0*xx;RO[11]=0*xx;T[12]=rgb(1+0.*xx);HT[12]=0*xx;RO[12]=0*xx
+T[11]=draw(dash,4,0,'RGB');HT[11]=0*xx;RO[11]=0*xx;T[12]=rgb(.96+.10*(noise(24,seed=70)-.5));HT[12]=.45*noise(1.6,seed=71);RO[12]=.12*(noise(18,seed=72)-.5)
 # 13 caked earth, 14 woven wire, 15 pressed can side
 a=noise(5,seed=51)*.5+noise(1.4,seed=52)*.5;T[13]=rgb(.45+.75*(a-.3),(1,.86,.70));HT[13]=16*a;RO[13]=0*xx
 w=lambda q: np.minimum(q%32,32-q%32);m=np.minimum(w(xx+yy),w(xx-yy));T[14]=rgb(.02+.95*(1-ss(3,5.5,m)));HT[14]=7*(1-ss(0,6,m));RO[14]=.4*ss(3,6,m)
