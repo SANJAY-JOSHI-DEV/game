@@ -19,7 +19,7 @@ export const U = {
   uCol: { value: COLOR.map(p => p.glow) }, uSubtle: { value: 1 }, uLamp: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uTreeFar: { value: 400 }, uRain: { value: 0 }, uCloudQ: { value: 2 },
   uWave: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, -1, 0)) },   // x, z, radius, strength
   uRun: { value: new THREE.Vector4(0, 0, 0, 0) }, 
-  uWind: { value: new THREE.Vector3(.8, .6, 1) },
+  uWind: { value: new THREE.Vector3(.8, .6, 1) }, uWaveT: { value: null }, uUnder: { value: 0 },   // the waves of the water (water.js) and whether the eye is below it
 };
 
 /** Haze between the eye and a point: rgb to add, a = what is left of the surface colour. Worked out per corner, not per pixel. */

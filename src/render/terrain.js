@@ -16,11 +16,13 @@ export class Terrain {
     this.scene = scene; this.ground = ground; this.src = chunkSource; this.chunks = new Map(); this.pending = new Set(); this.k = 1.5; this.soft = 1; this.keep = 420; this.tick = 0; this.group = new THREE.Group(); scene.add(this.group); this.free = [];
     const uni = { uGA: { value: arrays.a }, uGN: { value: arrays.n }, uHole }, mk = dug => { const m = new THREE.MeshLambertMaterial(); m.userData.uniforms = uni; return patch(m, {
       key: 'terrain2' + (dug ? 'D' : ''), lamps: true, vertHead: 'attribute vec4 cover; varying vec4 vC; varying vec3 vN;', vert: 'vC=cover; vN=normal;',
-      head: `varying vec4 vC; varying vec3 vN; ${GROUND} ${dug ? HOLE_GLSL : ''}`,
+      head: `uniform sampler2D uWaveT; uniform float uUnder; varying vec4 vC; varying vec3 vN; ${GROUND} ${dug ? HOLE_GLSL : ''}`,
       map: /* glsl */`${dug ? 'if(dugAt(vW.xz)) discard;' : ''}
         vec3 N0=normalize(vN),a=vec3(0.),n=vec3(0.),alb; float s=0.; float dist=distance(cameraPosition,vW); Spots sp=spots(vW.xz); vec4 mac=sp.a;
         float rk=clamp(vC.b+(mac.g-.5)*.5*step(.04,vC.b),0.,1.),dirt=worn(vC.r,sp),fo=vC.g*(1.-rk),gr=max(0.,1.-dirt-fo-rk); dirt*=1.-rk;
-        float far=smoothstep(18.,34.,dist); vec2 p=vW.xz*.5,dx=dFdx(p),dy=dFdy(p),q=mat2(.80,.60,-.60,.80)*vW.xz*.083,ex=dFdx(q),ey=dFdy(q);
+        float far=smoothstep(18.,34.,dist); vec2 p=vW.xz*.5; float sub=max(0.,-vW.y)*step(-7.,vW.y),cau=0.;
+        if(sub>.01&&dist<55.){ float ml=clamp(log2(dist*.16),0.,4.),m1=smoothstep(55.,25.,dist); vec4 k1=textureLod(uWaveT,vW.xz*.15+uTime*vec2(.031,.017),ml),k2=textureLod(uWaveT,vW.zx*.19-uTime*vec2(.019,.034),ml); /* seen through moving water: the bed sways, and the sun draws a bright net on it */ p+=(k1.rg-.5)*min(sub,1.2)*.16*m1*(1.-uUnder); cau=pow(max(0.,1.-abs(k1.b-k2.a)*3.6),5.)*m1*smoothstep(.02,.5,sub)*exp(-sub*.32); }
+        vec2 dx=dFdx(p),dy=dFdy(p),q=mat2(.80,.60,-.60,.80)*vW.xz*.083,ex=dFdx(q),ey=dFdy(q);
         // stones: pebbles along the water, scree below the rock and on worn tracks
         float shore=0.,peb=0.,scr=0.,hn=mac.r*.5+sp.c.b*.5; if(vW.y<3.4&&vW.y>-7.){ shore=smoothstep(2.3+hn,.7,vW.y)*smoothstep(-7.,-2.6,vW.y); peb=clamp(shore*smoothstep(.30,.52,hn+.25*smoothstep(.9,-.3,vW.y)),0.,1.); }
         scr=clamp(max(4.*rk*(1.-rk)*smoothstep(.40,.60,hn),smoothstep(.93,.80,N0.y)*smoothstep(60.,170.,vW.y)*(1.-rk)),0.,1.); float ow=1.-max(peb,scr); dirt*=ow; fo*=ow; gr*=ow;
@@ -38,6 +40,7 @@ export class Terrain {
         alb*=(.80+.40*sp.c.r)*mix(1.,.84+.32*sp.c.b,1.-far);
         if(shore>.01){ float sn=(1.-peb)*shore*dirt; alb=mix(alb,vec3(.30,.255,.185)*(.7+.6*n.z),sn*.75); }   // sand between the pebbles
         float wet=max(smoothstep(1.1,.05,vW.y)*step(-6.,vW.y),uRain*(.35+.5*dirt)); alb*=1.-.55*wet;
+        if(sub>0.) alb*=exp(-sub*vec3(.62,.20,.24))*(1.+cau*(1.6+uUnder)*min(1.,uSunCol.g*.25)*max(uSunDir.y,.15));
         float snow=smoothstep(360.,520.,vW.y+(mac.r-.5)*170.)*smoothstep(.55,.80,N0.y); alb=mix(alb,vec3(.72,.76,.82),snow);
         vec3 tint;float cov,line; territory(vW.xz,tint,cov,line); if(cov+line>.001){ line+=cov*wave(vW.xz); float lum=dot(alb,vec3(.3,.55,.15)); alb=mix(alb,tint*mix(vec3(1.),tint,.72)*(lum*1.9+.008)+alb*.09,min(stain(cov,dist),.8)); }
         diffuseColor.rgb=alb; float gAO=mix(.55,1.,n.z)*mix(1.,.72,fo*(1.-far));`,
