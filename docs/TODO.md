@@ -41,3 +41,5 @@ Big, later, in this order:
 | 18 | Wider, more open roads | After the trees and ground part is merged, as both touch the ground |
 | 19 | Larger and better map | Memory and loading time on the phone to be measured |
 | 20 | Two more villages with people who live there | They farm, fetch wood and water, trade, repair, cook, eat and sleep in their own beds by a daily plan; no aimless walking |
+
+Owner, 24 December: animals come later. First improve what is there, above all the two cars (their look is being worked on now, before any new vehicle). Dhool stays; boar and bear stay as they are until the animals' turn.
