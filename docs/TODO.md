@@ -21,3 +21,25 @@ The owner did not like demos 1 to 3: the screens are ours to design, bold and in
 
 Everything has to keep 60 frames per second on High on an Adreno 750.
 Also open: eleven houses in the new style, own voices for boar and bear, Android app.
+
+## Second list, 24 December
+
+Small, being done now with the running parts:
+
+| # | Wanted | Part |
+|---|---|---|
+| 13 | Front tyres, steering wheel and the driver's hands clearly turn left and right; better sitting posture, body moves with the car | physics |
+| 14 | Getting in and out looks like getting in and out | physics |
+| 15 | Car settings: steering, camera, colour, look of the car | screens |
+
+Big, later, in this order:
+
+| # | Wanted | Notes |
+|---|---|---|
+| 16 | New off-road cars after the kinds one knows from the road: a square luxury 4x4, a heavy full-size pickup, a long luxury SUV, a work truck | Own designs and names, no maker's names, logos or exact copies of a protected shape. Paint, glass, lamps and cabin at a much higher level; the two present cars get the same treatment |
+| 17 | Off-road motorbike | Lean, jumps, rider pose, own sound |
+| 18 | Wider, more open roads | After the trees and ground part is merged, as both touch the ground |
+| 19 | Larger and better map | Memory and loading time on the phone to be measured |
+| 20 | Two more villages with people who live there | They farm, fetch wood and water, trade, repair, cook, eat and sleep in their own beds by a daily plan; no aimless walking |
+
+Owner, 24 December: animals come later. First improve what is there, above all the two cars (their look is being worked on now, before any new vehicle). Dhool stays; boar and bear stay as they are until the animals' turn.

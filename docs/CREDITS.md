@@ -55,7 +55,6 @@ Each file in `assets/sound` is a pack cut from several recordings; `tools/sound/
 | 80 CC0 RPG SFX | rubberduck | [OpenGameArt](https://opengameart.org/content/80-cc0-rpg-sfx) | CC0 |
 | 85 Short music jingles | Kenney | [OpenGameArt](https://opengameart.org/content/85-short-music-jingles) | CC0 |
 | Ambient Bird Sounds | isaiah658 | [OpenGameArt](https://opengameart.org/content/ambient-bird-sounds) | CC0 |
-| Car engine start 01 | looneybits | [OpenGameArt](https://opengameart.org/content/car-engine-start-01) | CC0 |
 | Car Sound Effects Pack (Low Quality) | GGBotNet | [OpenGameArt](https://opengameart.org/content/car-sound-effects-pack-low-quality) | CC0 |
 | Car_door_SFX | looneybits | [OpenGameArt](https://opengameart.org/content/cardoorsfx) | CC0 |
 | CC0 Nature, Rain & Water Ambiences (11 Long Field Recordings · 52 min) | yorgen | [OpenGameArt](https://opengameart.org/content/cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min) | CC0 |
@@ -70,9 +69,7 @@ Each file in `assets/sound` is a pack cut from several recordings; `tools/sound/
 | Horse Trotting | EZduzziteh | [OpenGameArt](https://opengameart.org/content/horse-trotting) | CC0 |
 | Interface Sounds | Kenney | [OpenGameArt](https://opengameart.org/content/interface-sounds) | CC0 |
 | open chest SFX | Oiboo | [OpenGameArt](https://opengameart.org/content/open-chest-sfx) | CC0 |
-| racing car engine sound loops | domasx2 | [OpenGameArt](https://opengameart.org/content/racing-car-engine-sound-loops) | CC0 |
 | Shovel Sound | themightyglider | [OpenGameArt](https://opengameart.org/content/shovel-sound) | CC0 |
-| SuperTuxKart sound effects | Scribe | [OpenGameArt](https://opengameart.org/content/supertuxkart-sound-effects) | CC0 |
 | Swishes Sound Pack | artisticdude | [OpenGameArt](https://opengameart.org/content/swishes-sound-pack) | CC0 |
 | The Free Firearm Sound Library | Ben Jaszczak, et al. | [OpenGameArt](https://opengameart.org/content/the-free-firearm-sound-library) | CC0 |
 | tree chop fall thud | kheetor | [OpenGameArt](https://opengameart.org/content/tree-chop-fall-thud) | CC0 |
@@ -89,3 +86,20 @@ Each file in `assets/sound` is a pack cut from several recordings; `tools/sound/
 | horse.mp3 | 3bagbrew | [freesound preview 59569](https://cdn.freesound.org/previews/59/59569_571436-hq.mp3) | CC0 |
 | Deer_chucker_call_s | ferventtorpor | [freesound preview 696777](https://cdn.freesound.org/previews/696/696777_9391615-hq.mp3) | CC0 |
 | Moo 3 - Moo Moo the Cow | manofham | [freesound preview 700380](https://cdn.freesound.org/previews/700/700380_13818935-hq.mp3) | CC0 |
+| Hubcap2.wav | snardin42 | [freesound 73199](https://freesound.org/people/snardin42/sounds/73199/) | CC0 |
+| Car_Suspension_Creak.aif | nmscher | [freesound 86234](https://freesound.org/people/nmscher/sounds/86234/) | CC0 |
+| auto5.wav | escortmarius | [freesound 141459](https://freesound.org/people/escortmarius/sounds/141459/) | CC0 |
+| Car Crash | squareal | [freesound 237375](https://freesound.org/people/squareal/sounds/237375/) | CC0 |
+| 16_Car driving through burst water main on Wilton Way.MP3 | bengomori | [freesound 381698](https://freesound.org/people/bengomori/sounds/381698/) | CC0 |
+| Audi A4  1998 broken exhaust - start and drive off.MP3 | mcweigert | [freesound 390744](https://freesound.org/people/mcweigert/sounds/390744/) | CC0 |
+| 1978 Chrysler Newport Mopar Exterior Driving recorded by Muffler | chainsaw_dinner_party | [freesound 402825](https://freesound.org/people/chainsaw_dinner_party/sounds/402825/) | CC0 |
+| G52-06-Buckboard Wagon.wav | craigsmith | [freesound 437077](https://freesound.org/people/craigsmith/sounds/437077/) | CC0 |
+| vw diesel engine.mp3 | Evilmikie | [freesound 448217](https://freesound.org/people/Evilmikie/sounds/448217/) | CC0 |
+| BROKEN CAR WINDOW.wav | thecommondanger | [freesound 587928](https://freesound.org/people/thecommondanger/sounds/587928/) | CC0 |
+| Car Crash (with Glass) | magnuswaker | [freesound 592388](https://freesound.org/people/magnuswaker/sounds/592388/) | CC0 |
+| auto truck int driving on dirt road +small rocks hitting bottom of car.flac | kyles | [freesound 637192](https://freesound.org/people/kyles/sounds/637192/) | CC0 |
+| Ford Ranger (2000) RPM variations outside 4 mics | YannSauvin | [freesound 779214](https://freesound.org/people/YannSauvin/sounds/779214/) | CC0 |
+| Honda CRV 2014 Interior Gravel Road 03 | loganzsound | [freesound 784177](https://freesound.org/people/loganzsound/sounds/784177/) | CC0 |
+| Car Antilag (No cleanup, 32float) | modusmogulus | [freesound 797835](https://freesound.org/people/modusmogulus/sounds/797835/) | CC0 |
+| 3008gtrevving.wav | Mihacappy | [freesound 865222](https://freesound.org/people/Mihacappy/sounds/865222/) | CC0 |
+| Electric vehicle accelerating on loose gravel | ElevatorFan2020 | [freesound 883056](https://freesound.org/people/ElevatorFan2020/sounds/883056/) | CC0 |

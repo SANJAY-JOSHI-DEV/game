@@ -31,10 +31,19 @@ export const PLAY = {
   drink: S('steps', [L('drink', 1)], { range: 14 }),
   bed: S('steps', [L('cloth', 1), L('thump', .3, .25), L('cloth', .6, .45)], { range: 14 }),
   pickup: S('ui', [L('pickup', .9)], { pri: 3 }),
-  crash: S('vehicles', [L('crash', 1), L('breakMetal', .45, .05)], { pri: 5, range: 90, rev: .14 }),
+  // by strength: a dent, a hard hit, a wreck with glass. `again`: scraping along a wall is one crash that dies down, not one every frame
+  crash: S('vehicles', (o, v) => v < .5 ? [L('crashSoft', 1, 0, .9), L('bump', .8)] : v < .78 ? [L('crash', .8), L('bump', .7), L('parts', .3, .25)] : [L('crashHard', 1), L('crash', .7), L('window', .55, .05), L('parts', .5, .5)], { pri: 5, range: 90, rev: .14, again: .5 }),
+  stone: S('vehicles', [L('stone', 1)], { pri: 1, range: 20, rev: 0 }),
+  creak: S('vehicles', [L('creak', 1)], { pri: 1, range: 20, rev: 0 }),
+  bump: S('vehicles', (o, v) => v < .4 ? [L('bump', 1, 0, 1.25)] : [L('bump', 1), L('thump', .5), L('creak', .5, .09)], { pri: 2, range: 30, rev: .02 }),
+  shift: S('vehicles', [L('bump', 1, 0, 1.7), L('stone', .25, .03, .7)], { pri: 2, range: 12, rev: 0 }),
+  pop: S('vehicles', [L('pop', 1, 0, .85)], { pri: 2, range: 60, rev: .08 }),
+  closedStop: S('vehicles', [L('closedStop', .9)], { pri: 4 }),
+  dhoolStart: S('vehicles', [L('dhoolStart', .95)], { pri: 4 }),
+  dhoolStop: S('vehicles', [L('dhoolStop', .95)], { pri: 4 }),
   horn: S('vehicles', [L('horn', .9)], { pri: 4, range: 110 }),
   carDoor: S('vehicles', [L('carDoor', .9)]),
-  carStart: S('vehicles', [L('carStart', .9)], { pri: 4 }),
+  carStart: S('vehicles', [L('closedStart', .9)], { pri: 4 }),
   ball: S('fights', [L('thump', .9, 0, 1.5)]),
   talk: S('ui', [L('talk', .5)], { pri: 1 }),
   setWood: S('fights', [L('placeWood', 1)]),
@@ -93,6 +102,8 @@ export const EVENT = {
   draw: S('fights', [L('cloth', .5), L('empty', .35, .09)], { range: 25 }),
   roll: PLAY.roll,
   horn: PLAY.horn,
+  // into water, by strength: a foot, a body, a car
+  splash: S('steps', (o, v) => v < .45 ? [L('splash', 1, 0, 1.15)] : v < .8 ? [L('splash', 1), L('splash', .6, .09, .8)] : [L('splash', 1, 0, .6), L('splash', .9, .06, .8), L('splash', .5, .3, .7)], { pri: 3, range: 60, rev: .08, again: .15 }),
   crash: PLAY.crash,
 };
 for (const n of ['eat', 'drink', 'chest', 'craft', 'bowDraw', 'bowShoot', 'arrowHit', 'dig', 'takeover', 'pickup', 'lost', 'door', 'swim']) EVENT[n] = PLAY[n];
@@ -100,5 +111,7 @@ for (const n of ['eat', 'drink', 'chest', 'craft', 'bowDraw', 'bowShoot', 'arrow
 /** Names that sound as long as they are kept up: loops(name, loudness, place). */
 export const LOOPS = { campfire: { s: 'campfire', bus: 'nature', range: 28 }, furnace: { s: 'campfire', bus: 'nature', range: 16, rate: .8 } };
 
-/** Engine recordings, lowest first. Their own pitch in Hz is measured by tools/sound/build.py. */
-export const ENGINE = ['eng0', 'eng1', 'eng2', 'eng3'];
+/** What a car's tyres sound like by ground: [loop, loudness at full speed, how often a stone hits the body per metre]. */
+export const TYRES = { road: ['tyreDirt', .8, .05], gravel: ['tyreGravel', .75, .16], grass: ['tyreGrass', .55, .012], wood: ['tyreWood', .8, 0], wet: ['tyreWet', .8, .01] };
+/** Footstep surface (audio/ground.js) to the ground under a wheel. */
+export const WHEEL = { dirt: 'road', stone: 'gravel', sand: 'gravel', grass: 'grass', wood: 'wood', water: 'wet' };

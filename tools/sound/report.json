@@ -1,5 +1,5 @@
 {
- "bytes": 2759302,
+ "bytes": 3644898,
  "sounds": {
   "click": {
    "class": "ui",
@@ -721,16 +721,6 @@
    ],
    "peak_db": -7.4
   },
-  "crash": {
-   "class": "gun",
-   "takes": 2,
-   "seconds": 0.82,
-   "lufs": [
-    -13.9,
-    -13.7
-   ],
-   "peak_db": -2.0
-  },
   "horn": {
    "class": "car",
    "takes": 1,
@@ -751,65 +741,125 @@
    ],
    "peak_db": -2.4
   },
-  "carStart": {
+  "crashSoft": {
    "class": "car",
-   "takes": 1,
-   "seconds": 1.63,
+   "takes": 2,
+   "seconds": 0.84,
    "lufs": [
     -20.0,
     -20.0
    ],
-   "peak_db": -9.4
+   "peak_db": -2.0
   },
-  "eng0": {
+  "crash": {
+   "class": "gun",
+   "takes": 2,
+   "seconds": 1.58,
+   "lufs": [
+    -13.8,
+    -12.0
+   ],
+   "peak_db": -2.0
+  },
+  "crashHard": {
+   "class": "gun",
+   "takes": 1,
+   "seconds": 1.6,
+   "lufs": [
+    -12.2,
+    -12.2
+   ],
+   "peak_db": -2.0
+  },
+  "window": {
+   "class": "work",
+   "takes": 1,
+   "seconds": 0.87,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -13.2
+  },
+  "parts": {
+   "class": "work",
+   "takes": 2,
+   "seconds": 2.36,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "closedStart": {
+   "class": "car",
+   "takes": 1,
+   "seconds": 2.19,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -4.4
+  },
+  "closedStop": {
    "class": "engine",
    "takes": 1,
-   "seconds": 0.8,
+   "seconds": 1.7,
    "lufs": [
     -22.0,
     -22.0
    ],
-   "peak_db": -9.9
+   "peak_db": -10.6
   },
-  "eng1": {
+  "dhoolStart": {
+   "class": "car",
+   "takes": 1,
+   "seconds": 1.83,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -7.5
+  },
+  "dhoolStop": {
    "class": "engine",
    "takes": 1,
-   "seconds": 0.61,
+   "seconds": 1.46,
    "lufs": [
     -22.0,
     -22.0
    ],
-   "peak_db": -11.5
+   "peak_db": -9.8
   },
-  "eng2": {
-   "class": "engine",
-   "takes": 1,
-   "seconds": 0.56,
+  "pop": {
+   "class": "work",
+   "takes": 5,
+   "seconds": 0.7,
    "lufs": [
-    -22.0,
-    -22.0
+    -19.6,
+    -19.1
    ],
-   "peak_db": -12.7
+   "peak_db": -2.0
   },
-  "eng3": {
-   "class": "engine",
-   "takes": 1,
-   "seconds": 0.57,
-   "lufs": [
-    -22.0,
-    -22.0
-   ],
-   "peak_db": -13.1
-  },
-  "tyreDirt": {
+  "tyreGravel": {
    "class": "tyre",
    "takes": 1,
-   "seconds": 2.6,
+   "seconds": 3.4,
    "lufs": [
     -24.0,
     -24.0
    ],
-   "peak_db": -10.2
+   "peak_db": -2.2
+  },
+  "tyreDirt": {
+   "class": "tyre",
+   "takes": 1,
+   "seconds": 3.2,
+   "lufs": [
+    -24.0,
+    -24.0
+   ],
+   "peak_db": -11.8
   },
   "tyreGrass": {
    "class": "tyre",
@@ -821,15 +871,265 @@
    ],
    "peak_db": -3.7
   },
-  "skid": {
+  "tyreWood": {
    "class": "tyre",
    "takes": 1,
-   "seconds": 2.2,
+   "seconds": 2.8,
    "lufs": [
     -24.0,
     -24.0
    ],
-   "peak_db": -13.2
+   "peak_db": -7.0
+  },
+  "tyreWet": {
+   "class": "tyre",
+   "takes": 1,
+   "seconds": 2.4,
+   "lufs": [
+    -24.0,
+    -24.0
+   ],
+   "peak_db": -5.6
+  },
+  "skid": {
+   "class": "tyre",
+   "takes": 1,
+   "seconds": 2.1,
+   "lufs": [
+    -24.0,
+    -24.0
+   ],
+   "peak_db": -4.7
+  },
+  "stone": {
+   "class": "work",
+   "takes": 8,
+   "seconds": 1.28,
+   "lufs": [
+    -19.0,
+    -19.0
+   ],
+   "peak_db": -2.0
+  },
+  "creak": {
+   "class": "item",
+   "takes": 6,
+   "seconds": 2.34,
+   "lufs": [
+    -23.0,
+    -23.0
+   ],
+   "peak_db": -3.8
+  },
+  "bump": {
+   "class": "car",
+   "takes": 2,
+   "seconds": 0.9,
+   "lufs": [
+    -20.0,
+    -20.0
+   ],
+   "peak_db": -2.0
+  },
+  "closed_idle": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.86,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -10.2
+  },
+  "closed_on1": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.29,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -10.0
+  },
+  "closed_off1": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.9,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.8
+  },
+  "closed_on2": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.62,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -7.8
+  },
+  "closed_off2": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.12,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -10.0
+  },
+  "closed_on3": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.36,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -8.6
+  },
+  "closed_off3": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.02,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -10.3
+  },
+  "closed_on4": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.29,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -10.3
+  },
+  "closed_off4": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.94,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -11.0
+  },
+  "closed_on5": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.56,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -11.8
+  },
+  "closed_off5": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.35,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.9
+  },
+  "dhool_idle": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.76,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.2
+  },
+  "dhool_on1": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.36,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.1
+  },
+  "dhool_off1": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.0,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.6
+  },
+  "dhool_on2": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.3,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -8.7
+  },
+  "dhool_off2": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 2.18,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -10.2
+  },
+  "dhool_on3": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.81,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.0
+  },
+  "dhool_off3": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.98,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -8.6
+  },
+  "dhool_on4": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.68,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.3
+  },
+  "dhool_off4": {
+   "class": "engine",
+   "takes": 1,
+   "seconds": 1.86,
+   "lufs": [
+    -22.0,
+    -22.0
+   ],
+   "peak_db": -9.2
   }
  }
 }
