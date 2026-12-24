@@ -24,7 +24,7 @@ export function stance(sim, x, z, dir, y = Infinity, K = TYPES[0]) {
 export const newCar = (id, x, z, dir, tint, owner = 0) => ({ id, x, z, y: 0, px: x, pz: z, py: 0, dir, pdir: dir, v: 0, s: 0, vy: 0, wy: 0, wp: 0, wr: 0, pitch: undefined, roll: 0, ppitch: 0, proll: 0, comp: [0, 0, 0, 0], pcomp: [0, 0, 0, 0], on: 4, steer: 0, th: 0, brake: false, air: false, driver: 0, owner, tint, rpm: 0, gear: 0, load: 0, slip: 0, slipF: 0, slipR: 0, bump: 0, hit: 0, still: 0, tip: 0, right: 0 });
 
 // ---- numbers of the body
-const DROOP = .13, STROKE = .15, CG = .62, IP = 1.6, IR = .5, BELLY = .3, STEEP = 1.43 /* tan 55 degrees */, LONG = [1, .8], SIDE = [1.2, 1.4], LEVER = .75 /* side forces act a little higher than the ground: it leans, but does not trip on level ground */;
+const DROOP = .13, STROKE = .15, CG = .62, IP = 1.6, IR = .5, BELLY = .3, STEEP = 1.43 /* tan 55 degrees */, LONG = [1, .88], SIDE = [1.2, 1.4], LEVER = .75 /* side forces act a little higher than the ground: it leans, but does not trip on level ground */;
 const HW = CAR.wid / 2 - .02, HL = CAR.len / 2, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 /** Points of the body that touch the ground: [left, up, forward]. The last six are bonnet and roof, asked only when it leans. */
 const HULL = [[.85, .55, 2.05], [-.85, .55, 2.05], [.85, .55, -2.05], [-.85, .55, -2.05], [.85, .36, 0], [-.85, .36, 0], [.85, 1.15, 1.9], [-.85, 1.15, 1.9], [.66, 1.78, .4], [-.66, 1.78, .4], [.66, 1.78, -1.3], [-.66, 1.78, -1.3]];
@@ -90,6 +90,8 @@ class Body {
 }
 const B = new Body(), W = [0, 1, 2, 3].map(() => ({ n: 0, rx: 0, ry: 0, rz: 0, nx: 0, ny: 1, nz: 0 }));
 
+/** Full lock at this speed: what the tyres can use, so a phone's stick never asks for more; `beta`: room to steer against a slide. */
+export const lockAt = (K, v, at = 1, beta = 0) => Math.min(K.lock, K.lock / (1 + (v / K.fade) ** 2) + .035, Math.atan(1.1 * K.grip[at] * SIDE[at] * K.base / Math.max(1, v * v)) + .05 + beta);
 /** Engine and gearbox: turns by the road speed, clutch when starting, an automatic that shifts up late under load. Returns the pull (share of full). */
 function engine(c, K, dt, th, on) {
   if (!on) { c.rpm = Math.max(0, c.rpm - dt * 1.5); c.gear = 0; c.load = 0; return 0; }
@@ -126,7 +128,7 @@ export function drive(sim, c, dt, w) {
   }
   if (c.right) { rise(sim, c, dt, K); return 0; }
   const road = sim.smoothRoad(c.x, c.z), at = road ? 0 : 1, v = c.v, av = Math.abs(v), braking = th < 0 && v > .6 || th > 0 && v < -.6, hold = !th && av < .4; c.th = th; c.brake = braking || hand; c.hand = hand;
-  const side = K.grip[at] * SIDE[at], beta = av > 2 ? Math.abs(c.s) / av : 0, lock = Math.min(K.lock, K.lock / (1 + (v / K.fade) ** 2) + .035, Math.atan(1.1 * side * K.base / Math.max(1, v * v)) + .05 + beta); c.steer += clamp(st * lock - c.steer, -2.6 * dt, 2.6 * dt);
+  const side = K.grip[at] * SIDE[at], beta = av > 2 ? Math.abs(c.s) / av : 0, lock = lockAt(K, v, at, beta); c.steer += clamp(st * lock - c.steer, -2.6 * dt, 2.6 * dt);
   const pull = engine(c, K, dt, th, on), low = 1 + Math.max(0, Math.sin(c.grade || 0) * Math.sign(th || 1)) * (av < 7 ? 1.1 : 7.7 / av) /* low gears on a climb */, O = around(sim, c);
   let go = 0, stop = 0; if (braking) stop = K.stop[at]; else if (th > 0) go = th * K.acc[at] * Math.max(0, 1 - (v / K.top[at]) ** 2 * .98) * pull * low; else if (th < 0) go = th * 5 * Math.max(0, 1 + v / 7) * low; if (hold) stop = K.stop[at]; if (!stop) stop = av * K.slow[at] + (th ? .15 : on ? .9 + 1.1 * c.rpm : 3);
   B.take(c, K); const n = Math.max(1, Math.ceil(dt / .0085)), h = dt / n, sf = Math.sin(c.steer), cf = Math.cos(c.steer); let hit = 0, slipF = 0, slipR = 0, wheels = 0, touch = 0;
