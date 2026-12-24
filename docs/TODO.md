@@ -1,6 +1,6 @@
 # Open list from the owner's play test (24 December, version 0.10.0)
 
-To be done together, by several agents, once the owner has finished looking and says go.
+The owner said go on 24 December. Each part is merged as soon as it is finished and checked.
 
 | # | What the owner saw | Wanted | Part |
 |---|---|---|---|
@@ -14,6 +14,10 @@ To be done together, by several agents, once the owner has finished looking and 
 | 8 | Trees look like flat cards | Fuller crowns with volume, leaves that catch light, better middle and far versions; no large dark shapes inside the crowns | trees |
 | 9 | Setting screens hide the game | New screens after the owner picks demo 1, 2 or 3; the game stays visible while setting | screens |
 | 10 | Start page | A moving 3D scene, professional type and layout (same pick) | screens |
+| 11 | A car drives up a vertical rock wall at 72 km/h (video) | Tyres hold only to a real slope; a wall stops the car hard, too steep a slope lets it slide back or roll over | physics |
+| 12 | Engine is a faint hum with bursts of noise (video) | See 6 | sound |
+
+The owner did not like demos 1 to 3: the screens are ours to design, bold and in real 3D.
 
 Everything has to keep 60 frames per second on High on an Adreno 750.
 Also open: eleven houses in the new style, own voices for boar and bear, Android app.
