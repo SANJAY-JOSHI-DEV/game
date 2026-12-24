@@ -46,14 +46,13 @@ Owner, 24 December: animals come later. First improve what is there, above all t
 
 ## Saved on 24 December, 02:05 UTC (work stopped at the owner's word; limit)
 
-Live: 0.12.0. Everything below is in the history of the branch `claude/nice-rubin-3yt6dt` but not in the game yet; fetch with `git checkout -b x <commit>`.
+Live: 0.13.0 (it holds the first row). The other rows are in the history of the branch `claude/nice-rubin-3yt6dt` but not in the game yet; fetch with `git checkout -b x <commit>`.
 
 | Part | Commit | State |
 |---|---|---|
-| New screens, step 1 (settings strip, editor, build row, HUD, car settings) joined with 0.12.0 | 132583c | agent's checks passed; the joined version needs the full set of checks |
+| New screens, step 1; camera when leaving a car | in 0.13.0 | done |
 | 3D home and garage | 18be2a5 | in the middle; black patch above the camp fire to be fixed |
 | Trees and colours | cd1f27e | nearly done, final checks and numbers missing |
 | Look of the two cars | 8b7f671 | nearly done, final checks and numbers missing |
-| Camera when leaving a car | 92ccbda | small fix, one drive check missing |
 
-Next: check and merge these five, then rows 16 to 20, eleven houses, animals last.
+Next: check and merge these three, then rows 16 to 20, eleven houses, animals last.

@@ -28,7 +28,7 @@ Every downloaded file is listed here. Nothing comes from an existing game.
 | Boulders and cliffs | Poly Haven: rock_moss_set_01, rock_face_01, rock_face_02 | CC0 |
 | Props | Poly Haven: covered_car, street_lamp_01, wooden_crate_01, wooden_crate_02, wine_barrel_01, stone_fire_pit, large_castle_door, old_tyre, concrete_road_barrier_02, tree_stump_01, tree_stump_02, dead_tree_trunk_02, dry_branches_medium_01, wooden_bucket_01, wooden_lantern_01 | CC0 |
 | Mukta font | Ek Type, from `@fontsource/mukta` | OFL 1.1 (`assets/fonts/OFL.txt`) |
-| Barlow Condensed font | Jeremy Tribby, from `@fontsource/barlow-condensed` | OFL 1.1 (`assets/fonts/OFL-Barlow.txt`) |
+| Teko font | Indian Type Foundry, [Google Fonts](https://fonts.google.com/specimen/Teko), cut to Latin | OFL 1.1 (`assets/fonts/OFL-Teko.txt`) |
 | three.js, meshopt decoder | [three.js](https://threejs.org) | MIT (`vendor/three/LICENSE`) |
 | Grass, tree shapes, houses, bridges, castle, container, fence, blocks, football | Made in this project, code in `src/` and `tools/` | This project |
 | Tool swings, sky, water | Made by code | This project |
