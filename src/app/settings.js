@@ -1,13 +1,16 @@
 // Every player setting: one schema, used by the menu, by saving and by the systems that read it.
+import { GARAGE, PAINTS } from './garage.js';
 const on = [[false, 'Off'], [true, 'On']];
 const range = (sec, id, label, def, min, max, step, unit = '', help) => ({ sec, id, label, type: 'range', def, min, max, step, unit, help });
 const pick = (sec, id, label, def, options, help) => ({ sec, id, label, type: 'pick', def, options, help });
 const flip = (sec, id, label, def, help) => ({ sec, id, label, type: 'pick', flip: true, def, options: on, help });
 const act = (sec, id, label, help) => ({ sec, id, label, type: 'action', help });
 /** id, name, icon, one line for the overview. */
-export const SECTIONS = [['screen', 'Screen & app', 'full', 'Full screen, install, offline'], ['controls', 'Controls', 'pad', 'Buttons, joystick, tilt'], ['camera', 'Camera', 'cam', 'Look speed, distance, view'], ['graphics', 'Graphics', 'image', 'Presets and every detail'], ['fps', 'FPS & Performance', 'gauge', 'Frame limit, battery saver'], ['audio', 'Audio', 'sound', 'Volumes and mute'], ['gameplay', 'Gameplay', 'flag', 'Time, weather, bots, HUD'], ['access', 'Accessibility', 'person', 'Sizes, contrast, left-handed'], ['language', 'Language', 'text', 'English'], ['reset', 'Reset', 'turn', 'Start settings or world again']];
+export const SECTIONS = [['screen', 'Screen & app', 'full', 'Full screen, install, offline'], ['controls', 'Controls', 'pad', 'Buttons, joystick, tilt'], ['camera', 'Camera', 'cam', 'Look speed, distance, view'], ['car', 'Car', 'car', 'Paint, steering, camera'], ['graphics', 'Graphics', 'image', 'Presets and every detail'], ['fps', 'FPS & Performance', 'gauge', 'Frame limit, battery saver'], ['audio', 'Audio', 'sound', 'Volumes and mute'], ['gameplay', 'Gameplay', 'flag', 'Time, weather, bots, HUD'], ['access', 'Accessibility', 'person', 'Sizes, contrast, left-handed'], ['language', 'Language', 'text', 'English'], ['reset', 'Reset', 'turn', 'Start settings or world again']];
 /** Headings that start a group at the given setting. */
-export const HEADS = { layout: 'On-screen buttons', move: 'Walking', tiltSens: 'Phone tilt', camStick: 'Looking around', dist: 'Where the camera stands', preset: 'Quality', scale: 'Picture', shadow: 'Light and shadow', water: 'Water and sky', view: 'World', chars: 'People and effects', full: 'Screen', install: 'App', vol: 'Volumes', time: 'World', tint: 'On the screen', hints: 'Help' };
+export const HEADS = { layout: 'On-screen buttons', move: 'Walking', tiltSens: 'Phone tilt', camStick: 'Looking around', dist: 'Where the camera stands', preset: 'Quality', scale: 'Picture', shadow: 'Light and shadow', water: 'Water and sky', view: 'World', chars: 'People and effects', full: 'Screen', install: 'App', vol: 'Volumes', time: 'World', tint: 'On the screen', hints: 'Help', carSteer: 'Steering', carDist: 'Camera while driving', volCar: 'Feel and sound' };
+/** Settings another section owns and this one shows as well. */
+export const ALSO = { car: { carHeight: 'follow' } };
 
 /** px = target pixels per CSS pixel; the menu shows it as a share of the screen's own resolution. */
 export const PRESETS = {
@@ -31,6 +34,10 @@ export const SCHEMA = [
   act('controls', 'calibrate', 'Calibrate tilt', 'Hold the phone the way you like to play, then press Calibrate. That position becomes "stand still".'),
   pick('camera', 'camStick', 'Camera control', 'stick', [['stick', 'Right stick + drag'], ['drag', 'Drag only']], 'The right stick turns the camera while the left one walks. Dragging anywhere on the picture works too.'), range('camera', 'stickLook', 'Right stick speed', 1, .4, 2.5, .05, '×'), range('camera', 'camSens', 'Look sensitivity', 1, .3, 3, .05, '×'), range('camera', 'camSpeed', 'Vertical look speed', .8, .3, 1.5, .05, '×'), flip('camera', 'invertY', 'Invert vertical look', false), flip('camera', 'invertX', 'Invert horizontal look', false),
   range('camera', 'dist', 'Distance', 4.4, 2.4, 11, .1, 'm'), range('camera', 'height', 'Height', .35, -.3, 1.2, .05, 'm'), range('camera', 'shoulder', 'Shoulder offset', .3, -1, 1, .05, 'm'), range('camera', 'fov', 'Field of view', 60, 45, 80, 1, '°'), range('camera', 'follow', 'Follow while moving', .5, 0, 1, .05, '%', 'How strongly the camera turns behind you as you move. At 0% it only turns when you drag.'), range('camera', 'camSmooth', 'Smoothing', .4, 0, 1, .05, '%'), act('camera', 'recentre', 'Recentre now'),
+  ...GARAGE.map(v => ({ sec: 'car', id: v.set, label: v.name, type: 'pick', paint: true, def: -1, options: [[-1, 'As found'], ...PAINTS.map((p, i) => [i, p[0]])], help: v.tell })),
+  range('car', 'carSteer', 'Steering strength', 1, .5, 1.5, .05, '×', 'How far the wheels turn for the same push of the stick.'), range('car', 'carCentre', 'Return to straight', 1, 0, 1, .05, '%', 'How fast the wheel comes back when you let go.'), range('car', 'pedals', 'Pedal size', 1, .8, 1.25, .05, '×'),
+  range('car', 'carDist', 'Distance', 7.2, 4.5, 14, .1, 'm'), range('car', 'carHeight', 'Height', 0, -.5, 2, .05, 'm'),
+  range('car', 'shake', 'Camera shake', 1, 0, 1.5, .05, '%', 'Bumps, hits and rough ground. Also counts on foot.'), range('car', 'volCar', 'Engine loudness', 1, 0, 1.5, .05, '%'),
   { sec: G, id: 'preset', label: 'Preset', type: 'preset', def: 'auto' },
   range(G, 'scale', 'Render resolution', .6, .3, 1.5, .05, '%', 'Share of the screen\'s own resolution. The biggest effect on speed.'), pick(G, 'aa', 'Anti-aliasing', 'msaa2', [['off', 'Off'], ['fxaa', 'FXAA'], ['msaa2', 'MSAA 2×'], ['msaa4', 'MSAA 4×'], ['msaa8', 'MSAA 8×']]),
   pick(G, 'tex', 'Texture quality', 512, [[256, 'Low'], [512, 'Medium'], [1024, 'High']]), pick(G, 'aniso', 'Texture filtering', 4, [[1, 'Basic'], [2, '2×'], [4, '4×'], [8, '8×'], [16, '16×']]),

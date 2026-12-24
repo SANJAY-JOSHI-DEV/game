@@ -10,7 +10,7 @@ export class CameraRig {
   look(dx, dy) { const S = this.s, k = .0052 * S.get('camSens'); this.yaw = wrap(this.yaw - dx * k * (S.get('invertX') ? -1 : 1)); this.pitch = clamp(this.pitch + dy * k * S.get('camSpeed') * (S.get('invertY') ? -1 : 1), -.42, 1.25); this.idle = 0; this.back = null; this.turnV = 0; }
   /** Right stick: a turning speed instead of a distance. */
   turn(x, y, dt) { if (!x && !y) return; const S = this.s, k = S.get('stickLook') * dt; this.yaw = wrap(this.yaw - x * 2.9 * k * (S.get('invertX') ? -1 : 1)); this.pitch = clamp(this.pitch + y * 1.7 * k * S.get('camSpeed') / .8 * (S.get('invertY') ? -1 : 1), -.42, 1.25); this.idle = 0; this.back = null; this.turnV = 0; }
-  zoom(f) { this.s.set('dist', clamp(Math.round(this.s.get('dist') * f * 100) / 100, 2.4, 11)); }
+  zoom(f) { if (this.driving) { this.s.set('carDist', clamp(Math.round(this.s.get('carDist') * f * 100) / 100, 4.5, 14)); return; } this.s.set('dist', clamp(Math.round(this.s.get('dist') * f * 100) / 100, 2.4, 11)); }
   recentre(dir) { this.back = dir; }
   /** What a camera-sized ball at this point would touch: 0 nothing, 1 something solid, 2 a tree or pole that sight may pass. */
   touch(x, y, z, r = BALL) {
@@ -42,7 +42,7 @@ export class CameraRig {
     const S = this.s, calm = S.get('calm'), car = m.car || null, auto = S.get('autoCam') === 'move', tall = this.cam.aspect < .8, C = this.cam; this.idle += dt; if (!!car !== this.driving) { this.driving = !!car; this.hold = 0; this.idle = Math.max(this.idle, 1); if (car) this.back = m.dir; }
     this.under = !!m.under; // the eye follows a diver below the surface
     // How far away: a step back for running, a bigger one for the car, growing with speed; closer when crouching.
-    const v = car ? Math.abs(car.v) : m.speed, base = S.get('dist'), far = car ? (Math.max(base, 4) + 2.8 + (calm ? 0 : Math.min(1.9, v * .075))) / base : 1 + (calm ? 0 : .07 * smooth(2.2, 4.2, v) + .11 * smooth(4.6, 6.4, v)) - (m.low ? .12 : 0); this.far = this.first ? far : damp(this.far, far, car ? 2.4 : 2.0, dt); const want = base * this.far * (tall ? 1.06 : 1);
+    const v = car ? Math.abs(car.v) : m.speed, base = S.get('dist'), far = car ? (S.get('carDist') + (calm ? 0 : Math.min(1.9, v * .075))) / base : 1 + (calm ? 0 : .07 * smooth(2.2, 4.2, v) + .11 * smooth(4.6, 6.4, v)) - (m.low ? .12 : 0); this.far = this.first ? far : damp(this.far, far, car ? 2.4 : 2.0, dt); const want = base * this.far * (tall ? 1.06 : 1);
     // Which way: behind the walk, behind the car, or over the shoulder of a reversing driver.
     if (this.back !== null && this.back !== undefined) { const d = wrap(this.back - this.yaw); this.yaw = wrap(this.yaw + d * (1 - Math.exp(-dt * 9))); this.pitch = damp(this.pitch, REST, 7, dt); if (Math.abs(d) < .02 && Math.abs(this.pitch - REST) < .01) this.back = null; }
     else if (auto) {
@@ -52,7 +52,7 @@ export class CameraRig {
       const d = wrap(to - this.yaw), goal = pull * f * on * d; this.turnV = damp(this.turnV, clamp(goal, -3.2, 3.2), 10, dt); this.yaw = wrap(this.yaw + this.turnV * dt);
       if (pull && this.idle > wait + .6) { const g = this.sim.g, a = m.dir, L = car ? 5 : 3, up = car ? 0 : Math.atan2(g.at(m.x + Math.sin(a) * L, m.z + Math.cos(a) * L) - g.at(m.x, m.z), L); this.slope = damp(this.slope, clamp(up, -.35, .4), 1.6, dt); this.pitch = damp(this.pitch, (car ? .21 : REST) - this.slope * .55, .9 * f * on * Math.min(1, v / 4), dt); }
     }
-    const sm = S.get('camSmooth'), hi = S.get('height') * .5, P = this.v.set(m.x, m.y + (car ? 1.62 : m.focus ?? 1.5) + hi - this.dip, m.z); this.vdip += (-this.dip * 160 - this.vdip * 18) * Math.min(dt, .04); this.dip = clamp(this.dip + this.vdip * Math.min(dt, .04), -.1, .5); if (this.first || P.distanceTo(this.pivot) > 12) this.pivot.copy(P);
+    const sm = S.get('camSmooth'), hi = car ? S.get('carHeight') : S.get('height') * .5, P = this.v.set(m.x, m.y + (car ? 1.62 : m.focus ?? 1.5) + hi - this.dip, m.z); this.vdip += (-this.dip * 160 - this.vdip * 18) * Math.min(dt, .04); this.dip = clamp(this.dip + this.vdip * Math.min(dt, .04), -.1, .5); if (this.first || P.distanceTo(this.pivot) > 12) this.pivot.copy(P);
     const r = car ? 60 : 30 - 22 * sm; this.pivot.x = damp(this.pivot.x, P.x, r, dt); this.pivot.z = damp(this.pivot.z, P.z, r, dt); this.pivot.y = damp(this.pivot.y, P.y, car ? 9 : 11 - 5 * sm, dt); const p = this.pivot;
     // Feelers to both sides: turn away from a corner before it blocks the view, unless the player is looking around.
     if (this.idle > .35 && auto && v > .5) { const w = .42, [c] = this.way(p.x, p.y, p.z, this.yaw, this.pitch, want, hi, .4), [a] = this.way(p.x, p.y, p.z, this.yaw + w, this.pitch, want, hi, .4), [b] = this.way(p.x, p.y, p.z, this.yaw - w, this.pitch, want, hi, .4); if (c < want - .2 || a < want - .2 || b < want - .2) this.yaw = wrap(this.yaw + clamp((a - b) / want, -1, 1) * dt * (c < want - .2 ? 1.1 : .5)); }
@@ -64,6 +64,6 @@ export class CameraRig {
     const place = () => { const c = Math.cos(this.pitch), d = want * this.k * this.near0; const n = this.near0, mx = p.x + (ox - p.x) * n, mz = p.z + (oz - p.z) * n; this.pos.set(mx - sx * c * d, p.y + Math.sin(this.pitch) * d + hi * this.k * n, mz - cz * c * d); return d; }; let d = place(); for (let i = 0; i < 8 && this.touch(this.pos.x, this.pos.y, this.pos.z, .22) && this.k * want > .75; i++) { this.k *= .86; d = place(); }
     if (!this.sim.g.holes.near(this.pos.x, this.pos.z)) { const g = Math.max(this.under ? -99 : 0, this.sim.g.raw(this.pos.x, this.pos.z)) + .3; if (this.pos.y < g) this.pos.y = g; if (this.under && this.pos.y > -.32) this.pos.y = Math.max(-.32, g - .1); } this.near = d; C.position.copy(this.pos); C.rotation.set(-this.pitch * .96, this.yaw + Math.PI, 0, 'YXZ');
     const fv = damp(this.fov, calm ? 0 : car ? 9 * smooth(6, 30, v) : clamp((v - 4.2) / 2.2, 0, 1) * 5, 3.5, dt); if (Math.abs(fv - this.fov) > .002) { C.fov += fv - this.fov; this.fov = fv; C.updateProjectionMatrix(); }
-    if (this.shake > 0) { if (!calm) { const t = performance.now() * .034, a = this.shake * this.shake; C.position.x += Math.sin(t) * .06 * a; C.position.y += Math.sin(t * 1.3 + 2) * .06 * a; C.rotation.z += Math.sin(t * .9) * .012 * a; } this.shake = Math.max(0, this.shake - dt * 2.4); } C.updateMatrixWorld(); this.first = false;
+    if (this.shake > 0) { if (!calm) { const t = performance.now() * .034, a = this.shake * this.shake * S.get('shake'); C.position.x += Math.sin(t) * .06 * a; C.position.y += Math.sin(t * 1.3 + 2) * .06 * a; C.rotation.z += Math.sin(t * .9) * .012 * a; } this.shake = Math.max(0, this.shake - dt * 2.4); } C.updateMatrixWorld(); this.first = false;
   }
 }

@@ -1,0 +1,77 @@
+/* Settings, the button editor and building: narrow pieces at an edge. The game beside them stays clear, lit and moving. */
+
+/* ---- settings: a strip with a rail of tabs. The game keeps more than 60% of the screen. */
+.panel.tune{background:linear-gradient(90deg,rgba(17,20,24,.86),rgba(17,20,24,.76));padding:0;display:grid;max-width:none;box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14)}:root.contrast .panel.tune{background:#000}
+.panel.tune.still{animation:none}
+.tune>header{padding:6px 8px 4px 14px;margin:0}.tune h2{flex:1;display:flex;align-items:baseline;gap:9px;min-width:0;white-space:nowrap}.tune h2 small{font:600 calc(16px*var(--tx))/1 var(--cap);color:var(--hot2);overflow:hidden;text-overflow:ellipsis}
+.rail{display:flex;scrollbar-width:none;overscroll-behavior:contain}.rail::-webkit-scrollbar{display:none}
+.rail button{flex:none;display:grid;justify-items:center;align-content:center;gap:3px;width:62px;min-height:46px;font:600 calc(13px*var(--tx))/1 var(--cap);color:var(--dim);position:relative}.rail .i{width:21px;height:21px}
+.rail button[aria-current]{color:#fff;background:linear-gradient(90deg,rgba(255,120,40,.42),rgba(255,120,40,.1))}.rail button[aria-current] .i{color:var(--hot2)}
+.rail button[aria-current]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--heat)}
+.tune .scroll{gap:14px;padding:4px 14px calc(var(--b) + 8px);scrollbar-width:thin;scrollbar-color:rgba(246,243,236,.3) transparent}
+.group{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}.group h3{margin-top:4px}
+.tune .set{gap:3px}.tune .set>div:first-child{line-height:1.25;font-size:calc(15px*var(--tx))}.tune .set p,.tune .note{font-size:calc(12.5px*var(--tx));line-height:1.3;color:var(--dim)}.tune .range{gap:6px}.tune .nudge{flex-basis:32px;width:32px;height:34px}.tune .opts{margin-top:2px}.tune .opts button:not(.dot){min-height:38px;padding:0 11px;font-size:calc(14.5px*var(--tx))}.tune .opts button.dot{flex:0 0 34px;width:34px;height:34px}.tune .opts:has(.dot){gap:9px;padding:3px}.tune .btn{min-height:42px;white-space:normal;line-height:1.05}
+/* every other control of the game leaves the picture; those a setting changes stay */
+:root.panel-open #hud{transition:opacity .16s}:root.tuning:not(.tunes-hud) :is(#hud,#tags){opacity:0}:root.tuning #hud :is(#notes,#feed,.tr){opacity:0}
+/* one slider in the hand: only it, on its own small plate */
+.tune{transition:background-color .12s}.tune :is(header,.rail,.note,.group>h3,.set,.btn){transition:opacity .12s}
+:root.sliding .panel.tune{background:none;box-shadow:none}:root.sliding .tune :is(header,.rail,.note,.group>h3,.set:not(.held),.btn){opacity:0}:root.sliding .tune .scroll{scrollbar-color:transparent transparent}
+:root.sliding .tune .held{background:rgba(17,20,24,.72);border-radius:9px;box-shadow:0 0 0 7px rgba(17,20,24,.72)}:root.sliding .tune .held :is(.nudge,p){opacity:0}
+.tune .live{color:var(--ink)}
+
+/* ---- arranging the buttons: a slim bar at the edge where the chosen button is not */
+#edit{background:none}
+.part{border:1.5px dashed rgba(246,243,236,.6);border-radius:12px}.part.sel{border:2px solid var(--hot2);background:rgba(255,143,53,.16);box-shadow:0 0 0 1px rgba(0,0,0,.5),0 0 22px rgba(255,120,40,.45)}.part span{display:none!important}
+.epanel{position:absolute;left:50%;z-index:3;transform:translateX(-50%);width:min(700px,calc(100vw - 16px));display:grid;gap:6px;padding:6px;border-radius:12px;background:rgba(17,20,24,.84);box-shadow:0 0 0 1px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18),0 6px 20px rgba(0,0,0,.35);transition:opacity .12s;animation:fade .14s}
+.epanel[data-at=top]{top:var(--t)}.epanel[data-at=bottom]{bottom:var(--b)}
+#edit.moving .epanel{opacity:0;pointer-events:none}
+.epanel .ebar{display:grid;grid-template-columns:minmax(72px,1fr) minmax(76px,124px) minmax(76px,124px) auto auto;gap:4px 12px;align-items:center}
+.epanel .what{display:grid;padding-left:6px;min-width:0}.epanel .what b{font:600 calc(21px*var(--tx))/1 var(--cap);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tell{font-size:calc(11.5px*var(--tx));line-height:1.15;color:var(--dim)}.tell.bad{color:var(--bad);font-weight:700}
+.pull{display:grid;font-weight:700;font-size:calc(12.5px*var(--tx));line-height:1}.pull span{display:flex;justify-content:space-between}.pull output{color:var(--hot2);font-variant-numeric:tabular-nums}.pull input{height:30px}
+.epanel .keys{display:flex;gap:2px}.epanel .keys .chip{display:grid;justify-items:center;align-content:center;gap:2px;width:44px;min-height:46px;padding:0;border:0;background:none;font:600 calc(12.5px*var(--tx))/1 var(--cap)}.epanel .keys .i{width:19px;height:19px}.epanel .keys .chip[aria-expanded=true]{color:var(--hot2)}.epanel .chip:active{background:var(--heat);color:var(--ongold)}
+.epanel .btn.go{min-height:44px;padding:0 16px;font-size:calc(21px*var(--tx));flex:none}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:8px}.more[hidden]{display:none}.more .strip{gap:4px}.more .strip .chip{flex:1;justify-content:center;min-height:40px;padding:0 6px;font-size:13.5px;background:var(--faint)}.more .seg button{font-size:13.5px}
+
+/* ---- building walls, towers and houses: one low row */
+#build{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:3px max(8px,var(--r)) max(4px,env(safe-area-inset-bottom)) max(8px,var(--l));background:linear-gradient(rgba(17,20,24,.6),rgba(17,20,24,.84));box-shadow:inset 0 1px 0 rgba(255,255,255,.18);animation:rise .2s var(--ease)}
+.kindrow{display:flex;gap:4px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}.kindrow::-webkit-scrollbar{display:none}
+.kindrow button{flex:1 0 82px;display:flex;align-items:center;justify-content:center;gap:3px;height:46px;border-radius:9px;font:600 calc(14.5px*var(--tx))/.95 var(--cap);text-align:left;padding:0 4px}.kindrow canvas{width:54px;height:38px}.kindrow button[aria-pressed=true],#partList .chip[aria-pressed=true]{background:linear-gradient(rgba(255,150,60,.5),rgba(200,65,26,.34));box-shadow:inset 0 0 0 1.5px var(--hot2);color:#fff}
+.tuner{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}.props{display:flex;gap:2px}.props button{display:flex;align-items:center;gap:6px;height:44px;padding:0 9px;border-radius:9px;font:600 calc(15px*var(--tx))/1 var(--cap);text-align:left}.props .i{width:18px;height:18px;color:var(--dim)}.props span{display:grid;gap:2px}.props small{font-size:calc(13px*var(--tx));color:var(--dim)}.props button[aria-pressed=true]{background:var(--faint);color:#fff}.props button[aria-pressed=true] :is(.i,small){color:var(--hot2)}
+.shapes{display:flex;gap:3px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}.shapes button{flex:1 0 44px;height:42px;display:grid;place-items:center;border-radius:9px;background:var(--faint)}.shapes button[aria-pressed=true]{background:var(--heat);color:var(--ongold)}
+.finish{grid-area:1/2/3/3;display:grid;align-content:space-between;gap:4px;width:196px}.finish>div{display:flex;gap:7px}.finish .btn{min-height:46px;flex:1}.finish .btn.go{flex:1.5;font-size:calc(24px*var(--tx))}
+#why{font-weight:700;font-size:calc(13.5px*var(--tx));line-height:1.2;min-height:2.4em;display:grid;align-items:center;text-align:center;text-shadow:var(--shade)}#why.bad{color:var(--warn)}
+:root.building :is(#hint,#prompt){display:none}:root.building #liveBar{bottom:116px!important;top:auto!important}
+
+/* ---- ready parts: large pictures in the place of the hotbar */
+#partBar{position:absolute;inset:0;pointer-events:none;z-index:2;animation:fade .16s}#partBar[hidden],#partList[hidden]{display:none}#hud:has(#partBar:not([hidden])) .chot{visibility:hidden}
+#partList{position:absolute;bottom:max(6px,env(safe-area-inset-bottom));left:calc(var(--l) + 156px*var(--s));right:calc(var(--r) + 206px*var(--s));pointer-events:auto;display:flex;gap:3px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;padding:3px;border-radius:12px;background:linear-gradient(rgba(19,23,27,.42),rgba(19,23,27,.66));border:1px solid var(--line)}#partList::-webkit-scrollbar{display:none}:root.left #partList{left:calc(var(--l) + 206px*var(--s));right:calc(var(--r) + 156px*var(--s))}
+#hud #partList .chip{flex:none;width:88px;min-height:72px;display:grid;justify-items:center;align-content:end;gap:1px;padding:2px 3px 4px;border:0;border-radius:9px;background:none;text-align:center}#partList canvas{width:72px;height:40px;object-fit:contain}#partList b{font:600 calc(15px*var(--tx))/1 var(--cap)}#partList small{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:calc(11px*var(--tx));font-weight:500;line-height:1.15}
+#partHead{position:absolute;bottom:calc(max(6px,env(safe-area-inset-bottom)) + 84px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:2px 3px 2px 12px;border-radius:10px;background:var(--glass2);max-width:min(420px,46vw)}
+#partHead>div{min-width:0;display:grid;padding-right:8px}#partHead b{font:600 calc(17px*var(--tx))/1 var(--cap)}#partHead small{font-size:calc(11.5px*var(--tx));line-height:1.2}#partCost.short{color:var(--bad);font-weight:700}
+.pbtn{pointer-events:auto;width:46px;height:44px;flex:none;display:grid;place-content:center;justify-items:center;gap:2px;border-radius:8px;font:600 calc(12.5px*var(--tx))/1 var(--cap)}.pbtn .i{width:18px;height:18px}.pbtn[hidden]{display:none}.pbtn:active,.pbtn.press{background:var(--heat);color:var(--ongold)}
+#hud:has(#partBar:not([hidden])) #liveBar{bottom:140px;top:auto}#hud:has(#partBar:not([hidden])) #cName{display:none}
+
+@media (orientation:landscape){
+  .panel.tune{width:clamp(290px,35.5vw,430px);height:auto;border-radius:0;grid-template:auto minmax(0,1fr)/62px minmax(0,1fr);animation-name:side}.tune>header{grid-area:1/2}.tune .scroll{grid-area:2/2}
+  .rail{grid-area:1/1/3/2;flex-direction:column;overflow-y:auto;touch-action:pan-y;background:rgba(0,0,0,.24)}.rail button{width:62px;flex:1 0 44px;max-height:60px}
+  :root.tuning #hud{clip-path:inset(0 clamp(290px,35.5vw,430px) 0 0)}:root.left.tuning #hud{clip-path:inset(0 0 0 clamp(290px,35.5vw,430px))}
+  :root.left .sheet:has(.tune){justify-content:flex-start}:root.left .panel.tune{animation-name:sideL}
+}
+@media (orientation:portrait){
+  :root.tuning #hud{clip-path:inset(0 0 min(37vh,340px) 0)}.panel.tune{height:min(37vh,340px);max-height:none;border-radius:12px 12px 0 0;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr)}.rail{overflow-x:auto;touch-action:pan-x;order:2;background:rgba(0,0,0,.24)}.tune>header{order:1;padding:3px 6px 1px 14px}.tune .scroll{order:3;padding-top:9px}.rail button{width:58px;min-height:48px}
+  .rail button[aria-current]{background:linear-gradient(0deg,rgba(255,120,40,.42),rgba(255,120,40,.06))}.rail button[aria-current]::before{top:auto;right:0;width:auto;height:3px}
+  :root.sliding .tune .held{position:relative}
+  .epanel .ebar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.epanel .what{grid-area:1/1}.epanel .btn.go{grid-area:1/2;justify-self:end;min-width:104px}.epanel .keys{grid-area:3/1/4/3;justify-content:space-between}.epanel .keys .chip{flex:1}.pull{padding:0 6px}.more{grid-template-columns:1fr}
+  #build{grid-template-columns:minmax(0,1fr)}.kindrow button{flex:none;width:76px;height:64px;display:grid;justify-items:center;align-content:center;gap:1px;padding:0;text-align:center}.kindrow canvas{width:62px;height:42px}.tuner{grid-template-columns:minmax(0,1fr);gap:0}.props{justify-content:space-between}.props button{flex:1;padding:0 4px;justify-content:center;height:42px}.shapes button{height:40px}.finish{grid-area:auto;width:auto;grid-template-columns:minmax(0,1fr) 210px;align-items:center;gap:8px}#why{text-align:left;min-height:0}
+  :root.building #liveBar{bottom:226px!important}
+  #partList,:root.left #partList{left:4px;right:4px;bottom:max(4px,env(safe-area-inset-bottom))}#hud #partList .chip{width:78px;min-height:0;height:calc(var(--foot) - 12px);padding:1px 2px 3px}#partList canvas{height:auto;flex:1;width:60px;max-height:36px}#partList small{display:none}
+  #partHead{bottom:auto;top:calc(var(--t) + 150px);max-width:calc(100vw - 150px)}
+}
+@media (orientation:portrait) and (max-width:374px){.finish{grid-template-columns:minmax(0,1fr) 168px}.kindrow button{height:54px}.kindrow canvas{height:34px}.props .i{display:none}}
+@media (orientation:landscape) and (max-width:760px){
+  .panel.tune{width:39.5vw}:root.tuning #hud{clip-path:inset(0 39.5vw 0 0)}:root.left.tuning #hud{clip-path:inset(0 0 0 39.5vw)}.rail,.tune{--rw:54px}.panel.tune{grid-template-columns:54px minmax(0,1fr)}.rail button{width:54px}.tune .scroll{padding-inline:10px}.tune .range{gap:2px}.tune .nudge{flex:0 0 32px;width:32px}
+  .epanel .keys .chip{width:36px}.epanel .ebar{gap:4px 8px;grid-template-columns:minmax(58px,1fr) minmax(64px,110px) minmax(64px,110px) auto auto}.epanel .btn.go{padding:0 10px}.tell{display:none}.tell.bad{display:block}
+  .props .i{display:none}.props button{padding:0 6px}.finish{width:158px}.kindrow button{flex-basis:66px}.kindrow canvas{width:40px}.tuner{gap:8px}#partHead{max-width:44vw}
+}
+@media (orientation:landscape) and (max-height:360px){#build{gap:0 10px;padding-block:2px 3px}.kindrow button{height:42px}.props button,.shapes button{height:38px}.finish .btn{min-height:42px}#hud #partList .chip{min-height:62px}#partList canvas{height:32px}#partHead{bottom:76px}}
+@media (min-width:1000px) and (min-height:561px){.panel{border-radius:12px;margin:auto}.sheet:has(.tune) .panel{margin:0}}

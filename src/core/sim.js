@@ -11,7 +11,7 @@ import { JUMP_COST } from './survive.js';
 import { tidy, HEAR } from './chat.js';
 import { GOALS, GUIDE, oldStep } from './goals.js';
 import { newBall, roll } from './ball.js';
-import { newCar, drive, stance, meetAll, CAR, DHOOL, typeOf } from './car.js';
+import { newCar, drive, stance, meetAll, CAR, DHOOL, TYPES, typeOf } from './car.js';
 import { Wild } from './wild.js';
 import { Wet, SWIM, LAND_ONLY, level, wadeK } from './water.js';
 import { Systems } from './systems.js';
@@ -22,7 +22,7 @@ export const STEP = 1 / 30, SPEED = { low: 1.35, walk: 1.6, jog: 3.7, sprint: 6.
 export const TOOLS = { hands: 'Hands', spade: 'Shovel', axe: 'Axe', pick: 'Pickaxe', hammer: 'Hammer' };
 export const COLORS = 8;
 const TURN = 8, PAD = .3, BUSY = { spade: 1.0, axe: .95, pick: 1.05, hammer: .85 }, HIT = .45, BAG = 400;
-const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', pick: 'cmdPick', enter: 'cmdEnter', exit: 'cmdExit', horn: 'cmdHorn', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay', skip: 'cmdSkip' };
+const ORDERS = { tool: 'cmdTool', act: 'cmdAct', build: 'cmdBuild', remove: 'cmdRemove', contest: 'cmdContest', allow: 'cmdAllow', look: 'cmdLook', jump: 'cmdJump', pick: 'cmdPick', enter: 'cmdEnter', exit: 'cmdExit', horn: 'cmdHorn', paint: 'cmdPaint', block: 'cmdBlock', mine: 'cmdMine', emote: 'cmdEmote', say: 'cmdSay', skip: 'cmdSkip' };
 /** What someone who was knocked out may still do. */
 const CALM = new Set(['say', 'look', 'allow', 'aim', 'skip']), DOZE = new Set(['skip', 'say', 'look', 'allow', 'aim', 'wake', 'input', 'weapon', 'c_close']);
 export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -86,6 +86,8 @@ export class Sim {
   cmdExit(r) {
     const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (Math.abs(c.v) > 6) return no('Slow down first'); for (const [a, b] of [[-1.55, .1], [1.55, .1], [-1.55, -1.4], [1.55, -1.4], [0, -2.9], [0, 3.2], [2.3, 0], [-2.3, 0], ...(c.wade > .5 ? [[3.4, 0], [-3.4, 0], [0, 4.6], [0, -4.6]] : [])]) { const x = c.x + a * Math.cos(c.dir) + b * Math.sin(c.dir), z = c.z - a * Math.sin(c.dir) + b * Math.cos(c.dir), L = this.level(x, z); let y = this.floorAt(x, z, c.y + 1); if (L !== null && L - y > SWIM.deep) y = L - SWIM.float; if (Math.abs(y - c.y) > (L === null ? 1.6 : 6) || !inWorld(x, z) || this.clearance(x, z, r, y + STEPUP, y + BODY) < 0) continue; this.leaveCar(r); Object.assign(r, { x, z, y, px: x, pz: z, py: y, speed: 0, dir: c.dir, pdir: c.dir }); this.emit({ type: 'exit', id: r.id, c: c.id, x, y, z, dir: c.dir }); return yes(); } return no('No room to get out here');
   }
+  /** New paint for the car you drive, or for your own while nobody drives it. The model stays what it is. */
+  cmdPaint(r, { c: id, tint }) { const c = this.cars.get(id ?? r.car); if (!c || c.driver !== r.id && (c.driver || c.owner !== r.id)) return no('Not your car'); if (!Number.isInteger(tint) || tint < 0 || tint >= DHOOL * TYPES.length || typeOf({ tint }) !== typeOf(c)) return no('No such paint'); if (c.tint !== tint) { c.tint = tint; this.emit({ type: 'car', id: r.id, c: { ...c } }); } return yes(); }
   cmdHorn(r) { const c = this.cars.get(r.car); if (!c) return no('Not in a car'); if (r.said > this.time) return no('Busy'); r.said = this.time + .5; this.emit({ type: 'horn', id: r.id, x: c.x, z: c.z }); this.wild?.scare(c.x, c.z, 45); return yes(); }
   leaveCar(r) { const c = this.cars.get(r.car); if (c) { c.driver = 0; c.th = 0; } r.car = null; r.vy = 0; r.air = false; }
   seat(r, c) { r.x = c.x; r.z = c.z; r.y = c.y; r.dir = c.dir; r.speed = 0; r.yaw = 0; r.air = false; r.vy = 0; }
