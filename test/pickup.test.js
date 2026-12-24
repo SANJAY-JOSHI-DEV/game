@@ -18,3 +18,8 @@ test('anyone can drive the pickup; it stands on its own wheels and handles its o
   const run = (tint, road, t) => { const w = { floorAt: () => 5, clearance: () => 9, smoothRoad: () => road, carDry: () => true }, q = newCar('t', 0, 0, 0, tint); q.y = 5; q.driver = 1; for (let i = 0; i < t / STEP; i++) drive(w, q, STEP, { th: 1, st: 0 }); return q.v; };
   assert.ok(run(DHOOL, true, 1.5) > run(0, true, 1.5) + 1); assert.ok(run(DHOOL, false, 40) > run(0, false, 40) + 2); assert.ok(run(DHOOL, true, 60) < run(0, true, 60) - 1);
 });
+test('own paint: only on a car one drives or owns, only its own model, and it survives a save', () => {
+  const s = new Sim(null, { wild: false }), r = s.add({ name: 'A' }), q = s.add({ name: 'B' }), c = open(s)[0], paint = (p, tint) => s.command(p.id, { t: 'paint', c: c.id, tint }).ok;
+  assert.equal(paint(r, DHOOL + 2), false, 'nobody else\'s car'); c.driver = r.id; r.car = c.id; assert.ok(paint(r, DHOOL + 2)); assert.equal(c.tint, DHOOL + 2); assert.ok(s.drain().some(e => e.type === 'car' && e.c.tint === DHOOL + 2));
+  for (const t of [2, DHOOL * TYPES.length, -1, 6.5, '7']) assert.equal(paint(r, t), false); assert.equal(paint(q, DHOOL), false); assert.equal(new Sim(JSON.parse(JSON.stringify(s.save()))).cars.get(c.id).tint, DHOOL + 2);
+});

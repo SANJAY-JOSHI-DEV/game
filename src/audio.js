@@ -227,7 +227,7 @@ export class Sound {
     if (told) { E.rpm = clamp(e.rpm); E.gear = e.gear ?? 0; E.load = clamp(e.load ?? Math.abs(e.th)); E.cut = Math.max(0, (E.cut || 0) - dt); if (E.gear !== gear) E.cut = .2; if (E.cut) E.load *= .1; } else revs(E, { ...e, dt });
     if (E.gear !== gear && v > 2) this.play('shift', .16);
     const slip = Number.isFinite(e.slip) ? e.slip : 0, bump = clamp(e.bump || 0), up = bump - E.bump; E.bump = bump;
-    E.motor?.set({ rpm: E.rpm, load: E.load, dt, shake: clamp(bump + slip * .04), gain: .62 * (1 - clamp(E.fade * 1.6 - .5)), tau: .05 });
+    E.motor?.set({ rpm: E.rpm, load: E.load, dt, shake: clamp(bump + slip * .04), gain: .62 * (e.vol ?? 1) * (1 - clamp(E.fade * 1.6 - .5)), tau: .05 });
     // foot off at high revs: the exhaust pops
     if (was > .55 && E.load < .2 && E.rpm > .42) E.pops = E.motor ? { left: Math.round(E.motor.K.pops * (2 + Math.random() * 4) * (E.cut ? .35 : 1)), next: t + .08 } : null;
     if (E.pops && t > E.pops.next) { if (E.pops.left-- > 0 && E.load < .3) { this.play('pop', .12 + .16 * Math.random()); E.pops.next = t + .05 + Math.random() * .22; } else E.pops = null; }
