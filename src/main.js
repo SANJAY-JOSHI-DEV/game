@@ -24,6 +24,7 @@ import { UI, area } from './app/ui.js';
 import { shell } from './app/shell.js';
 import { Sound } from './audio.js';
 import { surfaceAt, materialOf } from './audio/ground.js';
+import { typeOf } from './core/car.js';
 import { screens } from './play/index.js';
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = () => Math.random() - .5;
 
@@ -186,7 +187,11 @@ async function boot() {
   /** Heavy hooves: sound, and turf thrown up at a gallop. */
   function hoof(x, y, z, k, v, d) { sound.play('hoof', (k === 'horse' || k === 'cow' ? .55 : .3) * Math.min(1, .35 + v / 9) * Math.max(0, 1 - d / 26) ** 1.6, { hard: sim.smoothRoad(x, z) ? 1 : 0 }); if (v > 4 && set.get('parts') > 0) dirt(x, y + .04, z, .35, 0, 0); }
   function dirt(x, y, z, k, dir, v) { const g = sim.g, deck = g.onDeck(x, z), wet = !deck && g.raw(x, z) < .05; if (deck || !wet && U.uRain.value > .5 && Math.random() < .6) return; if (Math.random() > set.get('parts')) return; const c = wet ? dust(.6, .7, .75) : dust(.36, .29, .20), b = -Math.sign(v) * (1 + Math.abs(v) * .12); view.fx.emit(x + rnd() * .3, y + .05, z + rnd() * .3, Math.sin(dir) * b + rnd() * .9, (wet ? 1.6 : .5) + Math.random() * .8, Math.cos(dir) * b + rnd() * .9, wet ? 5 : -.05, c, wet ? .8 : .55 * k + .15, wet ? .3 : .55, wet ? .7 : 1.3 + Math.random() * .9, wet ? .12 : .34 + .5 * k); }
-  function motor(dt, c) { const o = c && view.cars.at(c.id); sound.engine(c && !S.menu ? { v: c.v, th: c.th, slip: c.air ? 0 : Math.abs(c.s) + (c.hand ? Math.min(4, Math.abs(c.v)) : 0), road: sim.smoothRoad(c.x, c.z), air: c.air, dt } : null); if (o && !set.get('calm') && Math.abs(c.v) > 3 && !c.air && !sim.smoothRoad(c.x, c.z)) cam.shake = Math.max(cam.shake, Math.min(.26, Math.abs(c.v) * .013)); }
+const ground = {};
+  function motor(dt, c) { const o = c && view.cars.at(c.id); if (c) { if (!((ground.n = (ground.n || 0) + 1) % 6) || !ground.at) ground.at = surfaceAt(sim, c.x, c.y, c.z); } else ground.at = null;
+    sound.engine(c && !S.menu ? { v: c.v, th: c.th, rpm: c.rpm, gear: c.gear, load: c.load, bump: c.bump, slip: c.air ? 0 : c.slip ?? Math.abs(c.s) + (c.hand ? Math.min(4, Math.abs(c.v)) : 0), ground: ground.at, air: c.air, kind: typeOf(c).id === 'dhool' ? 1 : 0, dt } : null, !!c);
+    sound.traffic(S.menu ? [] : [...sim.cars.values()].filter(q => q !== c && q.driver).map(q => ({ id: q.id, x: q.x, z: q.z, v: q.v, th: q.th, air: q.air, rpm: q.rpm, load: q.load, kind: typeOf(q).id === 'dhool' ? 1 : 0 })), dt);
+    if (o && !set.get('calm') && Math.abs(c.v) > 3 && !c.air && !sim.smoothRoad(c.x, c.z)) cam.shake = Math.max(cam.shake, Math.min(.26, Math.abs(c.v) * .013)); }
 
   // ---- frame
   let amb = 0, sv = 0, stat = 0; const aim = { s: 0 };
