@@ -11,7 +11,7 @@ import { JUMP_COST } from './survive.js';
 import { tidy, HEAR } from './chat.js';
 import { GOALS, GUIDE, oldStep } from './goals.js';
 import { newBall, roll } from './ball.js';
-import { newCar, drive, stance, room, CAR, DHOOL, TYPES, typeOf } from './car.js';
+import { newCar, drive, stance, meetAll, CAR, DHOOL, TYPES, typeOf } from './car.js';
 import { Wild } from './wild.js';
 import { Wet, SWIM, LAND_ONLY, level, wadeK } from './water.js';
 import { Systems } from './systems.js';
@@ -96,6 +96,7 @@ export class Sim {
       const r = c.driver ? this.get(c.driver) : null; if (c.driver && (!r || !r.online || r.car !== c.id)) c.driver = 0; c.rider = r; /* WATER */ const want = this.wet.ford(c, r?.want || c.ai || {}); const hit = Math.max(drive(this, c, STEP, want), this.wild?.dodge(c) || 0); this.wet.drift(c); /* WATER end */ if (r && !r.car) continue; if (hit > 2.2) this.emit({ type: 'crash', c: c.id, id: c.driver, x: c.x, z: c.z, f: Math.min(1, hit / 16) }); if (r) { this.seat(r, c); r.px = c.px; r.pz = c.pz; r.py = c.py; r.pdir = c.pdir; }
       const v = Math.hypot(c.v, c.s); if (v > .5) for (const p of this.players.values()) if (p.online && !p.car && !p.ko && Math.abs(p.y - c.y) < 1.4 && Math.hypot(p.x - c.x, p.z - c.z) < 4) { const g = this.carGap(p.x, p.z, p); if (g > .05) continue; const s = Math.sin(c.dir), k = Math.cos(c.dir), u = (p.x - c.x) * k - (p.z - c.z) * s, d = u >= 0 ? 1 : -1, q = CAR.wid / 2 + PAD + .12 - Math.abs(u), x = p.x + k * d * q, z = p.z - s * d * q; if (this.clearance(x, z, p, p.y + STEPUP, p.y + BODY) >= 0 && this.dry(x, z)) { p.x = x; p.z = z; } else c.v *= .4; if (v > 4 && !p.air) { p.vy = Math.min(4.2, v * .28); p.air = true; p.speed = Math.min(5, v * .4); p.dir = Math.atan2(k * d, -s * d); this.emit({ type: 'bump', id: p.id, x: p.x, z: p.z }); this.sys.combat.fight.struck(p, c, v); } }
     }
+    meetAll(this.cars, this.tick % 30 === 1, (a, b, v) => { if (v > 2.2) this.emit({ type: 'crash', c: a.id, id: a.driver || b.driver, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, f: Math.min(1, v / 16) }); });
   }
   // ---- blocks
   /** Where a block may go: own land, next to something solid, in reach, free of people and cars. */

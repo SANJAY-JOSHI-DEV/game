@@ -28,6 +28,7 @@ import { shell } from './app/shell.js';
 import { wish } from './app/garage.js';
 import { Sound } from './audio.js';
 import { surfaceAt, materialOf } from './audio/ground.js';
+import { typeOf } from './core/car.js';
 import { screens } from './play/index.js';
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = () => Math.random() - .5;
 
@@ -78,6 +79,7 @@ async function boot() {
     if (e.type === 'enter' || e.type === 'exit') { const c = sim.cars.get(e.c); if (c) sound.play('carDoor', own ? 1 : near(c) * .7); if (own) { ctl.pedals(); S.low = S.hold = false; if (e.type === 'enter') { B.back = false; if (B.on) build(false); craft()?.exit(); ui.tools(false); if (!store.get('drove')) { store.set('drove', 1); ui.say(set.get('move') === 'tilt' ? 'Tilt to steer, right thumb for Gas and Brake' : 'Left thumb steers, right thumb for Gas and Brake', 4200); } } else { cam.first = false; save(); } } }
     if (e.type === 'crash') { const v = sim.get(e.id) === me ? 1 : near(e) * .8; sound.play('crash', v * (.35 + .65 * e.f)); if (e.id === me?.id) { cam.shake = Math.max(cam.shake, .35 + .6 * e.f); if (set.get('buzz')) navigator.vibrate?.(20 + 40 * e.f); } if (v > .1) { const c = sim.cars.get(e.c), a = c ? c.dir : 0; for (let i = 0; i < 10 * e.f * full; i++) puff(e.x + Math.sin(a) * 2, at(e.x, e.z) + .4, e.z + Math.cos(a) * 2, a); } }
     if (e.type === 'cry' && near(e) > .05) sound.play(e.k, near(e) * .8); if (e.type === 'warned' && own) ui.say('A bear. Back away slowly', 3200, true); if (e.type === 'horn') sound.play('horn', own ? 1 : near(e)); if (e.type === 'bump' && near(e) > .1) sound.play('land', near(e));
+    if (e.type === 'splash' && !e.step) sound.event('splash', Math.min(1, e.c ? .35 + e.f * .8 : .2 + e.f * .7), own ? null : e);
     if (e.type === 'ball') sound.play('ball', near(e) * e.f); if (e.type === 'goal' && own) { if (me.goal >= GUIDE) store.set('guided', '1'); sound.play('take', .8); ui.say(`Goal done: ${e.text}`, 3000); const got = Object.entries(e.give).map(([k, n]) => `+${n} ${k}`).join('  '); if (got) ui.got(got); save(); } if (e.type === 'gift' && own) { ui.got(`+${e.n} ${e.what}`); sound.play('claim', 1); }
     if (e.type === 'got') { view.loose.dirty = true; if (own) { ui.got(Object.entries(e.gain).map(([k, n]) => `+${n} ${k}`).join('  ')); if (set.get('buzz')) navigator.vibrate?.(8); } sound.play('pickup', own ? .8 : near(e) * .5); } if (e.type === 'back') view.loose.dirty = true;
     if (e.type === 'act') { const b = bodies.get(e.id); b?.act(e.tool, r?.busy || .9); }
@@ -194,7 +196,11 @@ async function boot() {
   /** Heavy hooves: sound, and turf thrown up at a gallop. */
   function hoof(x, y, z, k, v, d) { sound.play('hoof', (k === 'horse' || k === 'cow' ? .55 : .3) * Math.min(1, .35 + v / 9) * Math.max(0, 1 - d / 26) ** 1.6, { hard: sim.smoothRoad(x, z) ? 1 : 0 }); if (v > 4 && set.get('parts') > 0) dirt(x, y + .04, z, .35, 0, 0); }
   function dirt(x, y, z, k, dir, v) { const g = sim.g, deck = g.onDeck(x, z), wet = !deck && g.raw(x, z) < .05; if (deck || !wet && U.uRain.value > .5 && Math.random() < .6) return; if (Math.random() > set.get('parts')) return; const c = wet ? dust(.6, .7, .75) : dust(.36, .29, .20), b = -Math.sign(v) * (1 + Math.abs(v) * .12); view.fx.emit(x + rnd() * .3, y + .05, z + rnd() * .3, Math.sin(dir) * b + rnd() * .9, (wet ? 1.6 : .5) + Math.random() * .8, Math.cos(dir) * b + rnd() * .9, wet ? 5 : -.05, c, wet ? .8 : .55 * k + .15, wet ? .3 : .55, wet ? .7 : 1.3 + Math.random() * .9, wet ? .12 : .34 + .5 * k); }
-  function motor(dt, c) { const o = c && view.cars.at(c.id); sound.engine(c && !S.menu ? { v: c.v, th: c.th, slip: c.air ? 0 : Math.abs(c.s) + (c.hand ? Math.min(4, Math.abs(c.v)) : 0), road: sim.smoothRoad(c.x, c.z), air: c.air, dt, vol: set.get('volCar') } : null); if (o && !set.get('calm') && Math.abs(c.v) > 3 && !c.air && !sim.smoothRoad(c.x, c.z)) cam.shake = Math.max(cam.shake, Math.min(.26, Math.abs(c.v) * .013)); }
+  const under = {};
+  function motor(dt, c) { const o = c && view.cars.at(c.id); if (c) { if (!((under.n = (under.n || 0) + 1) % 6) || !under.at) under.at = surfaceAt(sim, c.x, c.y, c.z); } else under.at = null;
+    sound.engine(c && !S.menu ? { v: c.v, th: c.th, rpm: c.rpm, gear: c.gear, load: c.load, bump: c.bump, slip: c.air ? 0 : c.slip ?? Math.abs(c.s) + (c.hand ? Math.min(4, Math.abs(c.v)) : 0), ground: under.at, air: c.air, kind: typeOf(c).id === 'dhool' ? 1 : 0, dt, vol: set.get('volCar') } : null, !!c);
+    sound.traffic(S.menu ? [] : [...sim.cars.values()].filter(q => q !== c && q.driver).map(q => ({ id: q.id, x: q.x, z: q.z, v: q.v, th: q.th, air: q.air, rpm: q.rpm, load: q.load, kind: typeOf(q).id === 'dhool' ? 1 : 0 })), dt);
+    if (o && !set.get('calm') && Math.abs(c.v) > 3 && !c.air && !sim.smoothRoad(c.x, c.z)) cam.shake = Math.max(cam.shake, Math.min(.26, Math.abs(c.v) * .013)); }
 
   // ---- frame
   let amb = 0, sv = 0, stat = 0; const aim = { s: 0 };

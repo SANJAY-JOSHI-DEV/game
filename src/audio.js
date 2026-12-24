@@ -3,9 +3,10 @@
 // Until a recording is loaded, or if it is missing, the coded stand-in in audio/synth.js is heard.
 import { SPRITES, SOUNDS, MARK } from './audio/manifest.js';
 import { Bank } from './audio/bank.js';
-import { PLAY, EVENT, LOOPS, ENGINE } from './audio/table.js';
+import { PLAY, EVENT, LOOPS, TYRES, WHEEL } from './audio/table.js';
+import { Motor } from './audio/engine.js';
 import { synth, noiseBuffer } from './audio/synth.js';
-import { clamp, distance, side, steal, blend, revs, MAX_VOICES } from './audio/mix.js';
+import { clamp, distance, side, steal, revs, MAX_VOICES } from './audio/mix.js';
 
 /** Which slider each bus follows. */
 const BUSES = { nature: 'volEnv', steps: 'volFx', fights: 'volFx', vehicles: 'volFx', ui: 'volUi' };
@@ -13,7 +14,7 @@ const BUSES = { nature: 'volEnv', steps: 'volFx', fights: 'volFx', vehicles: 'vo
 export class Sound {
   /** `opt.context` and `opt.fetch` are for tests and for rendering offline. */
   constructor(set, opt = {}) {
-    this.s = set; this.opt = opt; this.voices = []; this.beds = new Map(); this.placed = new Map(); this.at = [0, 0, 0];
+    this.s = set; this.opt = opt; this.voices = []; this.beds = new Map(); this.placed = new Map(); this.at = [0, 0, 0]; this.said = {}; this.others = new Map();
     set.on(() => this.levels());
     if (typeof window === 'undefined' || opt.context) return;
     // Phones allow sound only from a touch, and stop it again after a tab switch or a call.
@@ -103,6 +104,12 @@ export class Sound {
 
   /** Plays a table entry `d` metres away at gain `v`; the coded stand-in if no layer is loaded. */
   sound(name, spec, v, o, place) {
+    const force = v;
+    if (spec.again) { // the same thing again at once: silent, or dying down if it keeps on
+      const t = this.c.currentTime, q = this.said[name], since = q ? t - q.t : 9;
+      if (since < spec.again && v < q.v * 1.4) return;
+      const n = since < 2.2 && v < q.v * 1.4 ? q.n + 1 : 0; this.said[name] = { t, v, n }; v *= Math.pow(.62, n);
+    }
     let pan = 0, lowpass = 0, d = 0, far = false, echo = 0, rev = spec.rev;
     if (place && Number.isFinite(place.x)) {
       d = Math.hypot(place.x - this.at[0], place.z - this.at[1]);
@@ -117,7 +124,7 @@ export class Sound {
     const c = this.c, t = c.currentTime + (spec.far ? Math.min(1, d / 343) : 0);
     if (spec.duck) this.hush(clamp(v * 1.4), t);
     let heard = false;
-    const layers = spec.make(o, v);
+    const layers = spec.make(o, spec.again || spec.bus === 'vehicles' ? force : v);
     for (const l of layers) {
       const take = this.bank.take(far && l === layers[0] ? spec.far : l.s);
       if (!take) continue;
@@ -201,24 +208,61 @@ export class Sound {
     }
   }
 
-  /** The engine of the car you drive, as recordings cross-faded by revs; tyres, wind and skid on top. null = switched off. */
-  engine(e) {
+  /** The car you drive: { v, th, slip, ground (footstep surface) or road, air, dt, kind 0 closed | 1 pickup }, and from the physics when it
+   *  tells them rpm, gear, load (0..1), bump. null = got out: the engine is switched off; `pause` = the game stands still. */
+  engine(e, pause = false) {
     if (!this.c || !this.bank) return;
-    const t = this.c.currentTime, E = this.eng ||= { rpm: 0, gear: 0, on: false, off: -9 };
+    const t = this.c.currentTime, E = this.eng ||= { rpm: 0, gear: 0, on: false, off: -9, bump: 0, load: 0 };
     if (!e || !this.live) {
-      if (E.on) { E.on = false; E.off = t; for (const k of [...ENGINE, 'roll', 'skid', 'air']) this.bed(k, k, 'vehicles', 0, { tau: .15 }); }
+      if (E.on) { E.on = false; E.off = t; E.paused = pause || !this.live; E.motor?.end(E.paused ? .2 : .35); E.motor = null; if (!E.paused) this.play(`${E.car}Stop`, .8); for (const k of ['skid', 'air', ...Object.keys(TYRES).map(g => 'tyre ' + g)]) this.bed(k, 'wind', 'vehicles', 0, { tau: .15 }); }
       return;
     }
-    if (!E.on) { E.on = true; if (t - E.off > 3 && Math.abs(e.v) < 1) this.play('carStart', .8); }
-    revs(E, e);
-    const layers = ENGINE.map(n => SOUNDS[n]?.hz || 0);
-    const load = Math.abs(e.th) * (E.cut ? .2 : 1), hz = layers[0] * Math.pow(layers[layers.length - 1] * 1.15 / layers[0], E.rpm);
-    // the two tyre recordings share one bed: drop it when the ground changes, before it is asked for again
-    if (E.soft !== !e.road) { E.soft = !e.road; const b = this.beds.get('roll'); if (b) { b.src.stop(t + .05); this.beds.delete('roll'); } }
-    if (layers[0]) blend(hz, layers).forEach((l, i) => this.bed(ENGINE[i], ENGINE[i], 'vehicles', Math.max(.0041, l.gain * (.34 + .26 * load + .1 * E.rpm) * (e.vol ?? 1)), { rate: l.rate, tau: .05 }));
-    const v = Math.abs(e.v), soft = !e.road;
-    this.bed('roll', soft ? 'tyreGrass' : 'tyreDirt', 'vehicles', e.air ? 0 : clamp(v / 24) * (soft ? .55 : .5), { rate: .75 + v / 50, tau: .12 });
-    this.bed('air', 'wind', 'vehicles', clamp((v - 10) / 30) * .5, { rate: 1.3, tau: .3 });
-    this.bed('skid', 'skid', 'vehicles', clamp((e.slip - 1.5) / 6) * (e.road ? .6 : .35), { rate: e.road ? 1 : .8, tau: .08 });
+    const car = e.kind ? 'dhool' : 'closed', dt = clamp(e.dt, .001, .1), v = Math.abs(e.v);
+    if (E.on && E.car !== car) { E.motor?.end(); E.motor = null; }
+    if (!E.on) { E.on = true; E.fade = 0; if (!E.paused && v < 1) { this.play(car === 'dhool' ? 'dhoolStart' : 'carStart', .9); E.fade = 1.1; } E.paused = false; E.rpm = 0; }
+    E.car = car; E.fade = Math.max(0, E.fade - dt);
+    if (!E.motor?.ready) { E.motor = new Motor(this.c, this.bus.vehicles, this.bank, this.noise, car); if (!E.motor.ready) E.motor = null; }
+    // the physics' own revs if it has them, else worked out from the speed
+    const told = Number.isFinite(e.rpm), gear = E.gear, was = E.load;
+    if (told) { E.rpm = clamp(e.rpm); E.gear = e.gear ?? 0; E.load = clamp(e.load ?? Math.abs(e.th)); E.cut = Math.max(0, (E.cut || 0) - dt); if (E.gear !== gear) E.cut = .2; if (E.cut) E.load *= .1; } else revs(E, { ...e, dt });
+    if (E.gear !== gear && v > 2) this.play('shift', .16);
+    const slip = Number.isFinite(e.slip) ? e.slip : 0, bump = clamp(e.bump || 0), up = bump - E.bump; E.bump = bump;
+    E.motor?.set({ rpm: E.rpm, load: E.load, dt, shake: clamp(bump + slip * .04), gain: .62 * (e.vol ?? 1) * (1 - clamp(E.fade * 1.6 - .5)), tau: .05 });
+    // foot off at high revs: the exhaust pops
+    if (was > .55 && E.load < .2 && E.rpm > .42) E.pops = E.motor ? { left: Math.round(E.motor.K.pops * (2 + Math.random() * 4) * (E.cut ? .35 : 1)), next: t + .08 } : null;
+    if (E.pops && t > E.pops.next) { if (E.pops.left-- > 0 && E.load < .3) { this.play('pop', .12 + .16 * Math.random()); E.pops.next = t + .05 + Math.random() * .22; } else E.pops = null; }
+    this.tyres(e, v, slip, up, bump, dt, t);
+  }
+
+  /** Under the car: the ground rolling by, stones against the body, springs and slides. */
+  tyres(e, v, slip, up, bump, dt, t) {
+    const E = this.eng, on = e.air ? null : WHEEL[e.ground] || (e.road ? 'road' : 'grass'), wet = clamp(e.wet || 0);
+    for (const [g, [loop, loud]] of Object.entries(TYRES)) {
+      const k = g === on ? 1 : g === 'wet' && on && wet ? wet * .5 : 0;
+      this.bed('tyre ' + g, loop, 'vehicles', k * loud * Math.pow(clamp(v / 22), .8) * (1 + clamp(bump) * .5), { rate: .78 + v / 55, tau: .1 });
+    }
+    this.bed('air', 'wind', 'vehicles', clamp((v - 10) / 30) * .4, { rate: 1.3, tau: .3 });
+    const slide = clamp((slip - 1.2) / 5);
+    this.bed('skid', 'skid', 'vehicles', on ? slide * ({ road: .85, gravel: 1, grass: .55, wood: .3, wet: .4 })[on] : 0, { rate: .85 + clamp(v / 40) * .3, tau: .07 });
+    if (on && Math.random() < TYRES[on][2] * (v + slip * 3) * dt) this.play('stone', .08 + Math.random() * .3 * clamp(v / 16 + slide, .2));
+    if (t >= (E.knock || 0)) {
+      if (up > .07) { this.play('bump', clamp(.25 + bump * .75)); E.knock = t + .14; if (bump > .3 && Math.random() < .5) this.play('creak', .2 + bump * .4); }
+      else if (e.bump === undefined && on && on !== 'road' && v > 2 && Math.random() < v * dt * .07) { this.play('bump', .14 + Math.random() * .22); E.knock = t + .3; if (v < 9 && Math.random() < .5) this.play('creak', .25); }
+    }
+  }
+
+  /** Other people's cars: [{ id, x, z, v, th, kind, rpm, load }], from the three nearest one hears the engine, with doppler. */
+  traffic(list, dt) {
+    if (!this.c || !this.bank) return;
+    const near = this.live ? list.map(c => ({ c, d: Math.hypot(c.x - this.at[0], c.z - this.at[1]) })).filter(q => q.d < 110).sort((a, b) => a.d - b.d).slice(0, 3) : [];
+    for (const [id, o] of this.others) if (!near.some(q => q.c.id === id)) { o.motor?.end(.4); this.others.delete(id); }
+    for (const { c, d } of near) {
+      let o = this.others.get(c.id); if (!o) this.others.set(c.id, o = { rpm: 0, gear: 0, load: 0, d, away: 0 });
+      if (!o.motor) { const m = new Motor(this.c, this.bus.vehicles, this.bank, this.noise, c.kind ? 'dhool' : 'closed', true); if (!m.ready) continue; o.motor = m; }
+      o.away += (clamp((d - o.d) / Math.max(dt, .001), -45, 45) - o.away) * Math.min(1, dt * 6); o.d = d;
+      if (Number.isFinite(c.rpm)) { o.rpm = clamp(c.rpm); o.load = clamp(c.load ?? 0); } else revs(o, { v: c.v, th: c.th, air: c.air, dt, kind: c.kind });
+      const q = distance(d, 110) || { gain: 0, lowpass: 900 };
+      o.motor.set({ rpm: o.rpm, load: o.load, dt, gain: .6 * q.gain, doppler: 343 / (343 + o.away), pan: side(this.at, c.x, c.z), lowpass: q.lowpass });
+    }
   }
 }
