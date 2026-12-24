@@ -1,6 +1,7 @@
 // Jumping, blocks and cars.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { passes } from '../src/core/car.js';
 import { Sim, STEP, SPEED, BODY } from '../src/core/sim.js';
 import { Host } from '../src/core/host.js';
 const run = (s, n) => { for (let i = 0; i < n; i++) s.step(); }, rich = r => { r.inv.wood = r.inv.stone = 400; return r; };
@@ -24,8 +25,10 @@ test('everyone gets a car: it drives, turns, brakes, and its driver comes along'
   const [s, r] = fresh(true), c = [...s.cars.values()].find(q => q.owner === r.id); assert.ok(c, 'no car'); Object.assign(r, { x: c.x + 2.2 * Math.cos(c.dir), z: c.z - 2.2 * Math.sin(c.dir) }); r.y = s.g.at(r.x, r.z); assert.ok(s.command(r.id, { t: 'enter' }).ok); const x = c.x, z = c.z; let v = 0; for (let i = 0; i < 90; i++) { s.input(r.id, { a: 0, m: 0, th: 1, st: 0 }); s.step(); v = Math.max(v, c.v); } assert.ok(v > 5, `top ${v}`); assert.ok(Math.hypot(c.x - x, c.z - z) > 4 || v > 5); assert.equal(r.x, c.x); assert.ok(!s.command(r.id, { t: 'act' }).ok && !s.command(r.id, { t: 'jump' }).ok);
   for (let i = 0; i < 150; i++) { s.input(r.id, { a: 0, m: 0, th: 0, st: 0, s: true }); s.step(); } assert.equal(c.v, 0, 'did not stop'); assert.ok(s.command(r.id, { t: 'exit' }).ok); assert.ok(!r.car && !c.driver && Math.hypot(r.x - c.x, r.z - c.z) > 1);
 });
+/** Free distance to whatever can stop a car: small stones are ridden over and saplings bend. */
+const solid = (s, c, r) => { const near = s.near; s.near = function* (...a) { for (const o of near.apply(s, a)) if (!passes(o)) yield o; }; const d = s.clearance(c.x, c.z, r); delete s.near; return d; };
 test('wild driving never passes through walls or rocks, sinks into the ground or breaks the numbers', () => {
-  const s = new Sim(null, { cars: true }), p = spot(s), r = s.add({ x: p.x, z: p.z }), c = [...s.cars.values()].find(q => q.owner === r.id); r.x = c.x + 2; r.z = c.z; r.y = c.y; assert.ok(s.command(r.id, { t: 'enter' }).ok); let hops = 0, far = 0; for (let i = 0; i < 5400; i++) { const t = i / 30; s.input(r.id, { a: 0, m: 0, th: Math.sin(t * .31) > -.8 ? 1 : -1, st: Math.sin(t * .7) * .8 + Math.sin(t * .13), s: i % 400 > 370 }); s.step(); if (c.air) hops++; far = Math.max(far, Math.hypot(c.x - p.x, c.z - p.z)); assert.ok([c.x, c.y, c.z, c.v, c.s, c.dir].every(Number.isFinite)); assert.ok(c.y > s.g.raw(c.x, c.z) - .8, 'under ground'); assert.ok(s.clearance(c.x, c.z, r) > -.2, 'inside something solid'); assert.ok(s.g.onDeck(c.x, c.z) || s.g.raw(c.x, c.z) > -1.2, 'deep water'); } assert.ok(far > 40, `only ${far} m`);
+  const s = new Sim(null, { cars: true }), p = spot(s), r = s.add({ x: p.x, z: p.z }), c = [...s.cars.values()].find(q => q.owner === r.id); r.x = c.x + 2; r.z = c.z; r.y = c.y; assert.ok(s.command(r.id, { t: 'enter' }).ok); let hops = 0, far = 0; for (let i = 0; i < 5400; i++) { const t = i / 30; s.input(r.id, { a: 0, m: 0, th: Math.sin(t * .31) > -.8 ? 1 : -1, st: Math.sin(t * .7) * .8 + Math.sin(t * .13), s: i % 400 > 370 }); s.step(); if (c.air) hops++; far = Math.max(far, Math.hypot(c.x - p.x, c.z - p.z)); assert.ok([c.x, c.y, c.z, c.v, c.s, c.dir].every(Number.isFinite)); assert.ok(c.y > s.g.raw(c.x, c.z) - .8, 'under ground'); assert.ok(solid(s, c, r) > -.2, 'inside something solid'); assert.ok(s.g.onDeck(c.x, c.z) || s.g.raw(c.x, c.z) > -1.2, 'deep water'); } assert.ok(far > 40, `only ${far} m`);
 });
 test('hostile driving input is clamped', () => { const [s, r] = fresh(true), c = [...s.cars.values()].find(q => q.owner === r.id); r.x = c.x + 2; r.z = c.z; r.y = c.y; s.command(r.id, { t: 'enter' }); for (const th of [1e9, NaN, 'x', Infinity]) { s.input(r.id, { a: th, m: th, th, st: th, s: th }); run(s, 20); assert.ok(Number.isFinite(c.v) && Math.abs(c.v) < 40); } });
 test('blocks, cars and heights survive a save; leaving frees the car', () => {

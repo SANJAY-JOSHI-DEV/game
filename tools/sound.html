@@ -78,7 +78,10 @@ for (const n of Object.keys(LOOPS)) button(fires, n, () => { if (loops.has(n)) {
 
 const drive = section('Car');
 button(drive, 'engine on / off', () => { car.on = !car.on; });
-button(drive, 'road / grass', () => { car.road = !car.road; });
+button(drive, 'closed / pickup', () => { car.kind = car.kind ? 0 : 1; });
+for (const g of ['dirt', 'stone', 'grass', 'wood', 'water']) button(drive, `on ${g}`, () => { car.ground = g; });
+button(drive, 'bump', () => { car.bump = .7; setTimeout(() => { car.bump = 0; }, 120); });
+for (const f of [.3, .6, 1]) button(drive, `crash ${f}`, () => snd.play('crash', f));
 button(drive, 'skid', () => { car.slip = 6; setTimeout(() => { car.slip = 0; }, 1500); });
 slider('speed (m/s)', 0, 38, 0, v => { car.v = v; });
 slider('throttle', 0, 1, 0, v => { car.th = v; });

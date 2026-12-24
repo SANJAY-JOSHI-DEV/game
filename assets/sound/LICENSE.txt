@@ -26,8 +26,6 @@ No attribution is required; the authors are named with thanks.
   https://opengameart.org/content/85-short-music-jingles
 Ambient Bird Sounds - isaiah658 - CC0
   https://opengameart.org/content/ambient-bird-sounds
-Car engine start 01 - looneybits - CC0
-  https://opengameart.org/content/car-engine-start-01
 Car Sound Effects Pack (Low Quality) - GGBotNet - CC0
   https://opengameart.org/content/car-sound-effects-pack-low-quality
 Car_door_SFX - looneybits - CC0
@@ -56,12 +54,8 @@ Interface Sounds - Kenney - CC0
   https://opengameart.org/content/interface-sounds
 open chest SFX - Oiboo - CC0
   https://opengameart.org/content/open-chest-sfx
-racing car engine sound loops - domasx2 - CC0
-  https://opengameart.org/content/racing-car-engine-sound-loops
 Shovel Sound - themightyglider - CC0
   https://opengameart.org/content/shovel-sound
-SuperTuxKart sound effects - Scribe - CC0
-  https://opengameart.org/content/supertuxkart-sound-effects
 Swishes Sound Pack - artisticdude - CC0
   https://opengameart.org/content/swishes-sound-pack
 The Free Firearm Sound Library - Ben Jaszczak, et al. - CC0
@@ -74,12 +68,26 @@ Various Sound Effects - Spring Spring - CC0
   https://opengameart.org/content/various-sound-effects-0
 Wind - IgnasD - CC0
   https://opengameart.org/content/wind
+auto5.wav - escortmarius - CC0 (freesound.org sound 141459)
+  https://freesound.org/people/escortmarius/sounds/141459/
+Car Crash - squareal - CC0 (freesound.org sound 237375)
+  https://freesound.org/people/squareal/sounds/237375/
 horse neigh shortened.wav - shadoWisp - CC0 (freesound.org sound 269571)
   https://cdn.freesound.org/previews/269/269571_4564240-hq.mp3
+16_Car driving through burst water main on Wilton Way.MP3 - bengomori - CC0 (freesound.org sound 381698)
+  https://freesound.org/people/bengomori/sounds/381698/
+Audi A4  1998 broken exhaust - start and drive off.MP3 - mcweigert - CC0 (freesound.org sound 390744)
+  https://freesound.org/people/mcweigert/sounds/390744/
 Horse Snort.wav - black_trillium - CC0 (freesound.org sound 397236)
   https://cdn.freesound.org/previews/397/397236_4889106-hq.mp3
 cows_mooing_mono_4824.wav - Mystikuum - CC0 (freesound.org sound 401636)
   https://cdn.freesound.org/previews/401/401636_1643758-hq.mp3
+1978 Chrysler Newport Mopar Exterior Driving recorded by Muffler - chainsaw_dinner_party - CC0 (freesound.org sound 402825)
+  https://freesound.org/people/chainsaw_dinner_party/sounds/402825/
+G52-06-Buckboard Wagon.wav - craigsmith - CC0 (freesound.org sound 437077)
+  https://freesound.org/people/craigsmith/sounds/437077/
+vw diesel engine.mp3 - Evilmikie - CC0 (freesound.org sound 448217)
+  https://freesound.org/people/Evilmikie/sounds/448217/
 Horse(snort)_3.wav - o_ciz - CC0 (freesound.org sound 475483)
   https://cdn.freesound.org/previews/475/475483_7009965-hq.mp3
 Horse - poodaddy69 - CC0 (freesound.org sound 521246)
@@ -88,9 +96,29 @@ Cow Moo 2 - invertedturtle - CC0 (freesound.org sound 546479)
   https://cdn.freesound.org/previews/546/546479_11588763-hq.mp3
 Cow Moo - invertedturtle - CC0 (freesound.org sound 546481)
   https://cdn.freesound.org/previews/546/546481_11588763-hq.mp3
+BROKEN CAR WINDOW.wav - thecommondanger - CC0 (freesound.org sound 587928)
+  https://freesound.org/people/thecommondanger/sounds/587928/
+Car Crash (with Glass) - magnuswaker - CC0 (freesound.org sound 592388)
+  https://freesound.org/people/magnuswaker/sounds/592388/
 horse.mp3 - 3bagbrew - CC0 (freesound.org sound 59569)
   https://cdn.freesound.org/previews/59/59569_571436-hq.mp3
+auto truck int driving on dirt road +small rocks hitting bottom of car.flac - kyles - CC0 (freesound.org sound 637192)
+  https://freesound.org/people/kyles/sounds/637192/
 Deer_chucker_call_s - ferventtorpor - CC0 (freesound.org sound 696777)
   https://cdn.freesound.org/previews/696/696777_9391615-hq.mp3
 Moo 3 - Moo Moo the Cow - manofham - CC0 (freesound.org sound 700380)
   https://cdn.freesound.org/previews/700/700380_13818935-hq.mp3
+Hubcap2.wav - snardin42 - CC0 (freesound.org sound 73199)
+  https://freesound.org/people/snardin42/sounds/73199/
+Ford Ranger (2000) RPM variations outside 4 mics - YannSauvin - CC0 (freesound.org sound 779214)
+  https://freesound.org/people/YannSauvin/sounds/779214/
+Honda CRV 2014 Interior Gravel Road 03 - loganzsound - CC0 (freesound.org sound 784177)
+  https://freesound.org/people/loganzsound/sounds/784177/
+Car Antilag (No cleanup, 32float) - modusmogulus - CC0 (freesound.org sound 797835)
+  https://freesound.org/people/modusmogulus/sounds/797835/
+Car_Suspension_Creak.aif - nmscher - CC0 (freesound.org sound 86234)
+  https://freesound.org/people/nmscher/sounds/86234/
+3008gtrevving.wav - Mihacappy - CC0 (freesound.org sound 865222)
+  https://freesound.org/people/Mihacappy/sounds/865222/
+Electric vehicle accelerating on loose gravel - ElevatorFan2020 - CC0 (freesound.org sound 883056)
+  https://freesound.org/people/ElevatorFan2020/sounds/883056/

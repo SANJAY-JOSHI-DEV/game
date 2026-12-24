@@ -1,4 +1,5 @@
 """Which recording becomes which game sound. A file is named `<source>/<name or glob>`; sources are listed in sources.py."""
+from engines import ENGINES
 
 AMB = 'cc0-nature-rain-water-ambiences-11-long-field-recordings-%C2%B7-52-min'
 FAN = 'fantozzis-footsteps-grasssand-stone'
@@ -132,16 +133,33 @@ ANIMALS = {
 }
 
 VEHICLE = {
-    'crash': s('gun', 'crash-collision/qubodup-crash.ogg', f'{MW}/metal_slam_01.ogg', max=.8, tail=.2),
     'horn': s('car', f'{CAR}/Car_Horn.ogg', hp=150),
     'carDoor': s('car', 'cardoorsfx/door_closing.wav', f'{CAR}/Car_Door_Close.ogg'),
-    'carStart': s('car', 'car-engine-start-01/generic_car_startengine.wav', shelf=(200, 4)),
-    **{f'eng{i}': s('engine', f'racing-car-engine-sound-loops/{f}', loop=1.2, cross=.06, hz=1, hp=32, drive=4, shelf=(160, 14))
-       for i, f in enumerate(('loop_0.wav', 'loop_1_0.wav', 'loop_3_0.wav', 'loop_5_0.wav'))},
-    'tyreDirt': {'class': 'tyre', 'grains': [f'{TINY}/gravel.ogg', f'{AMB}/10_Footsteps_On_Sand.mp3'], 'seconds': 2.6, 'rate': 34, 'hp': 70, 'lp': 5000},
+    # crashes by strength: a dent, a hard hit, a wreck; `parts` is what falls off afterwards
+    'crashSoft': s('car', f'{MW}/metal_slam_01.ogg', cut('freesound/592388', 0, .5), max=.5, tail=.2, hp=70),
+    'crash': s('gun', 'crash-collision/qubodup-crash.ogg', cut('freesound/592388', 0, 1.3), max=1.1, tail=.3),
+    'crashHard': s('gun', cut('freesound/237375', .25, 2.0), max=1.6, tail=.5),
+    'window': s('work', 'freesound/587928', max=1.2, tail=.3),
+    'parts': s('work', cut('freesound/592388', 1.35, 2.2), cut('freesound/73199', 2.2, 4.4), max=1.6, tail=.4, hp=200),
+    'closedStart': s('car', cut('freesound/779214', 1.0, 3.3), shelf=(200, 4), tail=.5),
+    'closedStop': s('engine', cut('freesound/779214', 10.3, 12.0), shelf=(200, 4), floor=-50),
+    'dhoolStart': s('car', cut('freesound/448217', 15.0, 17.0), shelf=(200, 3), tail=.5),
+    'dhoolStop': s('engine', cut('freesound/448217', 99.4, 100.9), shelf=(200, 3), floor=-50),
+    # the pops of an exhaust when the foot comes off
+    'pop': s('work', pull('freesound/797835', 5, .22, gap=.09), hp=90, lp=4500, tail=.08),
+    'tyreGravel': s('tyre', cut('freesound/784177', 24, 56), loop=3.4, cross=.6, hp=110),
+    'tyreDirt': s('tyre', cut('freesound/637192', 22, 42), loop=3.2, cross=.6, hp=120, shelf=(700, 8)),
     'tyreGrass': {'class': 'tyre', 'grains': [f'{AMB}/11_Footsteps_In_Forest.mp3'], 'seconds': 2.6, 'rate': 24, 'hp': 120},
-    'skid': s('tyre', cut('supertuxkart-sound-effects/sfx kart game_0.mp3', 74.2, 77.6), loop=2.2, cross=.3, hp=200),
+    'tyreWood': s('tyre', cut('freesound/437077', 5, 47), loop=2.8, cross=.5, hp=90, lp=4000),
+    'tyreWet': s('tyre', cut('freesound/381698', 4.8, 8.4), loop=2.4, cross=.5, hp=250),
+    'skid': s('tyre', cut('freesound/883056', .7, 3.6), loop=2.1, cross=.5, hp=150),
+    'stone': s('work', pull('freesound/637192', 8, .16, gap=.15), hp=1100, tail=.05),
+    'creak': s('item', pull('freesound/86234', 6, .5, gap=.35), hp=160, tail=.12),
+    'bump': s('car', cut('freesound/86234', .7, 1.25), cut('freesound/86234', 20.1, 20.75), max=.45, hp=45, tail=.15, shelf=(150, 5)),
 }
+
+# every engine loop is described in engines.py; all are played by src/audio/engine.js
+ENGINE = {f'{car}_{name}': {'class': 'engine', 'engine': spec} for car, loops in ENGINES.items() for name, spec in loops.items()}
 
 NATURE = {
     'wind': s('bed', 'wind/Wind2.ogg', loop=4.6, cross=1.2, hp=60),
@@ -164,4 +182,5 @@ SPRITES = {
     'fight': (112, {**FIGHT, **GUN}),
     'animals': (96, ANIMALS),
     'vehicle': (96, VEHICLE),
+    'engine': (96, ENGINE),
 }
