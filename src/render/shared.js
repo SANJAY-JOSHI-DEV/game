@@ -55,7 +55,7 @@ vec2 gust(vec2 p){ return uWind.xy*gustAt(p); }
 /** How far the open meadow has grown here, 0..1: cv = ground cover, mown = owned land. */
 float meadow(Spots s,vec4 cv,float mown){ float a=s.a.b,b=s.b.r; return cv.a*(1.-.72*smoothstep(.1,.7,cv.g))*(1.-.80*smoothstep(.04,.45,cv.r))*(.58+.55*smoothstep(.30,.68,a*.7+b*.3))*(1.-.62*mown); }
 /** Greens of the meadow, shared by blades and by the ground far away. */
-vec3 meadowGreen(Spots s){ vec4 a=s.a,b=s.b; vec3 g=mix(vec3(.082,.124,.034),vec3(.128,.168,.046),smoothstep(.3,.7,a.r)); g=mix(g,vec3(.186,.182,.072),smoothstep(.46,.78,a.g*.65+b.b*.35)*.70); g=mix(g,vec3(.062,.102,.038),smoothstep(.52,.8,b.g)*.55); return mix(g,vec3(.150,.126,.070),smoothstep(.60,.82,a.b*.5+b.r*.5)*.45); }
+vec3 meadowGreen(Spots s){ vec4 a=s.a,b=s.b; vec3 g=mix(vec3(.084,.120,.040),vec3(.130,.163,.055),smoothstep(.3,.7,a.r)); g=mix(g,vec3(.188,.180,.082),smoothstep(.46,.78,a.g*.65+b.b*.35)*.70); g=mix(g,vec3(.062,.102,.038),smoothstep(.52,.8,b.g)*.55); return mix(g,vec3(.150,.126,.070),smoothstep(.60,.82,a.b*.5+b.r*.5)*.45); }
 vec3 lampLight(vec3 w,vec3 n){ vec3 c=vec3(0.); if(uLamp[0].w<=0.) return c; /* by day: the nearest lamp comes first */ for(int i=0;i<6;i++){ vec3 d=uLamp[i].xyz-w; float q=dot(d,d); c+=vec3(1.,.55,.22)*uLamp[i].w*max(dot(n,d)/sqrt(q+.01),.0)/(1.+q*.22); } return c; }
 ${AIR}
 vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p*.021+.37).g; return mix(vec3(.86,.90,.76),vec3(1.36,1.12,.82),smoothstep(.26,.70,a*.65+b*.35))*(.70+.56*b); }
