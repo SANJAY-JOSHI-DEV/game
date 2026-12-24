@@ -1,7 +1,8 @@
 // The sound engine without a browser: its arithmetic, its name table, its files, and a stand-in WebAudio context.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { distance, side, pick, steal, blend, revs, surfaceOf, gaitOf, MAX_VOICES } from '../src/audio/mix.js';
-import { PLAY, EVENT, LOOPS, ENGINE } from '../src/audio/table.js';
+import { distance, side, pick, steal, layers, balance, revs, surfaceOf, gaitOf, MAX_VOICES } from '../src/audio/mix.js';
+import { PLAY, EVENT, LOOPS, TYRES, WHEEL } from '../src/audio/table.js';
+import { CARS, loopsOf } from '../src/audio/engine.js';
 import { SOUNDS, SPRITES } from '../src/audio/manifest.js';
 import { materialOf } from '../src/audio/ground.js';
 import { Sound } from '../src/audio.js';
@@ -25,11 +26,25 @@ test('at most 24 voices: the least important and oldest gives way, an unimportan
   const full = Array.from({ length: MAX_VOICES }, (_, i) => ({ pri: i === 7 || i === 9 ? 1 : 3, t: i }));
   assert.equal(steal(full.slice(1), 1), null); assert.equal(steal(full, 3), 7); assert.equal(steal(full, 0), -1); assert.equal(MAX_VOICES, 24);
 });
-test('engine recordings blend by revs and the gears climb with speed', () => {
-  const L = [40, 60, 70, 80];
-  for (const hz of [30, 40, 50, 65, 75, 95]) { const w = blend(hz, L), power = w.reduce((a, q) => a + q.gain ** 2, 0); assert.ok(Math.abs(power - 1) < 1e-9, `${hz} Hz`); assert.ok(w.filter(q => q.gain > 1e-9).length <= 2); }
-  const S = { rpm: 0, gear: 0 }; for (let v = 0; v < 40; v += .2) revs(S, { v, th: 1, air: false, dt: .05 }); assert.equal(S.gear, 4); assert.ok(S.rpm > .5);
-  for (let i = 0; i < 100; i++) revs(S, { v: 0, th: 0, air: false, dt: .05 }); assert.equal(S.gear, 0); assert.ok(S.rpm < .2);
+test('engine loops: one or two at a time, never stretched by more than 1.35, evenly loud', () => {
+  for (const [car, K] of Object.entries(CARS)) {
+    const own = loopsOf(car).map(l => l.hz); assert.ok(own.length >= 5, `${car}: idle and four or more rev layers`);
+    for (let hz = K.idle; hz <= K.top; hz *= 1.01) {
+      const w = layers(hz, own), power = w.reduce((a, g) => a + g * g, 0), sum = w.reduce((a, g) => a + g, 0);
+      assert.ok(w.filter(g => g > .02).length <= 2 && power > .74 && power <= 1.001 && sum >= .99 && sum < 1.27, `${car} ${hz.toFixed(0)} Hz`);
+      w.forEach((g, i) => { if (g > .05) assert.ok(Math.max(hz / own[i], own[i] / hz) < 1.35, `${car} loop ${i} at ${hz.toFixed(0)} Hz`); });
+    }
+  }
+  for (const l of [0, .3, 1]) { const b = balance(l); assert.ok(Math.abs(b.on ** 2 + b.off ** 2 - 1) < 1e-9); }
+});
+test('gears: each change drops the revs and takes the load off, braking has no load, both cars', () => {
+  for (const kind of [0, 1]) {
+    const S = { rpm: 0, gear: 0 }; let top = 0, low = 0, cuts = 0, was = 0;
+    for (let v = 0; v < 33; v += .15) { revs(S, { v, th: 1, air: false, dt: .033, kind }); if (S.gear !== was) { was = S.gear; cuts++; top = S.rpm; assert.equal(S.load, 0); low = 1; } low = Math.min(low, S.rpm); }
+    assert.equal(cuts, 4); assert.equal(S.gear, 4); assert.ok(top > .7 && low < top - .08, `${top} to ${low}`); assert.ok(S.rpm > .5);
+    revs(S, { v: 20, th: -1, air: false, dt: .033, kind }); for (let i = 0; i < 20; i++) revs(S, { v: 20, th: -1, air: false, dt: .033, kind }); assert.equal(S.load, 0);
+    for (let i = 0; i < 100; i++) revs(S, { v: 0, th: 0, air: false, dt: .05, kind }); assert.equal(S.gear, 0); assert.ok(S.rpm < .1);
+  }
 });
 test('ground, pace and material names', () => {
   assert.equal(surfaceOf({ wet: true }), 'water'); assert.equal(surfaceOf({ surface: 'sand', wet: true }), 'sand'); assert.equal(surfaceOf({}), 'grass');
@@ -49,8 +64,9 @@ test('every sound the table asks for is packed, apart from the ones known to hav
     for (const l of spec.make(o, 1)) if (!SOUNDS[l.s]) missing.add(l.s);
   for (const spec of Object.values(EVENT)) if (spec.far) assert.ok(SOUNDS[spec.far], spec.far);
   for (const l of Object.values(LOOPS)) assert.ok(SOUNDS[l.s]?.loop, l.s);
-  for (const n of [...ENGINE, 'tyreDirt', 'tyreGrass', 'skid', 'wind', 'leaves', 'birds', 'crickets', 'river', 'falls', 'rain']) assert.ok(SOUNDS[n]?.loop, n);
-  for (const n of ENGINE) assert.ok(SOUNDS[n].hz > 20 && SOUNDS[n].hz < 200, n);
+  for (const n of [...Object.values(TYRES).map(t => t[0]), 'skid', 'wind', 'leaves', 'birds', 'crickets', 'river', 'falls', 'rain']) assert.ok(SOUNDS[n]?.loop, n);
+  for (const g of ['dirt', 'stone', 'sand', 'grass', 'wood', 'water']) assert.ok(TYRES[WHEEL[g]], g);
+  for (const car of Object.keys(CARS)) for (const l of loopsOf(car)) for (const n of [l.on, l.off]) assert.ok(SOUNDS[n]?.loop && Math.abs(SOUNDS[n].hz / l.hz - 1) < .001, n);
   assert.deepEqual([...missing].filter(n => !coded.has(n)), []);
 });
 test('the files are there, small enough, and licensed', () => {
@@ -86,9 +102,20 @@ test('a hundred shots at once never hold more than 24 voices, and loops come and
   const { c } = fakeContext(), s = new Sound(settings(), { context: c, fetch: async () => new ArrayBuffer(8) }); s.start(); await s.bank.all();
   s.ambience({ wood: 1, river: 3, falls: 10, rain: 0 }); s.engine({ v: 20, th: 1, slip: 3, road: true, air: false, dt: .05 }); s.loops('campfire', 1, { x: 2, z: 2 });
   for (let i = 0; i < 100; i++) s.event('rifle', 1);
-  assert.ok(s.voices.length + s.beds.size <= MAX_VOICES, `${s.voices.length} + ${s.beds.size}`); assert.ok(s.beds.has('campfire') && s.beds.has('eng0'));
+  assert.ok(s.voices.length + s.beds.size <= MAX_VOICES, `${s.voices.length} + ${s.beds.size}`); assert.ok(s.beds.has('campfire') && s.eng.motor?.ready);
   s.engine(null); s.loops('campfire', 0); c.currentTime = 30; s.ambience({}); s.engine(null); s.loops('campfire', 0);
   assert.ok(!s.beds.has('campfire'), 'a silent loop is stopped and forgotten');
+});
+test('the engine: started once, silent when paused, stopped on getting out; at most three other cars', async () => {
+  const { c, log } = fakeContext(), s = new Sound(settings(), { context: c, fetch: async () => new ArrayBuffer(8) }), played = []; s.start(); await s.bank.all(); const play = s.play; s.play = (n, ...a) => { played.push(n); play.call(s, n, ...a); };
+  const go = { v: 0, th: 0, slip: 0, ground: 'grass', air: false, dt: .03, kind: 1 }; for (let i = 0; i < 5; i++) s.engine(go); s.engine(null, true); s.engine(null, true); s.engine(go); s.engine(null);
+  assert.deepEqual(played.filter(n => /Start|Stop/.test(n)), ['dhoolStart', 'dhoolStop']);
+  s.traffic(Array.from({ length: 9 }, (_, i) => ({ id: i, x: i * 9, z: 5, v: 9, th: 1, kind: i & 1 })), .03); assert.equal(s.others.size, 3); s.traffic([], .03); assert.equal(s.others.size, 0);
+  played.length = 0; s.engine({ ...go, v: 12, rpm: .7, load: 1, gear: 2, bump: 0 }); s.engine({ ...go, v: 12, rpm: .4, load: 1, gear: 3, bump: .6 }); assert.equal(s.eng.rpm, .4); assert.ok(played.includes('shift') && played.includes('bump'), `${played}`); assert.ok(log.started > 0);
+});
+test('driving along a wall is one crash that dies down, not one every frame', async () => {
+  const { c, log } = fakeContext(), s = new Sound(settings(), { context: c, fetch: async () => new ArrayBuffer(8) }); s.start(); await s.bank.all(); s.voices = []; log.started = 0;
+  for (let i = 0; i < 60; i++) { c.currentTime += .033; s.play('crash', .45); } assert.ok(log.started >= 2 && log.started <= 10, `${log.started}`);
 });
 test('a missing file is not asked for again and again', async () => {
   const { c } = fakeContext(); let asked = 0; const s = new Sound(settings(), { context: c, fetch: async () => { asked++; throw Error('404'); } });
