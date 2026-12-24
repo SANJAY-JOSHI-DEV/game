@@ -30,31 +30,37 @@ export function steal(voices, pri, max = MAX_VOICES) {
   }
   return at;
 }
-/** Equal-power blend of the two engine recordings around `hz`. `layers` are their own pitches, lowest first. */
-export function blend(hz, layers) {
-  const w = layers.map(() => 0), n = layers.length;
-  if (hz <= layers[0]) w[0] = 1;
-  else if (hz >= layers[n - 1]) w[n - 1] = 1;
+/** How loud each engine loop is at `hz`; `own` are the loops' firing frequencies, lowest first. A loop plays alone near its own pitch and
+ *  hands over around the middle to the next, so none is heard stretched by more than 1.35. The loops run in step, which makes their sum
+ *  a little louder than unrelated sounds: the curve lies between equal power and equal sum. */
+export function layers(hz, own) {
+  const w = own.map(() => 0), n = own.length;
+  if (hz <= own[0]) w[0] = 1;
+  else if (hz >= own[n - 1]) w[n - 1] = 1;
   else {
-    let i = 0; while (hz > layers[i + 1]) i++;
-    const k = Math.log(hz / layers[i]) / Math.log(layers[i + 1] / layers[i]);
-    w[i] = Math.cos(k * Math.PI / 2); w[i + 1] = Math.sin(k * Math.PI / 2);
+    let i = 0; while (hz > own[i + 1]) i++;
+    const k = clamp((Math.log(hz / own[i]) / Math.log(own[i + 1] / own[i]) - .3) / .4), a = Math.cos(k * Math.PI / 2), b = Math.sin(k * Math.PI / 2), even = Math.pow(a * a + b * b + .5 * a * b, -.5);
+    w[i] = a * even; w[i + 1] = b * even;
   }
-  return w.map((g, i) => ({ gain: g, rate: clamp(hz / layers[i], .75, 1.35) }));
+  return w;
 }
-const TOP = [6, 11.5, 18, 26, 40];
-/** Five gears: revs 0..1 climb and drop with each change. `S` keeps { rpm, gear, cut } between calls. */
-export function revs(S, { v, th, air, dt }) {
-  const s = Math.abs(v);
+/** Shares of the loops recorded under load and off load. */
+export const balance = load => ({ on: Math.sin(clamp(load) * Math.PI / 2), off: Math.cos(clamp(load) * Math.PI / 2) });
+/** Speed at which each gear runs out of revs, m/s. */
+const GEARS = [[8, 14, 21, 29, 40], [7, 12, 18.5, 26, 36]];
+/** Revs, gear and load from what the car does, for cars that do not tell: { rpm 0..1, gear, load 0..1, cut }. `S` is kept between calls. */
+export function revs(S, { v, th, air, dt, kind = 0 }) {
+  const top = GEARS[kind] || GEARS[0], s = Math.abs(v), pull = Math.abs(th) > .05 && (Math.sign(th) === Math.sign(v) || s < .6), foot = pull ? Math.abs(th) : 0;
+  S.cut = Math.max(0, (S.cut || 0) - dt); S.wait = Math.max(0, (S.wait || 0) - dt);
   if (v < -.3) S.gear = 0;
-  else {
-    if (s > TOP[S.gear] * .97 && S.gear < 4) { S.gear++; S.cut = .16; }
-    if (S.gear && s < TOP[S.gear - 1] * .72) S.gear--;
+  else if (!air && !S.wait) {
+    const up = top[S.gear] * (.6 + .32 * foot);
+    if (s > up && S.gear < 4) { S.gear++; S.cut = .24; S.wait = .7; } else if (S.gear && s < top[S.gear - 1] * (.4 + .18 * foot)) { S.gear--; S.cut = foot ? .16 : .1; S.wait = .4; }
   }
-  S.cut = Math.max(0, (S.cut || 0) - dt);
-  const low = S.gear ? TOP[S.gear - 1] * .45 : 0, want = .06 + .82 * clamp((s - low) / (TOP[S.gear] - low)) + (air && th ? .2 : 0) + (s < 2 ? Math.abs(th) * .2 : 0);
-  S.rpm += (clamp(want) - S.rpm) * Math.min(1, dt * 7);
-  return S;
+  // the clutch slips when setting off: revs come before speed
+  const slip = S.gear || s > 5 ? 0 : foot * .3 * (1 - s / 5), want = air && foot ? .97 : clamp(Math.max(s / top[S.gear] * 1.02 - .06, slip + s / top[S.gear] * .7));
+  S.rpm += (want - S.rpm) * Math.min(1, dt * (S.cut ? 11 : air ? 5 : 9));
+  S.load = S.cut ? 0 : foot; return S;
 }
 /** The ground under a footstep when the caller does not name it. */
 export const surfaceOf = o => o.surface || (o.wet ? 'water' : o.hard ? 'wood' : 'grass');
