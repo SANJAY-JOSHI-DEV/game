@@ -27,7 +27,7 @@ export class Ground {
   }
   /** Walking surface: bridge deck, built floor or terrain. With `max`, upper floors of ready-made places count as far as they are not above it. */
   at(x, z, max) {
-    const d = deck(x, z, max); if (d !== null) return d; if (this.holes.size) { const q = this.holes.floor(x, z, max); if (q !== null) return q; } const h = this.raw(x, z);
+    const d = deck(x, z, max); if (d !== null && !(d > max + .6 && this.raw(x, z) < 0)) /* below a bridge is the river */ return d; if (this.holes.size) { const q = this.holes.floor(x, z, max); if (q !== null) return q; } const h = this.raw(x, z);
     for (const f of this.floors) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && f.y > h - .05 && inside(f.pts, x, z)) return f.y; return h;
   }
   /** Like `at`, but someone in a tunnel or a cellar stays down there: nothing above `max` counts inside a dug column. */

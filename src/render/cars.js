@@ -1,4 +1,5 @@
 // The off-road cars: one own model at three detail levels, wheels that follow the ground one by one, and a body that rides on springs.
+import { surf } from './water.js';
 import * as THREE from 'three';
 import { U, patch } from './shared.js';
 import { CAR, TYPES, stance, typeOf } from '../core/car.js';
@@ -81,7 +82,7 @@ export class Cars {
   /** Springs: the body chases the plane under the wheels, squats when it speeds up, dives when it brakes and leans out of a bend. */
   ride(o, c, h, x, y, z, dir) {
     o.dirty = true; const S = this.sim, K = o.K, R = K.tyre, q = stance(S, x, z, dir, y + .2, K), first = o.fresh; o.fresh = false; const s = Math.sin(dir), k = Math.cos(dir); if (h > 0) { const a = clamp((c.v - o.v0) / h, -16, 16); o.acc += (a - o.acc) * Math.min(1, h * 7); o.v0 = c.v; } const yaw = c.v * Math.tan(c.steer) / K.base; o.lat += (clamp(yaw * c.v + c.s * 1.5, -11, 11) - o.lat) * Math.min(1, h * 7);
-    const ty = c.air ? y : y, tp = (c.air ? o.p : q.pitch) + o.acc * .0085, tr = (c.air ? o.r * .98 : q.roll) + o.lat * .0105 * (c.v < 0 ? -1 : 1); if (first) { o.y = ty; o.p = q.pitch; o.r = q.roll; o.vy = o.vp = o.vr = 0; o.h = q.h.map(v => v); }
+    const afloat = c.sink && c.sink < .6 ? surf(x, z) : 0, ty = y + afloat * 1.5, tp = (c.air ? o.p : q.pitch) * (afloat ? .4 : 1) + afloat + o.acc * .0085, tr = (c.air ? o.r * .98 : q.roll) + o.lat * .0105 * (c.v < 0 ? -1 : 1); if (first) { o.y = ty; o.p = q.pitch; o.r = q.roll; o.vy = o.vp = o.vr = 0; o.h = q.h.map(v => v); }
     if (c.land) { o.vy -= c.land * 3.2; c.land = 0; } const n = Math.max(1, Math.ceil(h / .012)), e = h / n; for (let i = 0; i < n; i++) { if (c.air) { o.vy += ((ty - o.y) * 260 - o.vy * 26) * e; } else o.vy += ((ty - o.y) * 150 - o.vy * 12) * e; o.y += o.vy * e; o.vp += ((tp - o.p) * 120 - o.vp * 9.5) * e; o.p += o.vp * e; o.vr += ((tr - o.r) * 130 - o.vr * 10) * e; o.r += o.vr * e; }
     // following error of a smooth climb is not a bump
     o.y = clamp(o.y, ty - .13, ty + .13); o.root.position.set(x, o.y, z); o.root.rotation.set(-o.p, dir, o.r); o.root.updateMatrix(); M.copy(o.root.matrix).invert(); o.steer += (c.steer - o.steer) * Math.min(1, h * 14);
