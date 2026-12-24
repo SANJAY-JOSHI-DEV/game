@@ -4,9 +4,9 @@ import { U, GLSL } from './shared.js';
 
 const c = (r, g, b) => [r, g, b];
 export const TIMES = {
-  morning: { label: 'Morning', el: 17, az: 118, sun: c(5.6, 4.0, 2.55), zen: c(.12, .27, .62), hor: c(.74, .74, .72), glow: c(1.5, 1.02, .58), lit: c(1.75, 1.45, 1.2), dark: c(.42, .47, .58), fog: .00052, exp: 1.35, stars: 0 },
-  noon: { label: 'Noon', el: 56, az: 150, sun: c(6.6, 6.0, 5.1), zen: c(.10, .27, .70), hor: c(.62, .80, 1.0), glow: c(1.1, 1.1, 1.0), lit: c(2.0, 1.95, 1.85), dark: c(.55, .62, .74), fog: .00030, exp: 1.22, stars: 0 },
-  golden: { label: 'Golden hour', el: 24, az: 232, sun: c(7.4, 4.7, 2.45), zen: c(.12, .24, .52), hor: c(.72, .63, .56), glow: c(2.0, 1.08, .42), lit: c(1.9, 1.25, .78), dark: c(.36, .37, .46), fog: .00050, exp: 1.45, stars: 0 },
+  morning: { label: 'Morning', el: 17, az: 118, sun: c(5.7, 4.3, 3.0), zen: c(.12, .26, .58), hor: c(.60, .69, .80), glow: c(1.35, 1.0, .66), lit: c(1.75, 1.45, 1.2), dark: c(.42, .47, .58), fog: .00040, exp: 1.35, stars: 0 },
+  noon: { label: 'Noon', el: 56, az: 150, sun: c(6.6, 6.0, 5.1), zen: c(.10, .27, .70), hor: c(.60, .76, .95), glow: c(1.1, 1.1, 1.0), lit: c(2.0, 1.95, 1.85), dark: c(.55, .62, .74), fog: .00030, exp: 1.22, stars: 0 },
+  golden: { label: 'Golden hour', el: 24, az: 232, sun: c(7.2, 4.8, 2.75), zen: c(.12, .24, .52), hor: c(.64, .63, .64), glow: c(1.9, 1.1, .50), lit: c(1.9, 1.25, .78), dark: c(.36, .37, .46), fog: .00040, exp: 1.45, stars: 0 },
   sunset: { label: 'Sunset', el: 5, az: 246, sun: c(4.6, 1.75, .60), zen: c(.075, .12, .30), hor: c(.52, .33, .30), glow: c(2.2, .72, .20), lit: c(1.7, .66, .34), dark: c(.20, .17, .25), fog: .00060, exp: 1.9, stars: .15 },
   night: { label: 'Night', el: 38, az: 210, sun: c(.34, .46, .78), zen: c(.006, .012, .034), hor: c(.030, .044, .078), glow: c(.05, .07, .12), lit: c(.10, .13, .20), dark: c(.012, .017, .032), fog: .00055, exp: 3.6, stars: 1 },
 };

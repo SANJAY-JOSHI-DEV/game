@@ -15,7 +15,7 @@ export class Terrain {
   constructor(scene, chunkSource, arrays, ground) {
     this.scene = scene; this.ground = ground; this.src = chunkSource; this.chunks = new Map(); this.pending = new Set(); this.k = 1.5; this.soft = 1; this.keep = 420; this.tick = 0; this.group = new THREE.Group(); scene.add(this.group); this.free = [];
     const uni = { uGA: { value: arrays.a }, uGN: { value: arrays.n }, uHole }, mk = dug => { const m = new THREE.MeshLambertMaterial(); m.userData.uniforms = uni; return patch(m, {
-      key: 'terrain2' + (dug ? 'D' : ''), lamps: true, vertHead: 'attribute vec4 cover; varying vec4 vC; varying vec3 vN;', vert: 'vC=cover; vN=normal;',
+      key: 'terrain3' + (dug ? 'D' : ''), lamps: true, vertHead: 'attribute vec4 cover; varying vec4 vC; varying vec3 vN;', vert: 'vC=cover; vN=normal;',
       head: `varying vec4 vC; varying vec3 vN; ${GROUND} ${dug ? HOLE_GLSL : ''}`,
       map: /* glsl */`${dug ? 'if(dugAt(vW.xz)) discard;' : ''}
         vec3 N0=normalize(vN),a=vec3(0.),n=vec3(0.),alb; float s=0.; float dist=distance(cameraPosition,vW); Spots sp=spots(vW.xz); vec4 mac=sp.a;
@@ -30,8 +30,8 @@ export class Terrain {
           if(b.x>.12)addLayer(3.,w*b.x,r.zy,rx.zy,ry.zy,a,n,s); if(b.y>.12)addLayer(3.,w*b.y,r.xz,rx.xz,ry.xz,a,n,s); if(b.z>.12)addLayer(3.,w*b.z,r.xy,rx.xy,ry.xy,a,n,s); }
         a/=max(s,1e-4); n/=max(s,1e-4); alb=a*a*(a*.305+.695);                                   // sRGB -> linear
         if(gr>.02){ // meadow: the colour of the blades, and the same gusts that move them, out to the horizon
-          float l=dot(alb,vec3(.3,.55,.15)),gk=smoothstep(10.,34.,dist),gw=0.,cb=.5; if(dist>12.){ gw=gustFar(vW.xz)*smoothstep(12.,40.,dist)*(1.-.75*smoothstep(500.,1100.,dist)); cb=texture2D(uNoise,vec2(dot(vW.xz,uWind.xy)*.07,dot(vW.xz,vec2(-uWind.y,uWind.x))*.33)).r*.6+sp.b.r*.4; }
-          vec3 g=meadowGreen(sp)*mix(1.05,.55+l*4.2,.45)*mix(1.,.46+1.05*cb,far); g*=mix(.74,.92,smoothstep(8.,34.,dist)); g=mix(g*mix(1.,.80,gk),g*mix(1.2,1.62,gk)+vec3(.014,.018,.009)*gk,smoothstep(.18,.95,gw)); alb=mix(alb,g,gr); } alb*=mix(vec3(1.),vec3(.86,.83,.76)*(.62+.66*mac.b),dirt);
+          float l=dot(alb,vec3(.3,.55,.15)),gk=smoothstep(10.,34.,dist),gw=0.,cb=.5; if(dist>12.){ gw=gustFar(vW.xz)*smoothstep(12.,40.,dist)*(1.-.75*smoothstep(500.,1100.,dist)); vec4 t1=texture2D(uNoise,vW.xz*.31+.17),t2=texture2D(uNoise,vec2(dot(vW.xz,uWind.xy)*.09,dot(vW.xz,vec2(-uWind.y,uWind.x))*.15)); cb=t1.g*.45+t1.b*.20+t2.r*.35; }
+          vec3 g=meadowGreen(sp)*mix(1.05,.55+l*4.2,.45)*mix(1.,.50+1.0*cb,far); g*=mix(.74,.92,smoothstep(8.,34.,dist)); g=mix(g*mix(1.,.80,gk),g*mix(1.2,1.62,gk)+vec3(.014,.018,.009)*gk,smoothstep(.18,.95,gw)); g=mix(g,vec3(dot(g,vec3(.3,.55,.15)))*vec3(1.16,1.02,.62),far*(.18+.55*smoothstep(.40,.66,sp.a.g*.6+sp.b.b*.4)))*mix(1.,.74+.52*smoothstep(.3,.7,sp.b.g),far); alb=mix(alb,g,gr); } alb*=mix(vec3(1.),vec3(.86,.83,.76)*(.62+.66*mac.b),dirt);
         // forest floor: leaves of many years, darker damp hollows, cushions of moss; from afar only the crowns above it
         if(fo>.02){ vec4 lt=mix(texture2D(uNoise,vW.xz*.27),vec4(.5),far); float l=dot(alb,vec3(.3,.55,.15)),h=n.z; vec3 litter=mix(vec3(l)*vec3(1.12,1.,.78),alb,.60)*mix(1.10,1.80,lt.r); float ms=smoothstep(.50,.66,sp.b.g*.75+lt.b*.25+(h-.5)*.18); vec3 moss=vec3(.062,.092,.018)*(.45+1.25*h)*(.7+.6*lt.g); alb=mix(alb,mix(litter,moss,ms*.86),fo);
           vec3 canopy=mix(vec3(.020,.034,.012),vec3(.060,.085,.024),sp.b.r*sp.b.g*2.2); alb=mix(alb,canopy,fo*smoothstep(uTreeFar*.72,uTreeFar*1.1,dist)*.92); }

@@ -48,12 +48,14 @@ float worn(float d,Spots s){ float n=s.b.g*.6+s.c.b*.4; return mix(d,smoothstep(
 float gustAt(vec2 p){ vec2 q=vec2(dot(p,uWind.xy),dot(p,vec2(-uWind.y,uWind.x))); float a=texture2D(uNoise,vec2(q.x*.0150-uTime*.078,q.y*.0062)).r,b=texture2D(uNoise,vec2(q.x*.043-uTime*.205,q.y*.019+.31)).g; float g=smoothstep(.37,.67,a); return clamp(.32+.58*g+(b-.45)*(.40+.80*g),.05,1.35)*uWind.z; }
 /** The same fronts without the ripples, for whatever is far away. */
 float gustFar(vec2 p){ vec2 q=vec2(dot(p,uWind.xy),dot(p,vec2(-uWind.y,uWind.x))); vec4 a=texture2D(uNoise,vec2(q.x*.0150-uTime*.078,q.y*.0062)); return clamp(.32+.58*smoothstep(.37,.67,a.r)+(a.g-.5)*.35,.05,1.35)*uWind.z; }
+/** Shade right where something stands on the ground: 0 at its foot, 1 from h metres up. */
+float foot(vec3 w,float h){ return inWin(w.xz)<.5?1.:mix(.42,1.,smoothstep(-.05,h,w.y-fieldH(w.xz))); }
 /** Bend by the wind as a vector on the ground. */
 vec2 gust(vec2 p){ return uWind.xy*gustAt(p); }
 /** How far the open meadow has grown here, 0..1: cv = ground cover, mown = owned land. */
 float meadow(Spots s,vec4 cv,float mown){ float a=s.a.b,b=s.b.r; return cv.a*(1.-.72*smoothstep(.1,.7,cv.g))*(1.-.80*smoothstep(.04,.45,cv.r))*(.58+.55*smoothstep(.30,.68,a*.7+b*.3))*(1.-.62*mown); }
 /** Greens of the meadow, shared by blades and by the ground far away. */
-vec3 meadowGreen(Spots s){ vec4 a=s.a,b=s.b; vec3 g=mix(vec3(.066,.112,.028),vec3(.108,.156,.040),smoothstep(.3,.7,a.r)); g=mix(g,vec3(.158,.172,.056),smoothstep(.50,.80,a.g*.65+b.b*.35)*.75); return mix(g,vec3(.058,.104,.042),smoothstep(.55,.8,b.g)*.5); }
+vec3 meadowGreen(Spots s){ vec4 a=s.a,b=s.b; vec3 g=mix(vec3(.082,.124,.034),vec3(.128,.168,.046),smoothstep(.3,.7,a.r)); g=mix(g,vec3(.186,.182,.072),smoothstep(.46,.78,a.g*.65+b.b*.35)*.70); g=mix(g,vec3(.062,.102,.038),smoothstep(.52,.8,b.g)*.55); return mix(g,vec3(.150,.126,.070),smoothstep(.60,.82,a.b*.5+b.r*.5)*.45); }
 vec3 lampLight(vec3 w,vec3 n){ vec3 c=vec3(0.); if(uLamp[0].w<=0.) return c; /* by day: the nearest lamp comes first */ for(int i=0;i<6;i++){ vec3 d=uLamp[i].xyz-w; float q=dot(d,d); c+=vec3(1.,.55,.22)*uLamp[i].w*max(dot(n,d)/sqrt(q+.01),.0)/(1.+q*.22); } return c; }
 ${AIR}
 vec3 grassTint(vec2 p){ float a=texture2D(uNoise,p*.0031).r,b=texture2D(uNoise,p*.021+.37).g; return mix(vec3(.86,.90,.76),vec3(1.36,1.12,.82),smoothstep(.26,.70,a*.65+b*.35))*(.70+.56*b); }
@@ -77,10 +79,10 @@ float wave(vec2 p){ float l=0.; for(int i=0;i<4;i++){ float q=(distance(p,uWave[
 /** Shadow edges: the stock filter turns five samples by a random angle for every pixel. Two fixed ones look the same at this size; leaves and blades need only one (each is already an average of four). */
 const TAPS = n => THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float phi = [\s\S]*?\) \* 0\.2;/, n > 1 ? 'shadow=.5*(texture(shadowMap,vec3(shadowCoord.xy+vec2(.55,.25)*texelSize,shadowCoord.z))+texture(shadowMap,vec3(shadowCoord.xy-vec2(.55,.25)*texelSize,shadowCoord.z)));' : 'shadow=texture(shadowMap,vec3(shadowCoord.xy,shadowCoord.z));').replace('vec2 radius = shadowRadius * texelSize;', '');
 /** Light from sky and ground for materials without an environment picture. */
-const AMBIENT = '{ vec3 am=mix(uAmbGnd,uAmbSky,.5+.5*(vec4(normal,0.)*viewMatrix).y); reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(dot(am,vec3(.3,.5,.2))),am,.6)*.66; }';
+const AMBIENT = '{ vec3 am=mix(uAmbGnd,uAmbSky,.5+.5*(vec4(normal,0.)*viewMatrix).y); reflectedLight.indirectDiffuse+=diffuseColor.rgb*mix(vec3(dot(am,vec3(.3,.5,.2))),am,.72)*.78; }';
 
 /** Adds shared uniforms, world position and aerial perspective to a built-in material. */
-export function patch(mat, { vert = '', vertHead = '', head = '', map = '', rough = '', metal = '', normal = '', emissive = '', ao = '', noFog = false, lamps = false, taps = 2, ambient = false, key = '' } = {}) {
+export function patch(mat, { vert = '', vertHead = '', head = '', map = '', rough = '', metal = '', normal = '', emissive = '', ao = '', noFog = false, lamps = false, taps = 2, ambient = false, direct = '', key = '' } = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, mat.userData.uniforms || {});
     s.vertexShader = s.vertexShader
@@ -89,6 +91,7 @@ export function patch(mat, { vert = '', vertHead = '', head = '', map = '', roug
       .replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\n#ifdef USE_BATCHING\nq=batchingMatrix*q;\n#endif\nvW=(modelMatrix*q).xyz;${noFog ? '' : 'vAir=airAt(vW);'}}`);
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec4 vAir;\n${GLSL}\n${head}`).replace('#include <shadowmap_pars_fragment>', TAPS(taps));
     if (map) f = f.replace('#include <map_fragment>', map);
+    if (direct) f = f.replace('#include <lights_lambert_pars_fragment>', THREE.ShaderChunk.lights_lambert_pars_fragment.replace(/(void RE_Direct_Lambert\([^{]*\{)[^}]*\}/, `$1 ${direct} }`));   // own answer to the sun
     if (rough) f = f.replace('#include <roughnessmap_fragment>', rough);
     if (metal) f = f.replace('#include <metalnessmap_fragment>', metal);
     if (normal) f = f.replace('#include <normal_fragment_maps>', normal);

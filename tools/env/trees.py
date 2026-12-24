@@ -95,14 +95,15 @@ def buds(L,q,every,lo=.25,levels=(1,2,3,4,5,6,7,8,9),rmax=.05):
             t=lo+(1-lo)*(i+q.random()*.5)/(n+.5);t=min(t,1);p,r,d=along(X,R,t)
             if r<rmax: P.append(p);D.append(d);H.append(ph)
     return np.array(P),np.array(D),np.array(H)
-def cards(P,D,ph,size,q,H,cells,ao,spread=.55,sag=.1,flat=0.,wide=.5,ctr=None,rad=None):
-    m=MB()
+def cards(P,D,ph,size,q,H,cells,ao,lod=0,rows=3,back=.08,spread=.55,sag=.1,flat=0.,wide=.5,taper=0.,ctr=None,rad=None):
+    """Bent cards. NORMAL is not a unit vector here: it is the place in the crown, centre 0, skin about 1. From it the shader knows the way out and how much crown lies between a leaf and the sun. The whole part of u is the level of detail (0..2) + 4 x a number 0..15 of the card's own."""
+    m=MB();ts=np.linspace(0,1,rows)
     for p,d,f,l in zip(P,D,ph,ao):
-        s=size*q.uniform(.75,1.2);cell=int(cells[q.integers(len(cells))]);out=(p-ctr)/rad;d=un(d+q.normal(size=3)*spread+out*[.5,.25,.5]-np.array([0,sag,0]));nn=(q.normal(size=3)*.6+out+[0,.35,0]) if not flat else np.array([0,1,0])+q.normal(size=3)*flat;nn=un(nn-d*(nn@d));sd=np.cross(d,nn);u0,v0=(cell%4)*.25,(cell//4)*.5;V=[];N=[];U=[];C=[]
-        for a in(0,1):
+        s=size*q.uniform(.75,1.2)*(1-taper*min(p[1]/H,1));own=4*int(q.integers(16));cell=int(cells[q.integers(len(cells))]);out=(p-ctr)/rad;d=un(d+q.normal(size=3)*spread+out*[.5,.25,.5]-np.array([0,sag,0]));nn=(q.normal(size=3)*.75+out+[0,.35,0]) if not flat else np.array([0,1,0])+q.normal(size=3)*flat;nn=un(nn-d*(nn@d));sd=np.cross(d,nn);u0,v0=(cell%4)*.25,(cell//4)*.25;V=[];N=[];U=[];C=[];mir=1 if q.random()<.5 else -1;bn=q.uniform(.12,.30);tw=q.normal()*.35
+        for a in ts:
             for b in(-1,1):
-                x=p+d*s*(a-.08)+sd*b*s*wide-nn*.14*s*a*a;V.append(x);o=un((x-ctr)/rad)*.8+nn*.35+np.array([0,.3,0]);N.append(un(o));U.append((u0+.25*(b*.498+.5),v0+.5*(1-a*.996-.002)));C.append((min(max(x[1]/H,0)**1.6,1),np.clip(l*(.80+.20*a),0,1),f,.25+.75*a))
-        m.add(V,N,U,C,[[0,1,3],[0,3,2]])
+                e=(a-back)*s;x=p+d*e+(sd*np.cos(tw*a)+nn*np.sin(tw*a))*b*s*wide-nn*bn*s*a*a;V.append(x);N.append((x-ctr)/rad);U.append((lod+own+u0+.25*(b*mir*.496+.5),v0+.25*(1-a*.994-.003)));C.append((min(max(x[1]/H,0)**1.6,1),np.clip(l*(.72+.28*a),0,1),f,.25+.75*a))
+        m.add(V,N,U,C,[t for k in range(rows-1) for t in([2*k,2*k+1,2*k+3],[2*k,2*k+3,2*k+2])])
     return m.out()
 def pick(P,D,H,n,q):
     """About n of the places, evenly spread."""
@@ -111,11 +112,12 @@ def pick(P,D,H,n,q):
     for _ in range(20): m=(lo+hi)/2;c=len(np.unique(np.floor(P/m),axis=0));lo,hi=(m,hi) if c>n else (lo,m)
     _,i=np.unique(np.floor(P/hi),axis=0,return_index=True);return P[i],D[i],H[i]
 o={}
-def make(name,L,H,layer,seed,every,size,cells,n0,n1,rm=(.018,.05),seg=(11,6),flare=.9,lo=.25,grow=2.,dense=1,**kw):
+def make(name,L,H,layer,seed,every,size,cells,n0,n1,n2,rm=(.018,.05),seg=(11,6),flare=.9,lo=.25,grow=(2.1,2.8),dense=1,**kw):
+    """_l0 twigs, _l1 and _l2 boughs with leaves of the same size: far fewer cards, the same crown."""
     q=np.random.default_rng(seed);b=buds(L,q,every/dense,lo);P=np.concatenate([b[0]]) if len(b[0]) else np.zeros((1,3))
     for l in(0,1): o[f'{name}_b{l}:bark']=tubes(L,rm[l],seg[l],H,layer,1+l*2,flare,cap=name=='dead')
-    ctr=(P.min(0)+P.max(0))/2;ctr[1]-=.12*(P[:,1].max()-P[:,1].min());rad=np.maximum((P.max(0)-P.min(0))/2,.3)
-    for l,n,s in((0,n0,size),(1,n1,size*grow)): x=pick(*b,n,q);o[f'{name}_l{l}:leaf']=cards(*x,s,q,H,cells,np.maximum(light(x[0],P),.10),ctr=ctr,rad=rad,**kw)
+    ctr=(P.min(0)+P.max(0))/2;ctr[1]-=.12*(P[:,1].max()-P[:,1].min());rad=np.maximum((P.max(0)-P.min(0))/2+size*.45,.3)
+    for l,n,s in((0,n0,size),(1,n1,size*grow[0]),(2,n2,size*grow[1])): x=pick(*b,n,q);o[f'{name}_l{l}:leaf']=cards(*x,s,q,H,[c if l==0 or c==7 else {0:8,1:9,2:10,3:11,4:12,5:13,6:14,15:15}[c] for c in cells],np.maximum(light(x[0],P),.06),l,3 if l<2 else 2,(.08,.34,.42)[l],ctr=ctr,rad=rad,**kw)
 def crown(seed,lobes,n):
     """Points inside a cloud of ellipsoids, more of them near the skin. lobe = centre, half size."""
     q=np.random.default_rng(seed);A=[]
@@ -124,22 +126,22 @@ def crown(seed,lobes,n):
 if __name__=='__main__':
     # old broad oak: short heavy trunk, limbs like arms, crown of several clouds
     A=crown(1,[((0,8.9,0),(3.2,2.3,3.0)),((3.6,6.5,.8),(2.6,1.7,2.3)),((-3.5,6.9,1.4),(2.5,1.8,2.3)),((.8,6.3,-3.5),(2.5,1.7,2.3)),((-1.4,6.2,3.6),(2.3,1.6,2.1)),((-2.6,5.4,-2.6),(1.9,1.2,1.9)),((4.7,4.9,-1.7),(1.5,.9,1.5))],1500)
-    make('oakA',colon(11,A,2.5,.40),11.3,0,1,.10,1.12,[0,1],1500,360,(.055,.10),(12,6),1.0)
+    make('oakA',colon(11,A,2.5,.40),11.3,0,1,.10,1.12,[0,1],980,215,88,(.055,.10),(12,6),1.0)
     A=crown(2,[((.3,6.3,0),(2.5,1.7,2.4)),((-2.0,4.9,.8),(1.9,1.3,1.8)),((2.2,4.7,-.7),(1.8,1.2,1.8)),((.2,4.6,2.1),(1.7,1.1,1.6)),((-.6,4.5,-2.2),(1.7,1.1,1.6))],1050)
-    make('oakB',colon(23,A,1.7,.31,.27),8.1,0,2,.10,1.02,[2],1050,240,(.036,.07),(11,6),.85)
+    make('oakB',colon(23,A,1.7,.31,.27),8.1,0,2,.10,1.02,[2],760,165,70,(.036,.07),(11,6),.85,dense=2.)
     A=crown(3,[((.9,7.3,.3),(1.9,2.0,1.9)),((-.9,5.7,-.6),(2.1,1.6,1.9)),((1.7,5.1,1.2),(1.5,1.1,1.5)),((-.4,4.3,1.6),(1.4,.9,1.3))],900)
-    make('oakC',colon(31,A,2.3,.27,.27,lean=(.16,.05)),9.3,0,3,.10,1.02,[2,6],950,220,(.032,.06),(10,6),.8)
-    make('birch',leader(41,13.2,.165,.27,44,lambda t:2.7*np.sin(np.pi*min(1,(t-.12)*1.04))**.8*(1-.35*t)+.2,lambda t:.95-.45*t,.22,.55,4,.50,.03,.07,thick=.30),13.2,1,4,.36,1.15,[4],900,250,(.012,.04),(10,6),.55,.22,2.05,sag=.75,spread=.40)
-    make('young',leader(51,4.6,.052,.24,17,lambda t:1.35*(1-t)**.7+.25,lambda t:.75-.25*t,.25,.0,2,.5,.03,.07,thick=.4),4.6,0,5,.33,.80,[6,2],210,70,(.008,.02),(7,5),.6,.25,1.8)
-    make('pine',leader(61,15.5,.27,.56,21,lambda t:3.0*np.sin(np.pi*np.clip((t-.42)*1.25+.12,0,1))**.8+.3,lambda t:1.35-.75*(t-.5),.32,.0,5,.50,.05,.11,thick=.45,top=.95),15.5,2,6,.17,1.05,[3],1000,260,(.018,.05),(11,6),.65,.35,1.9,sag=-.25,spread=.45,wide=.55)
-    make('fir',leader(71,14.6,.23,.055,102,lambda t:3.05*(1-t)**.92*(.7+.3*min(1,t*7))+.14,lambda t:1.72-.65*t**1.6,.18,.16,0,.4,.0,.035,whorl=6,thick=.22),14.6,0,7,.40,1.30,[5],820,240,(.016,.05),(10,6),.6,.08,1.75,sag=.10,spread=.24,flat=.42,wide=.56)
-    make('dead',leader(81,8.6,.29,.30,13,lambda t:2.2*(1-t)**.5+.35,lambda t:1.15-.5*t,.30,.0,3,.45,.17,.16,thick=.62,top=.90),8.6,3,8,.8,.95,[7],46,22,(.007,.03),(11,6),1.0,.5,1.5,spread=.5)
+    make('oakC',colon(31,A,2.3,.27,.27,lean=(.16,.05)),9.3,0,3,.10,1.02,[2,6],680,150,64,(.032,.06),(10,6),.8,dense=2.)
+    make('birch',leader(41,13.2,.165,.27,44,lambda t:2.7*np.sin(np.pi*min(1,(t-.12)*1.04))**.8*(1-.35*t)+.2,lambda t:.95-.45*t,.22,.55,4,.50,.03,.07,thick=.30),13.2,1,4,.36,1.15,[4],560,120,52,(.012,.04),(10,6),.55,.22,(2.0,2.7),sag=.75,spread=.40,dense=1.9)
+    make('young',leader(51,4.6,.052,.24,17,lambda t:1.35*(1-t)**.7+.25,lambda t:.75-.25*t,.25,.0,2,.5,.03,.07,thick=.4),4.6,0,5,.33,.80,[6,2],190,62,30,(.008,.02),(7,5),.6,.25,(1.9,2.5),dense=1.6)
+    make('pine',leader(61,15.5,.27,.56,21,lambda t:3.0*np.sin(np.pi*np.clip((t-.42)*1.25+.12,0,1))**.8+.3,lambda t:1.35-.75*(t-.5),.32,.0,5,.50,.05,.11,thick=.45,top=.95),15.5,2,6,.17,1.05,[3],560,130,56,(.018,.05),(11,6),.65,.35,(1.9,2.6),sag=-.25,spread=.45,wide=.55)
+    make('fir',leader(71,14.6,.23,.075,78,lambda t:3.15*(1-t)**.92*(.7+.3*min(1,t*7))*(.80+.36*abs(np.sin(t*37)))+.14,lambda t:1.72-.65*t**1.6,.18,.16,0,.4,.0,.035,whorl=6,thick=.22),14.6,0,7,.40,1.30,[5],520,190,92,(.016,.05),(10,6),.6,.08,(1.5,2.0),sag=.20,spread=.24,flat=.42,wide=.56,taper=.62,dense=2.)
+    make('dead',leader(81,8.6,.29,.30,13,lambda t:2.2*(1-t)**.5+.35,lambda t:1.15-.5*t,.30,.0,3,.45,.17,.16,thick=.62,top=.90),8.6,3,8,.8,.95,[7],46,22,14,(.007,.03),(11,6),1.0,.5,(1.4,1.8),spread=.5)
     def shrub(seed,H,n,r,twigs):
         q=np.random.default_rng(seed);L=[]
         for i in range(n):
             a=i*2.39996+q.normal()*.3;t=q.uniform(.25,.85);X,R=limb(q,(np.cos(a)*r*.18,-.05,np.sin(a)*r*.18),(np.cos(a)*t,1,np.sin(a)*t),H*q.uniform(.75,1.05),.016+.006*H,.005,7,.05,.16,.10);ph=q.random();L.append((X,R,ph,1))
             for k in range(twigs): p,w,d=along(X,R,.35+.6*k/twigs);L.append((*limb(q,p,d+q.normal(size=3)*.8,H*.34,.007,.003,3,.1,.2),ph,2))
         return L
-    make('berry',shrub(91,1.25,11,1.,4),1.25,0,9,.13,.50,[6,2],420,120,(.003,.012),(5,3),0,.25,1.7,spread=.5)
-    make('bush',shrub(95,2.3,13,1.4,5),2.3,0,10,.20,.80,[2],460,130,(.004,.014),(5,3),0,.22,1.8,spread=.5)
+    make('berry',shrub(91,1.25,11,1.,4),1.25,0,9,.13,.50,[6,2],300,85,40,(.003,.012),(5,3),0,.25,(1.7,2.3),spread=.5)
+    make('bush',shrub(95,2.3,13,1.4,5),2.3,0,10,.20,.80,[2],320,90,42,(.004,.014),(5,3),0,.22,(1.8,2.4),spread=.5)
     write(sys.argv[1]+'/trees.glb',{k:v for k,v in o.items()})
