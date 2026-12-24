@@ -1,11 +1,11 @@
 /* The first screen. The scene behind it is the game itself; the menu is plates of steel that stand in it at an angle. */
-.screen{position:fixed;inset:0;z-index:6;pointer-events:none;padding:var(--t) var(--r) var(--b) var(--l);display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);transition:opacity .22s}
+.screen{position:fixed;inset:0;z-index:6;pointer-events:none;padding:var(--t) var(--r) var(--b) var(--l);display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);transition:opacity .22s}
 .screen::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(9,12,16,.5),transparent 42%)}
 .screen header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.screen .stack{display:flex;flex-direction:row;gap:7px;align-items:center;margin-left:auto}
-.screen :is(button,.note){pointer-events:auto}.screen h1{font:700 60px/.86 var(--cap);text-shadow:0 2px 0 #7d3414,0 4px 0 #5b250e,0 7px 14px rgba(0,0,0,.6);letter-spacing:-.01em}
-.screen header p{font:600 calc(20px*var(--tx))/1.15 var(--cap);text-shadow:var(--shade)}
+.screen :is(button,.note){pointer-events:auto}.screen h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} /* it stands in the scene, in iron */
+.greet{align-self:end;font:600 calc(20px*var(--tx))/1.15 var(--cap);text-shadow:var(--shade)}
 .screen .note{max-width:44ch;font-size:calc(12px*var(--tx));line-height:1.3;color:var(--ink);text-shadow:var(--shade);pointer-events:none}.screen .chip{background:var(--glass2);border:1px solid var(--line);min-height:44px}
-.slabs{align-self:end;display:grid;gap:6px;width:min(300px,38vw);margin:8px 0 9px;perspective:760px;perspective-origin:130% 50%}
+.slabs{display:grid;gap:6px;width:min(300px,38vw);margin:7px 0 9px;perspective:760px;perspective-origin:130% 50%}
 .slab{--d:6px;position:relative;display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;text-align:left;font:600 calc(23px*var(--tx))/1 var(--cap);color:var(--ink);text-shadow:0 1px 2px rgba(0,0,0,.7);background:linear-gradient(180deg,rgba(96,107,115,.9),rgba(52,60,67,.9) 12%,rgba(29,34,39,.92));border-radius:3px;transform:rotateY(17deg);transform-origin:0 50%;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 3px 0 0 var(--c,rgba(255,255,255,.16)),1px 1px 0 #15181b,2px 2px 0 #15181b,3px 3px 0 #121517,4px 4px 0 #101214,5px 5px 0 #0d0f11,8px 12px 20px rgba(0,0,0,.45);transition:transform .09s var(--ease),box-shadow .09s,filter .2s;animation:slab .42s var(--ease) backwards}
 .slab:nth-child(2){animation-delay:.05s}.slab:nth-child(3){animation-delay:.1s}.slab:nth-child(4){animation-delay:.15s}.slab:nth-child(5){animation-delay:.2s}.slab:nth-child(6){animation-delay:.25s}
@@ -18,6 +18,12 @@
 :root.panel-open .screen{opacity:0;visibility:hidden}
 #load{background:#0c0f12}#load h1{font:700 60px/.86 var(--cap)}
 @media (orientation:portrait){.screen::before{background:linear-gradient(transparent 52%,rgba(9,12,16,.62))}.slabs{width:min(100%,340px);perspective-origin:50% 50%}.slab{transform:rotateY(9deg);min-height:50px}.slab:active{transform:rotateY(9deg) translate(4px,4px)}.slab.go{min-height:68px}.screen header{flex-wrap:wrap}}
-@media (orientation:portrait) and (max-height:600px){.slabs{gap:5px}.slab{min-height:44px}.slab.go{min-height:58px}.screen h1{font-size:50px}}
+@media (orientation:portrait) and (max-height:600px){.slabs{gap:5px}.slab{min-height:44px}.slab.go{min-height:58px}}
 @media (orientation:landscape) and (max-height:430px){.screen .note{font-size:calc(11px*var(--tx));max-width:62ch}}
-@media (orientation:landscape) and (max-height:360px){.screen h1{font-size:44px}.screen header p{font-size:16px}.slab{min-height:36px;font-size:19px}.slab.go{min-height:46px;font-size:28px}.slabs{gap:5px;width:250px;margin:4px 0 7px}}
+@media (orientation:landscape) and (max-height:360px){.greet{align-self:end;font-size:16px}.slab{min-height:36px;font-size:19px}.slab.go{min-height:46px;font-size:28px}.slabs{gap:5px;width:250px;margin:4px 0 7px}}
+/* flying in: the menu goes, the glow of the fire fills the picture for a moment and dies down over the game */
+:root.diving .screen{opacity:0}#flare{position:fixed;inset:0;z-index:40;pointer-events:none;background:radial-gradient(circle at 50% 55%,#fff0cf,#ff9a3c 32%,#b23a10 68%,#3a1006);animation:flare .62s cubic-bezier(.7,0,.9,.6) both}#flare.out{animation:none;opacity:0;transition:opacity .7s ease-out}:root.calm #flare{display:none}@keyframes flare{from{opacity:0;transform:scale(1.5)}65%{opacity:.12}to{opacity:1;transform:none}}
+/* garage: a strip beside the car */
+.wheels{display:grid;gap:7px}.wheels button{display:grid;grid-template-columns:30px 1fr;gap:1px 11px;align-items:center;text-align:left;min-height:58px;padding:7px 12px;border-radius:3px;background:var(--plate);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}.wheels .i{grid-row:1/3;width:27px;height:27px;color:var(--hot2)}.wheels b{font:600 calc(21px*var(--tx))/1 var(--cap)}.wheels small{font-size:calc(12.5px*var(--tx));color:var(--dim)}.wheels button[aria-pressed=true]{background:linear-gradient(rgba(255,150,60,.42),rgba(200,65,26,.3));box-shadow:inset 0 0 0 1.5px var(--hot2)}
+.panel.side .dot{flex:0 0 40px;width:40px;height:40px}.panel.side .opts{gap:10px;padding:3px}
+@media (orientation:landscape){.panel.side{max-width:min(36vw,330px)}}@media (orientation:portrait){.panel.side{max-height:46vh}}

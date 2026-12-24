@@ -1,7 +1,7 @@
 // All player-facing screens. Plain DOM, English text in one place, no game rules in here.
 import { h, icon, slider, tapping } from './dom.js';
 import { kindArt } from './art.js';
-import { PAINTS } from './garage.js';
+import { PAINTS, GARAGE } from './garage.js';
 import { Layout } from './layout.js';
 import { SECTIONS, SCHEMA, HEADS, ALSO, BY } from './settings.js';
 import { COLOR } from '../render/shared.js';
@@ -68,8 +68,8 @@ export class UI {
   }
   hint(t) { const e = this.el.hint; e.hidden = !t || !this.s.get('hints'); if (t) this.text(e, t); }
   // ---- sheets
-  open(name, title, tabs, body, foot) { this.sheetName = name; this.sheet.className = 'sheet'; document.documentElement.classList.add('panel-open'); document.documentElement.classList.toggle('tuning', name === 'settings'); document.documentElement.classList.remove('sliding'); this.sheet.replaceChildren(h('div.panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', {}, h('h2', {}, title), h('button.rb', { 'aria-label': 'Close', onclick: () => { this.api.click(); this.close(); } }, icon('x'))), tabs, this.body = h('div.scroll', {}, body), foot)); this.sheet.hidden = false; this.tools(false); this.api.menu(true); }
-  close() { if (!this.sheetName || this.sheetName === 'gone') return; this.sheetName = null; document.documentElement.classList.remove('panel-open', 'tuning', 'tunes-hud', 'sliding'); this.sheet.hidden = true; this.sheet.replaceChildren(); this.api.menu(false); }
+  open(name, title, tabs, body, foot) { this.sheetName = name; this.sheet.className = 'sheet'; document.documentElement.classList.add('panel-open'); document.documentElement.classList.toggle('tuning', name === 'settings'); document.documentElement.classList.remove('sliding'); this.sheet.replaceChildren(h('div.panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', {}, h('h2', {}, title), h('button.rb', { 'aria-label': 'Close', onclick: () => { this.api.click(); this.close(); } }, icon('x'))), tabs, this.body = h('div.scroll', {}, body), foot)); this.sheet.hidden = false; this.tools(false); this.api.menu(true); this.api.shot?.({ look: 'hero', garage: 'car', settings: 'settings' }[name] || 'friends'); }
+  close() { if (!this.sheetName || this.sheetName === 'gone') return; this.sheetName = null; document.documentElement.classList.remove('panel-open', 'tuning', 'tunes-hud', 'sliding'); this.sheet.hidden = true; this.sheet.replaceChildren(); this.api.menu(false); this.api.shot?.('main'); }
   get busy() { return !!this.sheetName || !this.home.hidden; }
   /** One narrow strip beside the living game: tabs with pictures, then the settings of one section. */
   settings(tab, keep) {
@@ -78,8 +78,14 @@ export class UI {
     const P = this.sheet.firstChild, R = document.documentElement.classList; P.classList.add('tune'); R.toggle('tunes-hud', SHOWS.includes(tab)); const now = this.sum(tab); if (now) P.querySelector('h2').append(this.nowE = h('small', {}, now)); else this.nowE = null; this.rows = {};
     let box = null; const put = s => { const e = this.item(s); if (!e) return; if (HEADS[s.id] || !box) this.body.append(box = h('section.group', {}, HEADS[s.id] && h('h3', {}, HEADS[s.id]))); box.append(e); }; for (const s of SCHEMA) if (s.sec === tab) { put(s); const also = ALSO[tab]?.[s.id]; if (also) put(BY[also]); }
     if (tab === 'audio') this.body.append(h('p.note', {}, 'Recorded sounds. There is no music.')); if (tab === 'fps') this.body.prepend(this.rows._live = h('p.note.live')); if (tab === 'graphics') this.body.append(h('p.note', {}, this.api.gpu())); if (!['reset', 'language'].includes(tab)) this.body.append(h('button.btn.quiet', { type: 'button', onclick: () => { this.api.click(); this.s.reset(tab); this.settings(tab); } }, icon('turn'), 'Reset this section')); if (tab === 'reset' && this.api.playing()) this.body.prepend(h('button.btn', { type: 'button', onclick: () => { this.close(); this.api.quit(); } }, this.api.room() ? 'Leave the room' : 'Save and leave the world'));
-    if (at) this.body.scrollTop = at; if (old) { [rail.scrollLeft, rail.scrollTop] = old; P.classList.add('still'); } rail.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); this.api.tuning?.(tab);
+    if (at) this.body.scrollTop = at; if (old) { [rail.scrollLeft, rail.scrollTop] = old; P.classList.add('still'); } rail.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); this.api.shot?.(tab === 'car' ? 'car' : 'settings');
   }
+  /** The vehicles there are, the paint each one gets when it is yours, and the way to the driving settings. */
+  garage() {
+    const S = this.s, i = this.api.shownCar(), G = GARAGE[i]; this.rows = {}; const pick = k => { this.api.click(); this.api.showCar(k); this.garage(); };
+    this.open('garage', 'Garage', null, [h('div.wheels', { role: 'group', 'aria-label': 'Vehicle' }, GARAGE.map((g, k) => h('button', { type: 'button', 'aria-pressed': k === i, onclick: () => pick(k) }, icon('car'), h('b', {}, g.name), h('small', {}, g.tell)))), this.item(BY[G.set]), h('p.note', {}, 'Your paint goes on every vehicle of this kind that you own or drive. Swipe the picture to walk around it.'), h('button.btn', { type: 'button', onclick: () => { this.api.click(); this.settings('car'); } }, icon('gear'), 'Steering, camera and engine')]); this.sheet.firstChild.classList.add('side');
+  }
+
   /** What a section is set to right now, in a few words. */
   sum(k) {
     const S = this.s, name = (id, v = S.get(id)) => BY[id].options.find(o => o[0] === v)?.[1]; const pc = v => Math.round(v * 100) + '%';
@@ -122,8 +128,8 @@ export class UI {
     const nm = h('small', {}, o.name), change = () => this.editor(o.look, o.color, o.name, (l, c, n) => { Object.assign(o, { look: l, color: c, name: n }); nm.textContent = n; who.style.setProperty('--c', COLOR[c - 1].css); this.api.preview(l, c, n); });
     const slab = (n, l, f, c = '', p = {}, sub) => h('button.slab' + c, { type: 'button', onclick: () => { this.api.click(); f(); }, ...p }, icon(n), h('span', {}, l, sub)), chip = (n, l, f) => h('button.chip', { type: 'button', onclick: () => { this.api.click(); f(); } }, n && icon(n), l), inst = this.api.canInstall();
     const who = slab('person', 'Character', change, '.who2', { 'aria-label': 'Change character', style: { '--c': COLOR[o.color - 1].css } }, nm);
-    this.home.hidden = false; this.hud.hidden = true; this.home.replaceChildren(h('header', {}, h('div.name', {}, h('h1', {}, 'Kabza Kar'), h('p', {}, o.room ? `Online room ${o.room}` : o.back ? `Welcome back, ${o.name}` : 'Walk free land. Make it yours.')), h('div.stack', {}, o.update && chip('turn', 'New version ready: restart', () => this.api.renew()), inst && chip('down', 'Install app', () => this.api.action('install')), this.homeFull = h('button.rb', { type: 'button', onclick: () => { this.api.click(); this.api.full(); } }))),
-      h('nav.slabs', { 'aria-label': 'Menu' }, slab('play', o.back ? 'Continue' : o.room ? 'Join Room' : 'Join World', () => { this.api.start(); o.back ? this.api.join() : this.spots(); }, '.go'), who, this.api.garage && slab('car', 'Garage', () => this.garage()),
+    this.home.hidden = false; this.hud.hidden = true; this.home.replaceChildren(h('header', {}, h('h1', {}, 'Kabza Kar'), h('div.stack', {}, o.update && chip('turn', 'New version ready: restart', () => this.api.renew()), inst && chip('down', 'Install app', () => this.api.action('install')), this.homeFull = h('button.rb', { type: 'button', onclick: () => { this.api.click(); this.api.full(); } }))),
+      h('p.greet', {}, o.room ? `Online room ${o.room}` : o.back ? `Welcome back, ${o.name}` : 'Walk free land. Make it yours.'), h('nav.slabs', { 'aria-label': 'Menu' }, slab('play', o.back ? 'Continue' : o.room ? 'Join Room' : 'Join World', () => { this.api.start(); o.back ? this.api.dive(() => this.api.join()) : this.spots(); }, '.go'), who, this.api.garage && slab('car', 'Garage', () => this.garage()),
         o.room ? [slab('people', 'Invite friends', () => this.room()), slab('close', 'Leave room', () => this.api.goRoom(null))] : o.server && slab('people', 'Play with friends', () => this.online()), slab('gear', 'Settings', () => this.settings())), h('p.note', {}, o.note)); this.fullState(this.api.isFull(), this.api.asApp());
   }
   /** Make a room or enter a friend's code. */
@@ -140,9 +146,11 @@ export class UI {
   }
   /** The room closed for this phone: nothing behind this works, so it cannot be dismissed. */
   gone(why, again, solo) { this.open('gone', 'Disconnected', null, [h('p', {}, `${why}.`), h('button.btn.go', { onclick: again }, 'Try again'), h('button.btn', { onclick: solo }, 'Play solo')]); this.sheetName = 'gone'; this.sheet.querySelector('header .rb').remove(); }
+  /** The flash of the fire one flies through on the way into play. */
+  dive(on) { const R = document.documentElement; R.classList.toggle('diving', on); if (on) { this.flare ||= document.body.appendChild(h('div', { id: 'flare', 'aria-hidden': 'true' })); this.flare.classList.remove('out'); } else this.flare?.classList.add('out'); }
   hideHome() { this.home.hidden = true; this.homeFull = null; this.hud.hidden = false; this.layout(); }
   spots() {
-    const list = this.api.starters(); let sel = 0; const cv = h('canvas', { width: 700, height: 700 }), go = h('button.btn.go', { onclick: () => { this.api.click(); this.close(); this.api.join(list[sel]); } }, 'Claim this land'), box = h('div.opts'); const draw = () => { this.api.drawMap(cv, { spots: list, sel }); box.replaceChildren(...list.map((s, i) => h('button', { 'aria-pressed': i === sel, onclick: () => { this.api.click(); sel = i; draw(); } }, `${i + 1}. Near ${s.near}`))); };
+    const list = this.api.starters(); let sel = 0; const cv = h('canvas', { width: 700, height: 700 }), go = h('button.btn.go', { onclick: () => { this.api.click(); this.close(); this.api.dive(() => this.api.join(list[sel])); } }, 'Claim this land'), box = h('div.opts'); const draw = () => { this.api.drawMap(cv, { spots: list, sel }); box.replaceChildren(...list.map((s, i) => h('button', { 'aria-pressed': i === sel, onclick: () => { this.api.click(); sel = i; draw(); } }, `${i + 1}. Near ${s.near}`))); };
     cv.addEventListener('click', e => { const r = cv.getBoundingClientRect(), i = this.api.pickSpot(list, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (i >= 0) { sel = i; draw(); } }); this.open('spots', 'Choose your starting land', null, [h('div.mapw', {}, cv), box, h('p.note', {}, 'Your home circle can never be taken by anyone. You can walk out and claim more free land from there.'), go]); draw();
   }
   map() {
