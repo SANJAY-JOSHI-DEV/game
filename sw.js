@@ -75,7 +75,7 @@ const FILES = {"index.html":"7276196527c6f7d0",
 "src/core/wild.js":"da901b9be0ef0dd4",
 "src/core/worker.js":"81b65ed1fe0fbc2d",
 "src/core/world.js":"d20a46bf91eb8e97",
-"src/main.js":"3fb8eb63af877847",
+"src/main.js":"872f465523863f9d",
 "src/play/combat/bodies.js":"b25f5df0abd74b81",
 "src/play/combat/effects.js":"fda81929eb0775b7",
 "src/play/combat/guns.js":"47d32c5754280604",
@@ -309,7 +309,7 @@ const FILES = {"index.html":"7276196527c6f7d0",
 "assets/sound/work.mp3":"d4e5bf1da013677d",
 "assets/vehicles/dhool.bin":"aee314ff5dc682e7",
 "assets/vehicles/dhool.webp":"1b940c65135ffbc9",
-"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 59134221;
+"assets/vehicles/offroad.bin":"eeef0c29a296006d"}, BYTES = 59134351;
 /*end*/
 const STORE = 'kabza-files', BASE = new URL('./', self.location).href, CODE = /\.(html|css|js|json|webmanifest)$/, at = p => new URL(p === 'index.html' ? './' : p, BASE).href, key = p => `${BASE}${p}?v=${FILES[p]}`;
 const mark = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].slice(0, 8).map(v => v.toString(16).padStart(2, '0')).join('');
