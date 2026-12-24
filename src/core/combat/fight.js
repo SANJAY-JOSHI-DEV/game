@@ -98,7 +98,7 @@ export class Fight {
     if (this.arrows.length) this.arrows = this.arrows.filter(o => this.fly(o));
     for (const r of S.players.values()) {
       if (!r.online) { if (r.ko) { r.ko = 0; this.back(r); } continue; } if (r.ko && t >= r.ko) this.back(r); const p = this.c.men.get(r.id); if (!p) continue;
-      if (p.load && t >= p.load) { p.load = 0; const G = p.guns[p.w], W = WEAPONS[p.w]; if (G && W?.mag) { const n = Math.min(W.mag - G[0], G[1]); G[0] += n; G[1] -= n; } } if (p.w && (r.tool !== 'hands' || r.car)) { p.w = null; p.aim = false; p.load = 0; }
+      if (p.load && t >= p.load) { p.load = 0; const G = p.guns[p.w], W = WEAPONS[p.w]; if (G && W?.mag) { const n = Math.min(W.mag - G[0], G[1]); G[0] += n; G[1] -= n; } } if (p.w && (r.tool !== 'hands' || r.car || r.swim)) { p.w = null; p.aim = false; p.load = 0; }
       if (p.hp < HP && !r.ko && t - p.hurt > HEAL.wait) p.hp = Math.min(HP, p.hp + HEAL.rate * STEP * S.sys.survive.heal(r)); if (p.safe > t && Math.hypot(r.x - r.home.x, r.z - r.home.z) > SAFE_R) p.safe = 0;
       if (r.kx || r.kz) this.shoved(r);
     }
