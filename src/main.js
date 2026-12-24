@@ -9,6 +9,7 @@ import { GOALS, GUIDE } from './core/goals.js';
 import { PIECES, SHAPES, outline, centre } from './core/build.js';
 import { U, colorOf } from './render/shared.js';
 import { TIMES } from './render/atmosphere.js';
+import { PAINT } from './render/cars.js';
 import { Runner, loadCast, PEOPLE } from './render/runner.js';
 import { Settings, guessLevel } from './app/settings.js';
 import { store, saves } from './app/storage.js';
@@ -22,6 +23,7 @@ import { LIMIT, YIELD } from './core/take.js';
 import { ITEMS } from './core/craft/items.js';
 import { UI, area } from './app/ui.js';
 import { shell } from './app/shell.js';
+import { wish } from './app/garage.js';
 import { Sound } from './audio.js';
 import { surfaceAt, materialOf } from './audio/ground.js';
 import { screens } from './play/index.js';
@@ -70,6 +72,7 @@ async function boot() {
     if (e.type === 'climb') { bodies.get(e.id)?.climb({ T: e.T, x: e.x, y: e.y, z: e.z, dir: e.dir }); sound.play('climb', own ? .9 : near(r) * .5, { female: female(r) }); } if (e.type === 'jump') sound.play('jump', own ? .8 : near(r) * .5, { female: female(r) }); if (e.type === 'land' && r) { const v = own ? 1 : near(r) * .7; if (e.v > 2.5) sound.play('land', v * Math.min(1, e.v / 9), { surface: surfaceAt(sim, r.x, r.y, r.z) }); if (own) { cam.vdip += Math.min(9, e.v) * .42; if (e.v > 8) cam.shake = Math.max(cam.shake, .5); } if (v > .2) for (let i = 0; i < 3; i++) puff(r.x, r.y, r.z, r.dir, sim.g.raw(r.x, r.z) < .02 && !sim.g.onDeck(r.x, r.z)); }
     if (e.type === 'block') { view.blocks.touch(e.x, e.z); view.touch({ x0: e.x - 1, x1: e.x + 2, z0: e.z - 1, z1: e.z + 2 }); const v = own ? 1 : near(e) * .7; const m = materialOf(e.b); sound.play('set' + m[0].toUpperCase() + m.slice(1), v); const c = dust(.34, .28, .2); for (let i = 0; i < 7 * full; i++) view.fx.emit(e.x + .5 + rnd() * 1.1, e.y + .06, e.z + .5 + rnd() * 1.1, rnd() * 1.2, .3 + Math.random() * .5, rnd() * 1.2, .2, c, 1, .16, .6 + Math.random() * .4, .16); if (own && set.get('buzz')) navigator.vibrate?.(8); }
     if (e.type === 'mine') { const v = own ? 1 : near(e) * .7, stone = BLOCKS[e.b].stone, c = CHIP[e.b]; if (e.done) { view.blocks.touch(e.x, e.z); view.touch({ x0: e.x - 1, x1: e.x + 2, z0: e.z - 1, z1: e.z + 2 }); } sound.play(stone ? 'pick' : 'axe', v * .7); if (v > .05) view.rubble.burst(e.x + .5, e.y + .5, e.z + .5, c, Math.round((e.done ? 14 : 5) * Math.min(1, full + .3)), { spread: .7, size: .1, flat: stone ? 1 : .45 }); if (own && set.get('buzz')) navigator.vibrate?.(10); }
+    if (e.type === 'car') view.cars.at(e.c.id)?.u.uTint.value.set(...PAINT[e.c.tint % PAINT.length]); if (own && e.type === 'enter') repaint();
     if (e.type === 'enter' || e.type === 'exit') { const c = sim.cars.get(e.c); if (c) sound.play('carDoor', own ? 1 : near(c) * .7); if (own) { ctl.pedals(); S.low = S.hold = false; if (e.type === 'enter') { B.back = false; if (B.on) build(false); craft()?.exit(); ui.tools(false); if (!store.get('drove')) { store.set('drove', 1); ui.say(set.get('move') === 'tilt' ? 'Tilt to steer, right thumb for Gas and Brake' : 'Left thumb steers, right thumb for Gas and Brake', 4200); } } else { cam.first = false; save(); } } }
     if (e.type === 'crash') { const v = sim.get(e.id) === me ? 1 : near(e) * .8; sound.play('crash', v * (.35 + .65 * e.f)); if (e.id === me?.id) { cam.shake = Math.max(cam.shake, .35 + .6 * e.f); if (set.get('buzz')) navigator.vibrate?.(20 + 40 * e.f); } if (v > .1) { const c = sim.cars.get(e.c), a = c ? c.dir : 0; for (let i = 0; i < 10 * e.f * full; i++) puff(e.x + Math.sin(a) * 2, at(e.x, e.z) + .4, e.z + Math.cos(a) * 2, a); } }
     if (e.type === 'cry' && near(e) > .05) sound.play(e.k, near(e) * .8); if (e.type === 'warned' && own) ui.say('A bear. Back away slowly', 3200, true); if (e.type === 'horn') sound.play('horn', own ? 1 : near(e)); if (e.type === 'bump' && near(e) > .1) sound.play('land', near(e));
@@ -98,6 +101,9 @@ async function boot() {
 
   // ---- block mode lives in play/craftview.js; this is its handle
   const craft = () => plays.find(p => p.enter);
+
+  /** The player's own paint goes on the car they drive and on the one that belongs to them. */
+  function repaint() { if (me) for (const c of sim.cars.values()) if (c.driver === me.id || c.owner === me.id && !c.driver) { const tint = wish(set, c); if (tint !== c.tint) send({ t: 'paint', c: c.id, tint }); } }
 
   // ---- UI bridge
   const mapPt = (x, z) => [(x / WORLD) + .5, (z / WORLD) + .5];
@@ -148,7 +154,7 @@ async function boot() {
   }); addEventListener('keyup', e => { if (e.code === 'KeyE') api.act(false); if (e.code === 'Space') S.jump = false; });
   const grabbable = () => { if (me.tool !== 'hands' || craft().on || me.air) return null; const o = sim.loose(me); return o && !sim.whyLoose(me, o) ? o : null; };
   const swing = say => { if (me.tool === 'hands' || me.busy > 0) return; const r = send({ t: 'act', mode: ui.mode }); if (!r.ok && say) { ui.say(r.why, 1600, true); sound.play('no', .6); } };
-  set.on((ch, v) => { view.apply(ch); if (ch.includes('chars')) for (const b of bodies.values()) b.far = LOD[v.chars]; if (ch.includes('fov')) view.aspect(); if (ch.includes('awake')) shell.awake(v.awake && mode === 'play'); if (ch.includes('turn')) shell.turn(v.turn).then(ok => { if (!ok && v.turn !== 'auto') ui.say(shell.full || shell.asApp ? 'This device does not allow turning the screen' : 'Takes effect in full screen', 2400); }); if (ch.includes('bots')) { host.setBots(v.bots); } if (ch.includes('time') || ch.includes('weather')) sky(true); pace.reset(); });
+  set.on((ch, v) => { view.apply(ch); if (ch.includes('chars')) for (const b of bodies.values()) b.far = LOD[v.chars]; if (ch.includes('fov')) view.aspect(); if (ch.some(k => k.startsWith('paint_'))) repaint(); if (ch.includes('awake')) shell.awake(v.awake && mode === 'play'); if (ch.includes('turn')) shell.turn(v.turn).then(ok => { if (!ok && v.turn !== 'auto') ui.say(shell.full || shell.asApp ? 'This device does not allow turning the screen' : 'Takes effect in full screen', 2400); }); if (ch.includes('bots')) { host.setBots(v.bots); } if (ch.includes('time') || ch.includes('weather')) sky(true); pace.reset(); });
 
   // ---- time of day and weather. One world day lasts 48 minutes; the weather changes with the world clock.
   let sk = 0; function weatherNow() { const w = set.get('weather'); if (w !== 'auto') return w; const t = sim.time / 420 | 0, h = (Math.imul(t + 7, 2654435761) >>> 0) / 2 ** 32; return h < .56 ? 'clear' : h < .8 ? 'cloudy' : h < .9 ? 'mist' : 'rain'; }
@@ -160,7 +166,7 @@ async function boot() {
   function home() { mode = 'home'; ctl.block(true); const s = known || me ? (me || known) : api.starters()[0]; S.stand = { x: s.x, z: s.z }; if (!known && !me && onTop(s)) { const u = U.uSunDir.value, a = Math.atan2(u.x, u.z); for (const d of [-.28, -.6, .1, -.9, .5]) { const x = TERRACE.x + Math.sin(a + d + .56) * 17, z = TERRACE.z + Math.cos(a + d + .56) * 17; if (sim.clearance(x, z) > 1) { S.stand = { x, z }; break; } } } standIn(); cam.first = true; ui.showHome({ back: online ? !!(host.known || me) : !!(token && host.tokens.get(token)), ...who, room: online && niceCode(code), server, update: shell.update, note: roomError ? `${roomError}.` : online ? 'Everyone with the code shares this world. It is kept on the server and pauses while nobody is here.' : saves.kind === 'memory' ? 'Storage is blocked in this browser, so your world will not be kept after closing.' : 'Solo world with computer-controlled neighbours. Your world pauses while the game is closed.' }); }
   function join(spot) { const r = host.join('local', { token, name: who.name, color: who.color, look: who.look, spot }); if (online) { ui.say('Joining…', 8000); return r.then(q => { ui.say('', 1); enter(q, spot); }); } return enter(r, spot); }
   function enter(r, spot) {
-    if (!r.ok) { ui.say(r.why, 3000, true); return; } token = r.token; if (!online) store.set('token', token); store.set('who', JSON.stringify(who)); me = sim.get(r.id); if (store.get('guided') && me.goal < GUIDE) send({ t: 'skip' }); host.recolour?.(me.id, me.color); for (const p of plays) p.start(me); if (doll) { view.scene.remove(doll.root); doll.dispose(); doll = null; } mode = 'play'; shell.awake(set.get('awake')); acc = 0; S.menu = false; ctl.block(false); if (!spot) me.dir = me.pdir = known ? me.dir : onTop(me) ? Math.atan2(TERRACE.x - me.x, TERRACE.z - me.z) : 0; cam.yaw = me.dir; cam.pitch = .2; cam.first = true; document.documentElement.style.setProperty('--me', colorOf(me).css); ui.hideHome(); pace.reset(); S.taught = known || !spot ? 1 : 0; S.walk = 0; view.win.recolour(); for (const s of sim.builds.values()) view.structs.mark(s); save();
+    if (!r.ok) { ui.say(r.why, 3000, true); return; } token = r.token; if (!online) store.set('token', token); store.set('who', JSON.stringify(who)); me = sim.get(r.id); if (store.get('guided') && me.goal < GUIDE) send({ t: 'skip' }); host.recolour?.(me.id, me.color); for (const p of plays) p.start(me); if (doll) { view.scene.remove(doll.root); doll.dispose(); doll = null; } repaint(); mode = 'play'; shell.awake(set.get('awake')); acc = 0; S.menu = false; ctl.block(false); if (!spot) me.dir = me.pdir = known ? me.dir : onTop(me) ? Math.atan2(TERRACE.x - me.x, TERRACE.z - me.z) : 0; cam.yaw = me.dir; cam.pitch = .2; cam.first = true; document.documentElement.style.setProperty('--me', colorOf(me).css); ui.hideHome(); pace.reset(); S.taught = known || !spot ? 1 : 0; S.walk = 0; view.win.recolour(); for (const s of sim.builds.values()) view.structs.mark(s); save();
     if (set.get('move') === 'tilt') ctl.startTilt().then(q => { if (q !== 'ok') { set.set('move', 'stick'); ui.say('Motion sensor unavailable. Joystick is on', 3000, true); } });
   }
   /** Rooms are separate pages: the link you share is the link you are on. */
@@ -186,7 +192,7 @@ async function boot() {
   /** Heavy hooves: sound, and turf thrown up at a gallop. */
   function hoof(x, y, z, k, v, d) { sound.play('hoof', (k === 'horse' || k === 'cow' ? .55 : .3) * Math.min(1, .35 + v / 9) * Math.max(0, 1 - d / 26) ** 1.6, { hard: sim.smoothRoad(x, z) ? 1 : 0 }); if (v > 4 && set.get('parts') > 0) dirt(x, y + .04, z, .35, 0, 0); }
   function dirt(x, y, z, k, dir, v) { const g = sim.g, deck = g.onDeck(x, z), wet = !deck && g.raw(x, z) < .05; if (deck || !wet && U.uRain.value > .5 && Math.random() < .6) return; if (Math.random() > set.get('parts')) return; const c = wet ? dust(.6, .7, .75) : dust(.36, .29, .20), b = -Math.sign(v) * (1 + Math.abs(v) * .12); view.fx.emit(x + rnd() * .3, y + .05, z + rnd() * .3, Math.sin(dir) * b + rnd() * .9, (wet ? 1.6 : .5) + Math.random() * .8, Math.cos(dir) * b + rnd() * .9, wet ? 5 : -.05, c, wet ? .8 : .55 * k + .15, wet ? .3 : .55, wet ? .7 : 1.3 + Math.random() * .9, wet ? .12 : .34 + .5 * k); }
-  function motor(dt, c) { const o = c && view.cars.at(c.id); sound.engine(c && !S.menu ? { v: c.v, th: c.th, slip: c.air ? 0 : Math.abs(c.s) + (c.hand ? Math.min(4, Math.abs(c.v)) : 0), road: sim.smoothRoad(c.x, c.z), air: c.air, dt } : null); if (o && !set.get('calm') && Math.abs(c.v) > 3 && !c.air && !sim.smoothRoad(c.x, c.z)) cam.shake = Math.max(cam.shake, Math.min(.26, Math.abs(c.v) * .013)); }
+  function motor(dt, c) { const o = c && view.cars.at(c.id); sound.engine(c && !S.menu ? { v: c.v, th: c.th, slip: c.air ? 0 : Math.abs(c.s) + (c.hand ? Math.min(4, Math.abs(c.v)) : 0), road: sim.smoothRoad(c.x, c.z), air: c.air, dt, vol: set.get('volCar') } : null); if (o && !set.get('calm') && Math.abs(c.v) > 3 && !c.air && !sim.smoothRoad(c.x, c.z)) cam.shake = Math.max(cam.shake, Math.min(.26, Math.abs(c.v) * .013)); }
 
   // ---- frame
   let amb = 0, sv = 0, stat = 0; const aim = { s: 0 };

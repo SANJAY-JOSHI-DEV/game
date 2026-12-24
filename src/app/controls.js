@@ -35,18 +35,20 @@ export class Controls {
     const t = this.tilt; if (!t.live || !t.zero) return; if (performance.now() - t.last > 3000) { t.live = false; t.state = 'missing'; this.on.tiltLost?.(); return; } const [x, y] = this.axes(), S = this.s, dead = S.get('tiltDead'), max = Math.max(dead + 3, S.get('tiltMax')) / S.get('tiltSens'); let dx = x - t.zero[0], dy = y - t.zero[1]; dy = (dy + 540) % 360 - 180; const d = Math.hypot(dx, dy), m = clamp((d - dead) / Math.max(1, max - dead), 0, 1), k = 1 - Math.exp(-dt * (4 + 26 * (1 - S.get('tiltSmooth')))); t.x += ((d ? dx / d * m : 0) - t.x) * k; t.y += ((d ? dy / d * m : 0) - t.y) * k; if (Math.hypot(t.x, t.y) < .02 && !m) t.x = t.y = 0;
   }
   /** Feet off everything. */
-  pedals() { this.pedal = { gas: false, brake: false, hand: false }; this.st = 0; }
+  pedals() { this.pedal = { gas: false, brake: false, hand: false }; this.wheel = 0; }
   /** Driving: [throttle -1..1, steering -1 left..1 right as the world counts it, handbrake]. The stick only steers; thumbs on pedals decide the speed. */
   drive() {
     if (this.blocked) return [0, 0, false]; const K = this.keys, P = this.pedal, k = (a, b) => (K.has(a) || K.has(b) ? 1 : 0), up = k('KeyW', 'ArrowUp'), dn = k('KeyS', 'ArrowDown'), side = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), x = side || clamp(this.x * 1.15, -1, 1);
-    return [(P.gas || up ? 1 : 0) - (P.brake || dn ? 1 : 0), -Math.sign(x) * Math.abs(x) ** (side ? 1 : 1.45), P.hand || K.has('Space')];
+    // the player's own steering: how much of the lock a push gives, and how fast the wheel runs back when let go
+    const c = this.s.get('carCentre'), to = clamp(-Math.sign(x) * Math.abs(x) ** (side ? 1 : 1.45) * this.s.get('carSteer'), -1, 1), back = Math.abs(to) < Math.abs(this.wheel) && to * this.wheel >= 0; this.wheel = back && c < 1 ? to + (this.wheel - to) * Math.exp(-(this.dt || .016) * (1.2 + 12 * c * c)) : to; if (Math.abs(this.wheel) < .004) this.wheel = 0;
+    return [(P.gas || up ? 1 : 0) - (P.brake || dn ? 1 : 0), this.wheel, P.hand || K.has('Space')];
   }
   // ---- combined
   clear() { this.pedals(); this.keys.clear(); this.release(); this.camUp?.(); this.looks.clear(); this.sprintBtn = false; this.x = this.y = 0; this.on.cleared?.(); }
   block(v) { if (v && !this.blocked) this.clear(); this.blocked = v; }
   /** Final movement vector: x right, y down the screen (towards the camera), length 0..1. */
   update(dt) {
-    let x = 0, y = 0; if (this.blocked) { this.x = this.y = 0; this.sprint = false; if (this.tilt.live) this.tiltStep(dt); return; } const K = this.keys, d = (a, b) => (K.has(a) || K.has(b) ? 1 : 0); x = d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft'); y = d('KeyS', 'ArrowDown') - d('KeyW', 'ArrowUp'); if (x || y) { const l = Math.hypot(x, y); x /= l; y /= l; if (K.has('AltLeft')) { x *= .4; y *= .4; } }
+    this.dt = dt; let x = 0, y = 0; if (this.blocked) { this.x = this.y = 0; this.sprint = false; if (this.tilt.live) this.tiltStep(dt); return; } const K = this.keys, d = (a, b) => (K.has(a) || K.has(b) ? 1 : 0); x = d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft'); y = d('KeyS', 'ArrowDown') - d('KeyW', 'ArrowUp'); if (x || y) { const l = Math.hypot(x, y); x /= l; y /= l; if (K.has('AltLeft')) { x *= .4; y *= .4; } }
     else if (this.stick.id !== null) { x = this.stick.x; y = this.stick.y; } else if (this.s.get('move') === 'tilt') { this.tiltStep(dt); x = this.tilt.x; y = this.tilt.y; } this.x = x; this.y = y; this.sprint = this.sprintBtn || K.has('ShiftLeft') || K.has('ShiftRight');
   }
   get size() { return Math.hypot(this.x, this.y); }

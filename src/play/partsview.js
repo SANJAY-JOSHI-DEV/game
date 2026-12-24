@@ -1,5 +1,6 @@
 // Quick building: pick a ready part, see it standing as a glass copy where you aim, turn it, set it down, take it back.
 import { h, icon } from '../app/dom.js';
+import { partArt } from '../app/art.js';
 import { PARTS, layout, cost } from '../core/craft/parts.js';
 import { ITEMS, placed } from '../core/craft/items.js';
 import { FACE, INFO } from '../core/blocks.js';
@@ -13,16 +14,16 @@ export class PartsView {
   constructor(ctx, view) { this.c = ctx; this.v = view; this.id = null; this.turn = 0; this.list = false; this.key = ''; this.at = 0; this.why = ''; }
   build() {
     const { ui, view, THREE } = this.c, btn = (id, sym, text, fn) => h('button.pbtn', { id, type: 'button', onclick: () => { this.c.api.click(); fn(); } }, icon(sym), h('span', {}, text));
-    this.chips = h('div', { id: 'partList' }, ...Object.entries(PARTS).map(([id, p]) => h('button.chip', { type: 'button', 'data-part': id, onclick: () => { this.c.api.click(); this.pick(id); } }, h('b', {}, p.name), h('small', {}, Object.entries(need(id)).map(([k, n]) => `${n} ${label(k)}`).join(', ')))));
+    this.chips = h('div', { id: 'partList' }, ...Object.entries(PARTS).map(([id, p]) => h('button.chip', { type: 'button', 'data-part': id, onclick: () => { this.c.api.click(); this.pick(id); } }, partArt(id, p.cells), h('b', {}, p.name), h('small', {}, Object.entries(need(id)).map(([k, n]) => `${n} ${label(k)}`).join(', ')))));
     this.title = h('b'); this.price = h('small', { id: 'partCost' });
-    this.head = h('div', { id: 'partHead' }, h('div', {}, this.title, this.price), btn('partTurn', 'next', 'Turn', () => { this.turn = (this.turn + 1) & 3; this.key = ''; }), btn('partUndo', 'down', 'Undo', () => { const q = this.v.send({ t: 'c_undo' }); if (q.ok) this.c.sound.play('axe', .6); }), btn('partOff', 'x', 'Close', () => this.close()));
+    this.head = h('div', { id: 'partHead' }, h('div', {}, this.title, this.price), btn('partTurn', 'turn', 'Turn', () => { this.turn = (this.turn + 1) & 3; this.key = ''; }), btn('partUndo', 'undo', 'Undo', () => { const q = this.v.send({ t: 'c_undo' }); if (q.ok) this.c.sound.play('axe', .6); }), btn('partOff', 'x', 'Close', () => this.close()));
     this.box = h('div', { id: 'partBar', hidden: true }, this.head, this.chips); ui.hud.append(this.box);
     const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: .34, depthWrite: false }), geo = new THREE.BoxGeometry(1, 1, 1);
     this.ghost = new THREE.InstancedMesh(geo, mat, MAX); this.ghost.frustumCulled = false; this.ghost.visible = false; this.ghost.renderOrder = 3; view.scene.add(this.ghost);
     this.m = new THREE.Matrix4(); this.colour = { ok: new THREE.Color(.25, .9, .45), no: new THREE.Color(1, .25, .15) };
   }
-  open() { this.list = true; this.box.hidden = false; this.chips.hidden = !!this.id; this.draw(); if (this.id) this.chips.hidden = !this.chips.hidden; }
-  pick(id) { this.id = id; this.turn = 0; this.key = ''; this.chips.hidden = true; this.draw(); }
+  open() { this.list = true; this.box.hidden = false; this.draw(); }
+  pick(id) { this.id = id; this.turn = 0; this.key = ''; this.draw(); }
   close() { this.id = null; this.list = false; this.key = ''; this.box.hidden = true; this.ghost.visible = false; }
   draw() {
     this.title.textContent = this.id ? PARTS[this.id].name : 'Ready parts'; this.price.textContent = this.id ? '' : 'Pick one, aim, then Build';

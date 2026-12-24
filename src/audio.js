@@ -215,7 +215,7 @@ export class Sound {
     const load = Math.abs(e.th) * (E.cut ? .2 : 1), hz = layers[0] * Math.pow(layers[layers.length - 1] * 1.15 / layers[0], E.rpm);
     // the two tyre recordings share one bed: drop it when the ground changes, before it is asked for again
     if (E.soft !== !e.road) { E.soft = !e.road; const b = this.beds.get('roll'); if (b) { b.src.stop(t + .05); this.beds.delete('roll'); } }
-    if (layers[0]) blend(hz, layers).forEach((l, i) => this.bed(ENGINE[i], ENGINE[i], 'vehicles', Math.max(.0041, l.gain * (.34 + .26 * load + .1 * E.rpm)), { rate: l.rate, tau: .05 }));
+    if (layers[0]) blend(hz, layers).forEach((l, i) => this.bed(ENGINE[i], ENGINE[i], 'vehicles', Math.max(.0041, l.gain * (.34 + .26 * load + .1 * E.rpm) * (e.vol ?? 1)), { rate: l.rate, tau: .05 }));
     const v = Math.abs(e.v), soft = !e.road;
     this.bed('roll', soft ? 'tyreGrass' : 'tyreDirt', 'vehicles', e.air ? 0 : clamp(v / 24) * (soft ? .55 : .5), { rate: .75 + v / 50, tau: .12 });
     this.bed('air', 'wind', 'vehicles', clamp((v - 10) / 30) * .5, { rate: 1.3, tau: .3 });

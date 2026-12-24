@@ -1,0 +1,23 @@
+/* The first screen. The scene behind it is the game itself; the menu is plates of steel that stand in it at an angle. */
+.screen{position:fixed;inset:0;z-index:6;pointer-events:none;padding:var(--t) var(--r) var(--b) var(--l);display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);transition:opacity .22s}
+.screen::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(9,12,16,.5),transparent 42%)}
+.screen header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.screen .stack{display:flex;flex-direction:row;gap:7px;align-items:center;margin-left:auto}
+.screen :is(button,.note){pointer-events:auto}.screen h1{font:700 60px/.86 var(--cap);text-shadow:0 2px 0 #7d3414,0 4px 0 #5b250e,0 7px 14px rgba(0,0,0,.6);letter-spacing:-.01em}
+.screen header p{font:600 calc(20px*var(--tx))/1.15 var(--cap);text-shadow:var(--shade)}
+.screen .note{max-width:44ch;font-size:calc(12px*var(--tx));line-height:1.3;color:var(--ink);text-shadow:var(--shade);pointer-events:none}.screen .chip{background:var(--glass2);border:1px solid var(--line);min-height:44px}
+.slabs{align-self:end;display:grid;gap:6px;width:min(300px,38vw);margin:8px 0 9px;perspective:760px;perspective-origin:130% 50%}
+.slab{--d:6px;position:relative;display:flex;align-items:center;gap:12px;min-height:46px;padding:0 16px;text-align:left;font:600 calc(23px*var(--tx))/1 var(--cap);color:var(--ink);text-shadow:0 1px 2px rgba(0,0,0,.7);background:linear-gradient(180deg,rgba(96,107,115,.9),rgba(52,60,67,.9) 12%,rgba(29,34,39,.92));border-radius:3px;transform:rotateY(17deg);transform-origin:0 50%;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 3px 0 0 var(--c,rgba(255,255,255,.16)),1px 1px 0 #15181b,2px 2px 0 #15181b,3px 3px 0 #121517,4px 4px 0 #101214,5px 5px 0 #0d0f11,8px 12px 20px rgba(0,0,0,.45);transition:transform .09s var(--ease),box-shadow .09s,filter .2s;animation:slab .42s var(--ease) backwards}
+.slab:nth-child(2){animation-delay:.05s}.slab:nth-child(3){animation-delay:.1s}.slab:nth-child(4){animation-delay:.15s}.slab:nth-child(5){animation-delay:.2s}.slab:nth-child(6){animation-delay:.25s}
+.slab .i{width:23px;height:23px;flex:none;color:var(--hot2)}.slab span{display:flex;flex:1;align-items:baseline;justify-content:space-between;gap:10px;min-width:0;white-space:nowrap}.slab small{font-size:calc(17px*var(--tx));color:var(--hot2);overflow:hidden;text-overflow:ellipsis}
+.slab.go{min-height:64px;font-size:calc(38px*var(--tx));font-weight:700;color:var(--ongold);text-shadow:0 1px 0 rgba(255,240,205,.6);background:var(--heat);box-shadow:inset 0 1px 0 #fff3d0,1px 1px 0 #a33c12,2px 2px 0 #96350f,3px 3px 0 #872e0c,4px 4px 0 #78270a,5px 5px 0 #691f08,6px 6px 0 #5a1906,9px 14px 30px rgba(255,100,25,.36)}.slab.go .i{width:30px;height:30px;color:inherit}
+.slab:active,.slab.press{transform:rotateY(17deg) translate(4px,4px);filter:brightness(1.25);box-shadow:inset 0 0 22px rgba(255,130,45,.55),1px 1px 0 #0d0f11}.slab.go:active,.slab.go.press{box-shadow:inset 0 0 24px rgba(255,245,200,.9),1px 1px 0 #5a1906}
+:root.contrast .slab:not(.go){background:#000;box-shadow:0 0 0 2px #fff}
+@keyframes slab{from{opacity:0;transform:rotateY(62deg) translateX(-60px)}}:root.calm .slab,:root.calm .screen{animation:none;transition:none}
+/* a sheet is open: the menu steps aside for it */
+:root.panel-open .screen{opacity:0;visibility:hidden}
+#load{background:#0c0f12}#load h1{font:700 60px/.86 var(--cap)}
+@media (orientation:portrait){.screen::before{background:linear-gradient(transparent 52%,rgba(9,12,16,.62))}.slabs{width:min(100%,340px);perspective-origin:50% 50%}.slab{transform:rotateY(9deg);min-height:50px}.slab:active{transform:rotateY(9deg) translate(4px,4px)}.slab.go{min-height:68px}.screen header{flex-wrap:wrap}}
+@media (orientation:portrait) and (max-height:600px){.slabs{gap:5px}.slab{min-height:44px}.slab.go{min-height:58px}.screen h1{font-size:50px}}
+@media (orientation:landscape) and (max-height:430px){.screen .note{font-size:calc(11px*var(--tx));max-width:62ch}}
+@media (orientation:landscape) and (max-height:360px){.screen h1{font-size:44px}.screen header p{font-size:16px}.slab{min-height:36px;font-size:19px}.slab.go{min-height:46px;font-size:28px}.slabs{gap:5px;width:250px;margin:4px 0 7px}}
