@@ -32,7 +32,7 @@ export class Pace {
    * then lighter details, and only at the very end a really coarse picture. It never locks to 40 or 30: a phone that can do 50 shows 50. Whatever failed once is tried again later and later.
    */
   adapt() {
-    const v = this.v; if (!this.s.get('adapt')) { if (v.scale !== 1 || this.d !== 1) { this.start(); this.size(1); } return; }
+    const v = this.v; if (!this.s.adapts) { if (v.scale !== 1 || this.d !== 1) { this.start(); this.size(1); } return; }
     const goal = this.goal, step = 1000 / goal; if (this.n < Math.max(12, Math.min(goal, this.fps || goal) * .5)) return;
     const miss = this.late / this.n, g = v.gpuMs || 0, fps = this.fps, fine = fps > this.floor * .95, far = fps < this.floor * .75, min = !fine && !this.s.canLighten ? MIN : SOFT; this.n = this.late = 0; this.since++;
     if (miss > .08 && !(fine && goal > this.floor * 1.03 && v.scale <= SOFT && (fps > 72 || this.hz / (this.d + 1) < this.floor * .97))) {
