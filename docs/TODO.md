@@ -43,3 +43,17 @@ Big, later, in this order:
 | 20 | Two more villages with people who live there | They farm, fetch wood and water, trade, repair, cook, eat and sleep in their own beds by a daily plan; no aimless walking |
 
 Owner, 24 December: animals come later. First improve what is there, above all the two cars (their look is being worked on now, before any new vehicle). Dhool stays; boar and bear stay as they are until the animals' turn.
+
+## Saved on 24 December, 02:05 UTC (work stopped at the owner's word; limit)
+
+Live: 0.12.0. Everything below is in the history of the branch `claude/nice-rubin-3yt6dt` but not in the game yet; fetch with `git checkout -b x <commit>`.
+
+| Part | Commit | State |
+|---|---|---|
+| New screens, step 1 (settings strip, editor, build row, HUD, car settings) joined with 0.12.0 | 132583c | agent's checks passed; the joined version needs the full set of checks |
+| 3D home and garage | 18be2a5 | in the middle; black patch above the camp fire to be fixed |
+| Trees and colours | cd1f27e | nearly done, final checks and numbers missing |
+| Look of the two cars | 8b7f671 | nearly done, final checks and numbers missing |
+| Camera when leaving a car | 92ccbda | small fix, one drive check missing |
+
+Next: check and merge these five, then rows 16 to 20, eleven houses, animals last.
