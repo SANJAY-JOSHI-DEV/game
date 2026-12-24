@@ -1,189 +1,195 @@
-"""The off-road car of Kabza Kar: an own design, built panel by panel. usage: truck.py <work dir>  -> truck.npz (body, glass, wheel, axle, steer)"""
-import sys,numpy as np
-from hard import *
-PAINT=Mat((1,1,1),.32,0,1);DARK=Mat((.012,.012,.013),.8);PLAST=Mat((.022,.022,.024),.72,0,7);STEEL=Mat((.045,.045,.048),.5,.6,7);ALU=Mat((.42,.42,.43),.38,1);CHROME=Mat((.75,.75,.76),.14,1);RUB=Mat((.014,.014,.015),.86,0,6);RIM=Mat((.05,.05,.055),.36,.85);SEAT=Mat((.05,.037,.028),.62,0,5);SEAT2=Mat((.16,.095,.055),.6,0,5);DASH=Mat((.02,.02,.022),.75,0,7);GLASS=Mat((.03,.04,.042),.05,0,8);RED=Mat((.55,.012,.01),.2,0,2);LAMP=Mat((.9,.9,.86),.12,0,3);AMB=Mat((.85,.28,.02),.22,0,4);CARPET=Mat((.018,.017,.016),.95);SHOCK=Mat((.55,.05,.03),.4,.1);CANVAS=Mat((.17,.15,.10),.92,0,5);YEL=Mat((.62,.40,.03),.5);ROPE=Mat((.30,.24,.15),.95);WOOD=Mat((.2,.12,.06),.8);GREEN=Mat((.07,.10,.045),.55,.2)
-ZF,ZR,YW,TR,HX=1.33,-1.27,.41,.41,.765;K=.585;RS=.055;ARC=RS*np.pi/2
-w=lambda z: .80-.05*np.clip((z-.66)/1.2,0,None)**2
-hT=lambda z: 1.145-.055*np.clip((z-.66)/1.2,0,None)**1.7
-def X(y): return -.018*((y-.82)/.32)**2
+"""The closed off-road car "Pahad" of Kabza Kar: an own design, built panel by panel. usage: truck.py <assets/vehicles/offroad.bin> [-q]   File as in kit.py; doors are parts of their own that turn around HINGE."""
+from kit import *
+ZF,ZR,YW,TR,HX=1.33,-1.27,.41,.41,.765;RS=.050;ARC=RS*np.pi/2;HINGE=(.790,.648);AY=.43
+ss=lambda a,b,x: (lambda t: t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
+w=lambda z: .80-.055*np.clip((z-.66)/1.2,0,None)**2
+hT=lambda z: 1.135-.062*np.clip((z-.66)/1.2,0,None)**1.8
+def X(z,y):
+    """How far the side stands out of its base line: barrel, a pressed line under the windows, a tucked-in sill, swollen wheel arches."""
+    b=-.016*((y-.82)/.32)**2-.011*ss(.988,1.012,y)-.020*np.clip((.60-y)/.10,0,1)**1.5;d=np.minimum(np.hypot(z-ZF,y-AY),np.hypot(z-ZR,y-AY));return b+.034*ss(.70,.55,d)
+BULGE=lambda x,z: .020*ss(.425,.375,np.abs(x))*ss(.70,.95,z)*ss(1.86,1.66,z)-.006*ss(.05,.0,np.abs(np.abs(x)-.20))*ss(.95,1.05,z)*ss(1.60,1.50,z)*0
 def low(q):
-    z,t=q[...,0],q[...,1];yT=hT(z)-RS;y=np.where(t<0,yT+t*(yT-.50)/K,0);a=np.clip(t,0,ARC)/RS;x=w(z)+X(np.minimum(y,yT))*(t<0)+X(yT)*(t>=0)
-    tx=w(z)+X(yT)-RS+RS*np.cos(a)-np.clip(t-ARC,0,None);ty=yT+RS*np.sin(a);cr=.032*np.clip(1-(np.abs(tx)/np.maximum(w(z)-RS,.1))**2,0,1);bulge=.016*np.clip(1-(np.abs(tx)/.40)**6,0,1)*np.clip((z-.8)/.1,0,1);nose=np.clip((z-1.70)/.14,0,1)**2*.03
-    return np.stack([np.where(t<0,x,tx),np.where(t<0,y,ty+cr+bulge*(t>ARC)-nose*(t>0)),z],-1)
-tI=lambda z,y: (y-(hT(z)-RS))/((hT(z)-RS)-.50)*K
-tX=lambda z,x: ARC+w(z)+X(hT(z)-RS)-RS-x
-door=lambda q: np.stack([.80+X(q[...,1]),q[...,1],q[...,0]],-1)
-RG=.075;AG=RG*np.pi/2;Y0,Y1=1.16,1.805-RG
+    z,t=q[...,0],q[...,1];yT=hT(z)-RS;y=np.where(t<0,yT+t,0);a=np.clip(t,0,ARC)/RS;x=w(z)+X(z,np.minimum(y,yT))*(t<0)+X(z,yT)*(t>=0)
+    tx=w(z)+X(z,yT)-RS+RS*np.cos(a)-np.clip(t-ARC,0,None);ty=yT+RS*np.sin(a);cr=.034*np.clip(1-(np.abs(tx)/np.maximum(w(z)-RS,.1))**2,0,1);nose=np.clip((z-1.66)/.18,0,1)**2*.034
+    return np.stack([np.where(t<0,x,tx),np.where(t<0,y,ty+cr+BULGE(tx,z)*(t>ARC)-nose*(t>0)),z],-1)
+tI=lambda z,y: y-(hT(z)-RS)
+tX=lambda z,x: ARC+w(z)+X(z,hT(z)-RS)-RS-x
+door=lambda q: np.stack([.80+X(q[...,0],q[...,1]),q[...,1],q[...,0]],-1)
+RG=.070;AG=RG*np.pi/2;Y0,Y1=1.16,1.805-RG
 def gh(q):
-    z,s=q[...,0],q[...,1];y=np.minimum(Y0+s,Y1);x=.788-.115*(y-Y0);h=Y1-Y0;t=s-h;xe=.788-.115*h;a=np.clip(t,0,AG)/RG;tx=xe-RG+RG*np.cos(a)-np.clip(t-AG,0,None);ty=Y1+RG*np.sin(a);cr=.035*np.clip(1-(np.abs(tx)/(xe-RG))**2,0,1);dr=.05*np.clip((z-.10)/.30,0,1)**2.2+.03*np.clip((-1.45-z)/.35,0,1)**2
-    rib=.007*np.clip(1.6*np.cos(tx*2*np.pi/.17)-.55,0,1)*np.clip((.14-z)/.05,0,1)*np.clip((z+1.60)/.05,0,1)*(np.abs(tx)<.52)
+    z,s=q[...,0],q[...,1];y=np.minimum(Y0+s,Y1);x=.782-.112*(y-Y0);h=Y1-Y0;t=s-h;xe=.782-.112*h;a=np.clip(t,0,AG)/RG;tx=xe-RG+RG*np.cos(a)-np.clip(t-AG,0,None);ty=Y1+RG*np.sin(a);cr=.035*np.clip(1-(np.abs(tx)/(xe-RG))**2,0,1);dr=.05*np.clip((z-.10)/.30,0,1)**2.2+.03*np.clip((-1.45-z)/.35,0,1)**2
+    rib=.008*ss(-.1,.5,np.cos(tx*2*np.pi/.19))*np.clip((.10-z)/.06,0,1)*np.clip((z+1.62)/.06,0,1)*(np.abs(tx)<.50)
     return np.stack([np.where(t<0,x,tx),np.where(t<0,y,ty+cr-dr+rib)-(t<0)*dr*np.clip((y-1.5)/.23,0,1),z],-1)
-gT=lambda x: (Y1-Y0)+AG+(.788-.115*(Y1-Y0)-RG)-x
-def arch(z0,R,a0,a1,n=22): a=np.linspace(np.deg2rad(a0),np.deg2rad(a1),n);return np.stack([z0+R*np.cos(a),YW+.02+R*np.sin(a)],1)
+gT=lambda x: (Y1-Y0)+AG+(.782-.112*(Y1-Y0)-RG)-x
+ROWS=[.56,.62,.74,.87,.982,.998,1.014,1.07]
+def cut(P,rows,k=1):
+    """Adds corners where the outline crosses the given heights, so that a pressed line runs clean to the edge."""
+    o=[];P=np.asarray(P,float)
+    for a,b in zip(P,np.roll(P,-1,0)):
+        o.append(a);t=sorted((r-a[k])/(b[k]-a[k]) for r in rows if (r-a[k])*(b[k]-r)>1e-6) if Q[0]==0 else []
+        for u in t: o.append(a+(b-a)*u)
+    return np.array(o)
+def cells(z0,z1,n,rows=ROWS,arch=None):
+    """Points for a pressed panel: rows at the lines, rings around the wheel arch."""
+    if Q[0]: rows=rows[1::3];n=max(2,n//3)
+    g=np.array([(z,y) for z in np.linspace(z0,z1,n) for y in rows])
+    if arch is not None:
+        g=g[np.hypot(g[:,0]-arch,g[:,1]-AY)>.70];r=np.array([(arch+R*np.cos(a),AY+R*np.sin(a)) for R in((.545,.60,.66) if Q[0]==0 else (.58,)) for a in np.linspace(0,np.pi,[15,6,4][Q[0]])]);g=np.concatenate([g,r[(r[:,0]>z0)&(r[:,0]<z1)]])
+    return g
+def arch(z0,R,a0,a1,n=18): n=[n,9,6][Q[0]];a=np.linspace(np.deg2rad(a0),np.deg2rad(a1),n);return np.stack([z0+R*np.cos(a),AY+R*np.sin(a)],1)
+AR=.500
 def side():
-    o=[];AR=.505
-    A=arch(ZF,AR,174,12);A=A[A[:,1]>.50];zt=np.linspace(1.80,.655,14);zs=np.linspace(.655,1.80,3)
-    P=[(.655,tI(.655,.505))]+[(z,tI(z,y)) for z,y in A]+[(1.80,tI(1.80,.60))]+[(z,tX(z,.652)) for z in zt]
-    o.append(plate(np.array(P),low,PAINT,flip=True,h=.055,grid=.09,r=.006))
-    B=arch(ZR,AR,172,8);B=B[B[:,1]>.505];o.append(plate(np.array([(-1.80,.62)]+[tuple(b) for b in B]+[(-.435,.505),(-.435,1.150),(-1.80,1.150)]),door,PAINT,flip=True,h=.06,grid=.11,r=.006))
-    o.append(plate(rp([(-.425,.505,.03),(.645,.505,.03),(.645,1.150,.02),(-.425,1.150,.02)]),door,PAINT,flip=True,h=.07,grid=.12,r=.006))
-    o.append(plate(np.array([(-1.78,1.10),(.63,1.10),(.63,1.20),(-1.78,1.20)]),lambda q: door(q)*[0,1,1]+[.765,0,0],DARK,flip=True,h=.4,grid=.5,d=.004,r=.001));o.append(plate(np.array([(-.50,.55),(-.36,.55),(-.36,1.72),(-.50,1.72)]),lambda q: np.stack([np.where(q[...,1]<1.15,.77,.768-.115*(q[...,1]-Y0)),q[...,1],q[...,0]],-1),DARK,flip=True,h=.3,grid=.5,d=.004,r=.001))
-    # pressed line along the door and a lower cladding strip
-    o.append(plate(rp([(-.40,.525,.02),(.62,.525,.02),(.62,.60,.02),(-.40,.60,.02)]),lambda q: door(q)+[.012,0,0],PLAST,flip=True,r=.008,d=.018,h=.15))
-    # greenhouse side
+    o=[]
+    A=arch(ZF,AR,171,16);A=A[A[:,1]>.50];zt=np.linspace(1.80,.655,8)
+    P=[(.655,tI(.655,y)) for y in(.505,.62,.74,.87,.982,.998,1.014,1.07)]+[];P=[(.655,tI(.655,.505))]+[(z,tI(z,y)) for z,y in A]+[(1.80,tI(1.80,.60))]+[(1.80,0),(1.80,ARC)]+[(z,tX(z,.652)) for z in zt]+[(.655,ARC),(.655,0)]
+    if Q[0]==0: P+=[(.655,tI(.655,y)) for y in ROWS[::-1]]
+    g=cells(.72,1.76,9,arch=ZF);g=np.array([(z,tI(z,y)) for z,y in g if y<hT(z)-RS-.012]+[(z,t) for z in np.linspace(.72,1.76,[9,4,3][Q[0]]) for t in(0,ARC*.33,ARC*.67,ARC,ARC+.05)]);o.append(plate(np.array(P),low,PAINT,flip=True,h=.08,r=.006,seg=1,pts=g))
+    B=arch(ZR,AR,170,10);B=B[B[:,1]>.505];o.append(plate(cut([(-1.80,.62)]+[tuple(b) for b in B]+[(-.435,.505),(-.435,1.150),(-1.80,1.150)],ROWS),door,PAINT,flip=True,h=.09,r=.006,seg=1,pts=cells(-1.74,-.50,10,arch=ZR)))
+    # what one sees through the gaps
+    o.append(plate(np.array([(-1.78,1.10),(-.42,1.10),(-.42,1.20),(-1.78,1.20)]),lambda q: door(q)*[0,1,1]+[.762,0,0],DARK,flip=True,h=.6,grid=.7,d=.004,r=.001,seg=0));o.append(cbox((.735,.85,-.44),(.05,.60,.09),DARK,0));o.append(part([(.752-.112*(y-Y0),y,z) for y in(1.14,1.74) for z in(-.47,-.39)],[(0,1,3),(0,3,2),(0,3,1),(0,2,3)],DARK));o.append(cbox((.735,.83,.655),(.07,.64,.05),DARK,0));o.append(cbox((.755,.515,.10),(.075,.035,1.10),PLAST,0))
+    # quarter panel and window
     zA=lambda y: .635-(y-Y0)*.47;top=gT(.585);yb=.008
     U=[(zA(Y0)+.022,yb),(zA(Y1)+.022,Y1-Y0)]+[(.335,(Y1-Y0)+.03),(.325,top),(-1.775,top),(-1.80,Y1-Y0),(-1.80,yb),(-.438,yb),(-.438,.548),(-.42,.566),(zA(1.75)-.05,.566),(zA(Y0)-.028,yb)]
-    H=rp([(-1.66,.075,.05),(-.52,.075,.05),(-.52,.50,.05),(-1.66,.50,.05)]);o.append(plate(np.array(U),gh,PAINT,flip=True,h=.05,grid=.09,r=.006,holes=[H]));o.append(plate(inset(H if area(H)>0 else H[::-1],-.012),lambda q: gh(q)-[.012,0,0],GLASS,flip=True,r=.003,d=.004,h=.12))
-    for zz in(-.90,-1.28): pass
-    D=[(-.427,yb),(zA(Y0)-.036,yb),(zA(1.75)-.060,.553),(-.41,.553),(-.427,.54)];DH=rp([(-.372,.05,.04),(zA(Y0+.05)-.10,.05,.03),(zA(1.70)-.105,.505,.05),(-.372,.505,.05)]);o.append(plate(np.array(D),gh,PAINT,flip=True,h=.05,grid=.09,r=.006,holes=[DH]));o.append(plate(inset(DH if area(DH)>0 else DH[::-1],-.012),lambda q: gh(q)-[.010,0,0],GLASS,flip=True,r=.003,d=.004,h=.12))
-    # black rubber around the windows
-    for h_,e in((H,.003),(DH,.003)):
-        L=fine(h_,.05);o.append(tube(gh(L)+[-.002,0,0],.0075,RUB,n=6,closed=True))
-    # handle, hinges, lock, mirror, side step, fuel cap
-    o+=[box((.806,1.045,-.33),(.022,.050,.15),PLAST,.01),box((.822,1.052,-.33),(.016,.022,.13),STEEL,.007)]
-    for y in(.72,1.02): o+=[box((.812,y,.655),(.022,.055,.085),PAINT,.008),tube([(.822,y-.034,.655),(.822,y+.034,.655)],.010,STEEL,8)]
-    o+=[tube(bend([(.80,1.13,.52),(.90,1.17,.53),(.93,1.20,.52)],.03),.011,PLAST,8),box((.975,1.275,.515),(.17,.215,.065),PLAST,.03,rot('y',8)),box((.972,1.275,.478),(.145,.185,.012),CHROME,.005,rot('y',8))]
-    o.append(tube(bend([(.70,.46,.72),(.90,.43,.62),(.90,.43,-.60),(.70,.46,-.70)],.06),.030,STEEL,12));o.append(box((.83,.462,.0),(.13,.012,1.05),STEEL,.004))
-    for z in np.arange(-.48,.5,.12): o.append(box((.83,.472,z),(.11,.010,.018),STEEL,.004))
-    for z in(-.42,.42): o.append(tube([(.90,.43,z),(.55,.47,z)],.02,STEEL,8))
-    o.append(lathe([(0,.012),(.05,.012),(.056,.006),(.056,-.01)],PLAST,22,'x',(.800,.98,-1.62)))
-    # wheel-arch flares
-    for z0,s in((ZF,1),(ZR,-1)):
-        a=arch(z0,.507,196 if s<0 else 192,-14 if s>0 else -12,34);bx=lambda z,y: (low(np.array([z,tI(z,y)]))[0] if z>.66 else .80+X(y));C=[];
-        for (z,y) in a: C.append((bx(min(z,1.80),max(y,.52)),y,z))
-        C=np.array(C);q=np.linspace(np.deg2rad(192),np.deg2rad(-14),34);prof=[(-.012,-.012),(-.012,.095),(.004,.108),(.026,.104),(.040,.075),(.050,.02),(.052,-.012)];R=np.stack([0*q,np.sin(q),np.cos(q)],1);n=len(prof);v=np.concatenate([C+R*a_+np.array([1,0,0])*b_ for a_,b_ in prof]);k=len(C);f=[]
-        for i in range(n-1): j=np.arange(k-1);f+=[np.stack([i*k+j,(i+1)*k+j,(i+1)*k+j+1],1),np.stack([i*k+j,(i+1)*k+j+1,i*k+j+1],1)]
-        f=np.concatenate(f);p=part(v,f,PLAST);m=v[f].mean(1);nn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);
-        if (nn[:,0]).sum()<0: p['f']=f[:,::-1]
-        o.append(p)
-        for t in np.linspace(3,30,6).astype(int): o.append(lathe([(0,.008),(.007,.006),(.009,0)],STEEL,8,'x',C[t]+R[t]*.030+[.098,0,0]))
-        # inner arch
-        a=np.linspace(np.deg2rad(200),np.deg2rad(-20),20);v=np.concatenate([np.stack([np.full(20,x),YW+.02+.51*np.sin(a),z0+.51*np.cos(a)],1) for x in(.80,.40)]);j=np.arange(19);o.append(part(v,np.concatenate([np.stack([j,j+1,j+21],1),np.stack([j,j+21,j+20],1)]),DARK));o.append(part(np.concatenate([v[20:],[[.40,YW+.02,z0]]]),np.stack([j,j+1,np.full(19,20)],1)[:,::-1],DARK));o.append(part(np.concatenate([v[20:],[[.40,YW+.02,z0]]]),np.stack([j,j+1,np.full(19,20)],1),DARK))
-    # rear lamps, tail corner
-    o+=[plate(rp([(.655,.93,.02),(.755,.93,.02),(.755,1.13,.02),(.655,1.13,.02)]),lambda q: np.stack([q[...,0],q[...,1],np.full(q.shape[:-1],-1.853)],-1),PLAST,flip=True,r=.008,d=.03,h=.06),box((.705,1.075,-1.858),(.075,.075,.02),RED,.012),box((.705,.985,-1.858),(.075,.055,.02),AMB,.012)]
-    o.append(box((.70,.44,-1.66),(.24,.30,.012),RUB,.005,rot('x',-6)))
+    H=rp([(-1.66,.080,.055),(-.55,.080,.055),(-.55,.49,.055),(-1.66,.49,.055)]);o.append(plate(np.array(U),gh,PAINT,flip=True,h=.10,grid=.20,r=.006,seg=1,holes=[H],pts=[(z,(Y1-Y0)+t) for z in np.linspace(-1.70,.25,[12,6,3][Q[0]]) for t in(0,AG*.33,AG*.67,AG)]));o.append(plate(inset(H if area(H)>0 else H[::-1],-.010),lambda q: gh(q)-[.012,0,0],GLASS,flip=True,r=.002,d=.003,h=.25,grid=.6,seg=0))
+    o+=near(tube(gh(fine(H,.09))+[-.002,0,0],.0085,SEAL,n=6,closed=True),*[pipe([gh(np.array([z,.085]))+[.003,0,0],gh(np.array([z,.485]))+[.003,0,0]],.007,SEAL,5) for z in(-1.10,)])
+    o+=near(pipe(gh(np.array([(z,(Y1-Y0)-.012) for z in np.linspace(.30,-1.77,9)]))+[.010,.012,0],.0075,PAINT,5)) # drip rail
+    o+=near(*[cbox((.768-.112*.44,Y0+.44+.02*0,-1.735+.0),(.010,.10,.045),PLAST,0)],*[pipe([gh(np.array([-1.755,s]))+[.005,0,0],gh(np.array([-1.700,s]))+[.005,0,0]],.004,DARK,4) for s in np.arange(.16,.42,.035)])
+    # fuel flap with its own gap, step bar with ribbed tread, badge
+    o+=near(plate(rp([(-1.735,.905,.03),(-1.605,.905,.03),(-1.605,1.045,.03),(-1.735,1.045,.03)]),lambda q: door(q)+[.004,0,0],PAINT,flip=True,h=.2,grid=.3,r=.004,d=.008,seg=1),cbox((.805,.975,-1.598),(.012,.030,.018),DARK,0))
+    o.append(pipe(bend([(.66,.47,.74),(.875,.415,.62),(.875,.415,-.58),(.66,.47,-.70)],.07),.032,POWDER,10));o+=mid(cbox((.80,.445,.02),(.145,.012,.98),PLATE,0))+near(*[cbox((.80,.455,z),(.13,.012,.020),RUB,0) for z in np.arange(-.40,.46,.105)],*[pipe([(.875,.415,z),(.55,.48,z)],.019,POWDER,6) for z in(-.38,.42)])
+    # wheel-arch flares: a rounded black lip that follows the swollen sheet metal
+    n=[24,12,7][Q[0]];prof=[(-.020,-.020),(-.020,.052),(-.013,.068),(.002,.073),(.020,.066),(.042,.040),(.058,.010),(.060,-.012)];prof=[prof,[prof[i] for i in(0,2,4,6,7)],[prof[i] for i in(0,2,6)]][Q[0]];m=len(prof)
+    for z0,a0,a1 in((ZF,176,17),(ZR,160,4)):
+        q=np.linspace(np.deg2rad(a0),np.deg2rad(a1),n);c=[]
+        for t in q:
+            z,y=z0+.507*np.cos(t),AY+.02*0+.507*np.sin(t);zz=min(z,1.80);c.append(((w(zz) if zz>.66 else .80)+X(zz,max(y,.52)),y,z))
+        c=np.array(c);R=np.stack([0*q,np.sin(q),np.cos(q)],1);v=np.concatenate([c+R*a_+np.array([1,0,0])*b_ for a_,b_ in prof]);j=np.arange(n-1);f=np.concatenate([np.concatenate([np.stack([i*n+j,(i+1)*n+j,(i+1)*n+j+1],1),np.stack([i*n+j,(i+1)*n+j+1,i*n+j+1],1)]) for i in range(m-1)]);e=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);p=part(v,f if e[:,0].sum()>0 else f[:,::-1],PLAST);o.append(p)
+        if Q[0]==0: o+=bolts([c[t]+R[t]*.034+[.055,0,0] for t in(2,5,8,11,14,17,20)],r=.0085)
+        # inner wing: caked liner, open towards the wheel
+        k=[13,8,6][Q[0]];a=np.linspace(np.deg2rad(200 if z0>0 else 158),np.deg2rad(20 if z0>0 else -20),k);r=np.stack([AY+.505*np.sin(a),z0+.505*np.cos(a)],1);v=np.concatenate([np.stack([np.full(k,x),r[:,0],r[:,1]],1) for x in(.80,.42)]+[[[.42,AY-.05,z0]]]);j=np.arange(k-1);f=np.concatenate([np.stack([j,j+1,j+k+1],1),np.stack([j,j+k+1,j+k],1),np.stack([j+k,j+k+1,np.full(k-1,2*k)],1)]);o.append(part(v,np.concatenate([f,f[:,::-1]]) if Q[0]<2 else f[:,::-1] if 0 else np.concatenate([f,f[:,::-1]]),MUD))
+        if z0<0: o+=mid(cbox((.755,.470,-1.845),(.225,.21,.012),RUB,0,rot('x',-6)))
+    # tail lamp in a deep housing: brake and tail, indicator, reverse
+    o+=lampstack((.722,1.005,-1.846))
+    return o
+def lampstack(c):
+    o=[cbox((0,0,0),(.108,.310,.045),PLAST,.010)]
+    if Q[0]==2: return move(o+[cbox((0,.05,-.025),(.075,.19,.01),RED,0)],c)
+    for y,h,m in((.068,.135,RED),(-.052,.066,AMB),(-.114,.040,BACK)): o.append(cbox((0,y,-.024),(.082,h,.020),fit(m,0,1),.006))
+    if Q[0]==0: o+=[cbox((0,y,-.030),(.090,.006,.022),PLAST,0) for y in(-.012,-.090)]+[turn([(.026,0),(.028,-.004),(.028,-.012),(.0,-.013)],RED,16,'z',(0,.068,-.026))]
+    return move(o,c)
+def doorside():
+    """One door as it hangs in the car: skin, window frame, glass, card, handle, hinges, mirror."""
+    o=[];D=rp([(-.425,.522,.035),(.645,.522,.035),(.645,1.150,.02),(-.425,1.150,.02)]);o.append(plate(cut(D,ROWS),door,PAINT,flip=True,h=.12,r=.006,seg=1,pts=cells(-.36,.58,7),d=.024))
+    o.append(plate(rp([(-.40,.545,.02),(.62,.545,.02),(.62,.605,.02),(-.40,.605,.02)]),lambda q: door(q)*[0,1,1]+[.803,0,0],PLAST,flip=True,r=.008,d=.026,h=.4,grid=.5,seg=1))
+    zA=lambda y: .635-(y-Y0)*.47;yb=.008;E=[(-.427,yb),(zA(Y0)-.036,yb),(zA(1.75)-.060,.553),(-.41,.553),(-.427,.54)];DH=rp([(-.372,.045,.035),(zA(Y0+.05)-.085,.045,.03),(zA(1.70)-.090,.508,.05),(-.372,.508,.05)]);o.append(plate(np.array(E),gh,PAINT,flip=True,h=.12,grid=.3,r=.006,seg=1,holes=[DH],back=Q[0]==0));o.append(plate(inset(DH if area(DH)>0 else DH[::-1],-.010),lambda q: gh(q)-[.011,0,0],GLASS,flip=True,r=.002,d=.003,h=.3,grid=.6,seg=0))
+    o+=near(tube(gh(fine(DH,.09))+[-.002,0,0],.0085,SEAL,n=6,closed=True),pipe([gh(np.array([-.40,.018]))+[.004,0,0],gh(np.array([.57,.018]))+[.004,0,0]],.009,SEAL,5))
+    # handle in a pressed cup, lock, hinges
+    if Q[0]<2: o+=[plate(rp([(-.375,1.028,.018),(-.215,1.028,.018),(-.215,1.092,.018),(-.375,1.092,.018)]),lambda q: door(q)+[.002,0,0],DARK,flip=True,h=.2,grid=.3,r=.003,d=.004,seg=0),cbox((.803,1.066,-.297),(.018,.026,.142),POWDER,.007)]
+    o+=near(turn([(0,.0),(.010,.0),(.012,-.004)],CHROME,10,'x',(.797,1.060,-.190)))
+    for y in(.70,1.045): o+=near(cbox((.803,y,.602),(.016,.052,.075),PAINT,.005),pipe([(.812,y-.034,.645),(.812,y+.034,.645)],.0105,POWDER,8,cap=True))+bolts([(.811,y+d,.585) for d in(-.014,.014)],r=.007)
+    # mirror: arm, shell, glass that shows the sky
+    o+=mid(pipe(bend([(.785,1.165,.50),(.89,1.200,.515),(.93,1.235,.505)],.03),.012,POWDER,7),cbox((.972,1.300,.512),(.170,.205,.062),POWDER,.022,rot('y',9),lambda v: v*np.where(v[:,2:3]>0,[.86,.86,1],[1,1,1])),cbox((.967,1.300,.479),(.148,.180,.004),fit(MIRROR,0,1),0,rot('y',9),skip=[(2,1)]))
+    # inside: card with arm rest, pocket, pull, window winder
+    if Q[0]<2:
+        o.append(plate(rp([(-.405,.56,.03),(.62,.56,.03),(.62,1.145,.03),(-.405,1.145,.03)]),lambda q: np.stack([.752+0*q[...,0],q[...,1],q[...,0]],-1),SEAT,h=.3,grid=.4,r=.012,d=.02,seg=1));o+=near(plate(rp([(-.34,.80,.04),(.50,.80,.04),(.50,1.03,.04),(-.34,1.03,.04)]),lambda q: np.stack([.744+0*q[...,0],q[...,1],q[...,0]],-1),QUILT,h=.3,grid=.4,r=.010,d=.01,seg=1),cbox((.715,.875,.02),(.065,.050,.42),SEAT,.018),cbox((.735,.655,.20),(.035,.13,.50),SEAT,.012),pipe(bend([(.742,1.055,-.16),(.705,1.055,-.14),(.705,1.055,.08),(.742,1.055,.10)],.03),.010,CHROME,6),turn([(.0,-.03),(.018,-.028),(.022,.0)][::-1],CHROME,10,'x',(.735,.93,.38)),pipe([(.712,.93,.38),(.700,.86,.40)],.007,CHROME,5),cbox((.728,1.10,-.30),(.018,.022,.07),CHROME,.004))
     return o
 def front():
-    F=lambda q: np.stack([q[...,0],q[...,1],1.842-.045*(q[...,0]/.75)**2+0*q[...,1]],-1);o=[]
-    circ=lambda x,y,r,n=28: np.stack([x+r*np.cos(np.arange(n)*2*np.pi/n),y+r*np.sin(np.arange(n)*2*np.pi/n)],1)
-    slots=[rp([(x-.028,.80,.027),(x+.028,.80,.027),(x+.028,1.005,.027),(x-.028,1.005,.027)]) for x in np.arange(-3,3.1)*.098]
-    gx=np.linspace(-.722,.722,21);gt=[(x,low(np.array([1.806,tX(1.806,abs(x)) if abs(x)<.69 else ARC*.62]))[1]-.012) for x in gx[::-1]];o.append(plate(np.array([(-.735,.705),(.735,.705),(.738,.98)]+gt+[(-.738,.98)]),F,PAINT,h=.05,grid=.06,r=.010,d=.04,holes=[circ(s*.535,.905,.103) for s in(-1,1)]+slots));o.append(box((0,.88,1.775),(1.40,.32,.02),DARK,.004))
-    for i in range(5): o.append(box((0,.815+.043*i,1.80),(.66,.006,.012),STEEL,.002))
-    for s in(-1,1):
-        c=(s*.535,.905,1.80);o+=[lathe([(.103,.022),(.100,.034),(.092,.030),(.086,.005)],STEEL,32,'z',c),lathe([(.092,.004),(.07,-.022),(.03,-.04),(0,-.042)],CHROME,32,'z',c),lathe([(0,.030),(.05,.026),(.092,.010)][::-1],LAMP,32,'z',c),lathe([(.0,.041),(.022,.036),(.026,.022)][::-1],CHROME,16,'z',c)]
-        o+=[box((s*.70,.905,1.80),(.045,.12,.03),AMB,.012)]
-    # steel bumper with winch, shackles, fog lamps, hoop and skid plate
-    o+=[box((0,.60,1.93),(1.02,.17,.16),STEEL,.018),box((.63,.61,1.885),(.30,.14,.15),STEEL,.018,rot('y',22)),box((-.63,.61,1.885),(.30,.14,.15),STEEL,.018,rot('y',-22)),box((0,.60,2.012),(.34,.09,.02),ALU,.008),box((0,.60,2.024),(.20,.026,.012),DARK,.004),tube([(-.07,.60,2.03),(0,.585,2.05),(.07,.60,2.03)],.012,SHOCK,8)]
-    o+=[tube(bend([(-.36,.66,1.93),(-.32,.96,1.945),(.32,.96,1.945),(.36,.66,1.93)],.08),.024,STEEL,12)]
-    for s in(-1,1): o+=[lathe([(.052,-.03),(.052,.012),(.045,.016),(.0,.018)],PLAST,20,'z',(s*.21,.775,1.945)),lathe([(.044,.018),(0,.024)],LAMP,20,'z',(s*.21,.775,1.945)),tube(np.array([(s*.40+.035*np.cos(a),.60+0*a,2.03+.045*np.sin(a)) for a in np.linspace(-.6,np.pi+.6,14)]),.011,SHOCK,8),box((s*.40,.60,2.012),(.022,.09,.05),STEEL,.006)]
-    o.append(part(*(lambda p:(p['v'],p['f']))(box((0,.44,1.83),(.80,.012,.34),ALU,.004,rot('x',24))),ALU))
-    # bonnet, cowl
-    zs=np.linspace(.735,1.80,12);P=[(z,tX(z,.640)) for z in zs]+[(z,2*tX(z,0)-tX(z,.640)) for z in zs[::-1]]
+    F=lambda q: np.stack([q[...,0],q[...,1],1.838-.055*(q[...,0]/.75)**2-.05*np.clip((np.abs(q[...,0])-.60)/.14,0,1)**2+.012*np.clip((.86-q[...,1])/.15,-1,1)],-1);o=[];IN=lambda q: F(q)-[0,0,.052]
+    H=rp([(-.665,.785,.075),(.665,.785,.075),(.665,1.012,.055),(-.665,1.012,.055)]);gx=np.linspace(-.722,.722,13);gt=[(x,low(np.array([1.806,tX(1.806,abs(x)) if abs(x)<.69 else ARC*.62]))[1]-.012) for x in gx[::-1]]
+    o.append(plate(np.array([(-.735,.660),(.735,.660),(.738,.98)]+gt+[(-.738,.98)]),F,PAINT,h=.10,grid=.13,r=.012,d=.055,seg=1,holes=[H]));o.append(plate(np.array([(-.70,.76),(.70,.76),(.70,1.02),(-.70,1.02)]),IN,POWDER,h=.25,grid=.3,r=.002,d=.004,seg=0))
+    o.append(plate(rp([(-.405,.800,.03),(.405,.800,.03),(.405,.998,.03),(-.405,.998,.03)]),lambda q: IN(q)+[0,0,.010],MESH,h=.3,grid=.3,r=.002,d=.004,seg=0));bar=lambda y,h,m,z=.045: skin(lambda g: IN(np.stack([g[...,0],y+g[...,1]*h/2],-1))+np.stack([0*g[...,0],0*g[...,0],z-.030*np.abs(g[...,1])**3],-1),np.linspace(-.41,.41,9),(-1,-.85,.85,1),m,(0,0,1))
+    o+=[bar(.900,.062,POWDER,.050)]+mid(bar(.835,.018,POWDER,.036),bar(.965,.018,POWDER,.036))+mid(word('PAHAD',.032,lambda u: (IN(np.array([u,.900]))+[0,0,.0515],(1,0,0),(0,1,0)),CHROME,.004,.22,.75))
+    for s in(-1,1): c=IN(np.array([s*.530,.900]));o+=[headlamp(c+[0,0,.040],.090,rot('y',s*4),CHROME if Q[0]==0 else POWDER)]+near(turn([(.112,.0),(.106,.012),(.100,.014)][::-1],POWDER,28,'z',c+[0,0,.014]))
+    # bumper: folded steel with end wings, winch behind the fairlead, lamps, hoop
+    B=lambda q: np.stack([q[...,0],q[...,1],1.985-.16*np.clip((np.abs(q[...,0])-.50)/.32,0,1)**1.25-.10*np.clip((.565-q[...,1])/.07,0,1)],-1);O=rp([(-.20,.585,.015),(.20,.585,.015),(.20,.660,.015),(-.20,.660,.015)]);sl=[rp([(s*x-.05,.600,.012),(s*x+.05,.600,.012),(s*x+.05,.640,.012),(s*x-.05,.640,.012)]) for s in(-1,1) for x in(.66,)]
+    o.append(plate(np.array([(-.845,.555),(-.55,.500),(.55,.500),(.845,.555),(.845,.690),(-.845,.690)]),B,POWDER,h=.12,grid=.11,r=.008,d=.05,seg=1,holes=[O]+(sl if Q[0]==0 else [])));T=[(x,B(np.array([x,.69]))[2]) for x in np.linspace(-.845,.845,13)];o.append(part([(x,.690,z-.004) for x,z in T]+[(x,.690,1.78) for x,z in T],[f for i in range(12) for f in((i,i+13,i+14),(i,i+14,i+1))],POWDER));o[-1]=skin(lambda g: np.stack([g[...,0],np.full(g.shape[:-1],.690),1.77+(B(np.stack([g[...,0],0*g[...,0]+.69],-1))[...,2]-.004-1.77)*g[...,1]],-1),np.linspace(-.845,.845,13),(0,1),PLATE,(0,1,0))
+    o+=mid(winch((0,.625,1.90)),fairlead((0,.622,1.997)))+near(shackle((-.40,.600,2.005)),shackle((.40,.600,2.005)),*[cbox((s*.66,.620,1.925),(.10,.042,.02),fit(AMB,0,1),0,rot('y',s*25)) for s in(-1,1)])
+    o+=[pipe(bend([(-.37,.68,1.945),(-.335,1.005,1.955),(.335,1.005,1.955),(.37,.68,1.945)],.09),.0245,POWDER,10)]+mid(pipe([(-.352,.86,1.950),(.352,.86,1.950)],.018,POWDER,7))+near(*[cbox((s*.37,.70,1.945),(.085,.012,.085),POWDER,0) for s in(-1,1)])
+    for s in(-1,1): o+=headlamp((s*.215,.940,1.975),.058,None,POWDER)+near(turn([(.066,-.012),(.055,-.050),(.028,-.068),(0,-.070)],POWDER,18,'z',(s*.215,.940,1.975)),cbox((s*.215,.872,1.955),(.03,.03,.02),STEEL,0))
+    o+=mid(signplate((-.0,.735,2.000) if 0 else (0,.745,1.868),rot('x',0)))
+    # skid plate: folded, ribbed, with drain holes
+    S=lambda q: np.stack([q[...,0],.505-.60*(1.90-q[...,1])*.62*1.0+.010*ss(.022,.008,np.abs(np.abs(q[...,0])-.20)),q[...,1]-.0],-1);hol=[np.stack([x+.024*np.cos(np.arange(8)*np.pi/4),z+.024*np.sin(np.arange(8)*np.pi/4)],1) for x in(-.30,-.10,.10,.30) for z in(1.80,1.68)] if Q[0]==0 else [];xs=np.array([-.36,-.225,-.208,-.192,-.175,0,.175,.192,.208,.225,.36])
+    o.append(plate(rp([(-.40,1.56,.04),(.40,1.56,.04),(.44,1.905,.02),(-.44,1.905,.02)]),S,ALU,h=.16,r=.004,d=.012,seg=1,holes=hol,us=xs,vs=np.linspace(1.60,1.88,5),flip=False,back=Q[0]<2))
+    # bonnet with a raised middle, cowl with slots, hold-downs
     def hood(q):
         t=q[...,1];m=tX(q[...,0],0);g=t>m;v=low(np.stack([q[...,0],np.where(g,2*m-t,t)],-1));v[...,0]=np.where(g,-v[...,0],v[...,0]);return v
-    o.append(plate(np.array(P),hood,PAINT,flip=True,h=.06,grid=.07,r=.007,d=.03));P=[(z,tX(z,.640)) for z in(.60,.725)]+[(z,2*tX(z,0)-tX(z,.640)) for z in(.725,.60)];o.append(plate(np.array(P),lambda q: hood(q)-[0,.006,0],PLAST,flip=True,h=.08,grid=.1,r=.005))
-    for i in range(9): o.append(box((-.40+.1*i,1.178,.665),(.07,.006,.05),DARK,.002))
-    for s in(-1,1): o+=[box((s*.33,1.150,1.22),(.13,.010,.26),PLAST,.005,rot('x',2.2)),box((s*.585,1.105,1.70),(.03,.03,.07),RUB,.01)]+[box((s*.33,1.158,1.13+.045*i),(.11,.008,.012),DARK,.003) for i in range(5)]
-    # windscreen
-    n=np.array([0,.32,.69]);zw=lambda y: .640-(y-Y0)*.47;W=lambda q: np.stack([q[...,0]*(.735-.095*q[...,1]/.62)/.735,Y0+q[...,1],zw(Y0+q[...,1])+.030-.06*(q[...,0]/.7)**2],-1);H=rp([(-.665,.045,.05),(.665,.045,.05),(.665,.535,.06),(-.665,.535,.06)])
-    o+=[plate(np.array([(-.742,.0),(.742,.0)]+[(x*1.10,gh(np.array([.335,gT(abs(x)) if abs(x)<.62 else gT(.62)]))[1]-Y0-.004) for x in np.linspace(.668,-.668,19)]),W,PAINT,h=.06,grid=.1,r=.008,holes=[H]),plate(inset(H if area(H)>0 else H[::-1],-.012),lambda q: W(q)-[0,.004,.008],GLASS,r=.003,d=.004,h=.12),tube(W(fine(H,.06)),.008,RUB,6,closed=True)]
-    for x in(-.50,.10): a=W(np.array([x,.03]))+[0,.01,.035];b=W(np.array([x+.42,.11]))+[0,.006,.024];o+=[tube([W(np.array([x,-.01]))+[0,0,.03],a,b],.006,PLAST,6),tube([W(np.array([x+.10,.055]))+[0,.004,.018],W(np.array([x+.60,.145]))+[0,.004,.018]],.006,RUB,6)]
+    zs=np.linspace(.735,1.80,8);P=[(z,tX(z,.640)) for z in zs]+[(1.80,tX(1.80,x)) for x in(.42,.38,.2)]+[(1.80,2*tX(1.80,0)-tX(1.80,x)) for x in(.2,.38,.42)]+[(z,2*tX(z,0)-tX(z,.640)) for z in zs[::-1]]+[(.735,2*tX(.735,0)-tX(.735,x)) for x in(.42,.38,.2)][::1]+[(.735,tX(.735,x)) for x in(.2,.38,.42)]
+    xs=[(.60,.50,.43,.41,.39,.37,.24,.12,0.),(.41,.38,0.),(.38,0.)][Q[0]];zz=[(.78,.86,.95,1.1,1.25,1.4,1.55,1.66,1.72,1.77),(.86,1.2,1.6),(1.2,)][Q[0]];o.append(plate(np.array(P),hood,PAINT,flip=True,h=.16,r=.007,d=.03,seg=1,pts=[(z,t) for z in zz for x in xs for t in({tX(z,x),2*tX(z,0)-tX(z,x)})]))
+    P=[(z,tX(z,.640)) for z in(.60,.725)]+[(z,2*tX(z,0)-tX(z,.640)) for z in(.725,.60)];o.append(plate(np.array(P),lambda q: hood(q)-[0,.006,0],PLAST,flip=True,h=.12,grid=.14,r=.005,seg=1))
+    top=lambda x,z: hood(np.array([z,tX(z,abs(x))]))[1]
+    o+=near(*[cbox((x,top(x,.665)-.003,.665),(.085,.006,.045),DARK,0) for x in np.arange(-.5,.51,.10)],*[cbox((s*.30,top(.30,z)+.002,z),(.125,.012,.016),POWDER,.003,rot('x',-22)) for s in(-1,1) for z in np.arange(1.13,1.38,.040)],*[cbox((s*.30,top(.30,1.25)-.002,1.25),(.150,.006,.255),DARK,0,rot('x',2)) for s in(-1,1)],*[p for s in(-1,1) for p in(cbox((s*.622,top(.622,1.62)+.006,1.62),(.050,.020,.085),RUB,.006,rot('x',5)),cbox((s*.655,top(.655,1.62)+.010,1.62),(.032,.010,.050),CHROME,.003,rot('x',5)),cbox((s*.52,top(.52,.755)+.006,.755),(.055,.016,.060),PAINT,.005),turn([(0,.010),(.008,.009),(.010,0)],POWDER,8,'y',(s*.22,top(.22,.80),.80)))])
+    # windscreen in rubber, wipers, visor strip
+    zw=lambda y: .640-(y-Y0)*.47;W=lambda q: np.stack([q[...,0]*(.732-.092*q[...,1]/.62)/.732,Y0+q[...,1],zw(Y0+q[...,1])+.030-.06*(q[...,0]/.7)**2],-1);H=rp([(-.668,.042,.05),(.668,.042,.05),(.668,.540,.06),(-.668,.540,.06)])
+    o+=[plate(np.array([(-.742,.0),(.742,.0)]+[(x*1.10,gh(np.array([.335,gT(abs(x)) if abs(x)<.62 else gT(.62)]))[1]-Y0-.004) for x in np.linspace(.668,-.668,11)]),W,PAINT,h=.12,grid=.2,r=.008,seg=1,holes=[H]),plate(inset(H if area(H)>0 else H[::-1],-.010),lambda q: W(q)-[0,.004,.008],GLASS,r=.002,d=.003,h=.16,grid=.22,seg=0)]+near(tube(W(fine(H,.10)),.0095,SEAL,6,closed=True))
+    for x in(-.50,.08):
+        p=lambda u,v,d: W(np.array([u,v]))+[0,.010*d,.022*d];o+=near(pipe([p(x,-.012,1.2),p(x,.02,1.6),p(x+.36,.085,1.2)],.0055,POWDER,5),pipe([p(x+.06,.052,.6),p(x+.36,.080,.6),p(x+.62,.108,.6)],.0060,SEAL,5),turn([(0,.018),(.012,.016),(.014,0)],POWDER,8,'z',p(x,-.012,.6)))
     return o
 def rear():
-    o=[];R=lambda q: np.stack([q[...,0],q[...,1],-1.842+.0*q[...,0]+np.where(q[...,1]>Y0,(q[...,1]-Y0)*.045,0)],-1)
-    wx=lambda y: np.where(y>Y0,.788-.115*(y-Y0),.80+X(y))-.004
-    ys=np.linspace(.56,1.74,14);P=np.concatenate([[(wx(y),y) for y in ys],[(.66,1.795),(-.66,1.795)],[(-wx(y),y) for y in ys[::-1]]]);D=rp([(-.60,.64,.03),(.60,.64,.03),(.60,1.72,.05),(-.60,1.72,.05)]);o.append(plate(P,R,PAINT,flip=True,h=.06,grid=.1,r=.018,d=.045,holes=[D]))
-    G=rp([(-.50,1.24,.05),(.50,1.24,.05),(.50,1.62,.06),(-.50,1.62,.06)]);o+=[plate(inset(D if area(D)>0 else D[::-1],.006),lambda q: R(q)-[0,0,.004],PAINT,flip=True,h=.07,grid=.1,r=.007,holes=[G]),plate(inset(G if area(G)>0 else G[::-1],-.012),lambda q: R(q)+[0,0,.006],GLASS,flip=True,r=.003,d=.004,h=.12),tube(R(fine(G,.06)),.008,RUB,6,closed=True)]
-    o+=[box((0,.58,-1.93),(1.30,.15,.14),STEEL,.02),box((.72,.60,-1.86),(.20,.13,.16),STEEL,.02,rot('y',-20)),box((-.72,.60,-1.86),(.20,.13,.16),STEEL,.02,rot('y',20)),box((0,.53,-2.0),(.09,.07,.10),STEEL,.01)]
-    for y in(.78,1.12): o+=[box((.60,y,-1.86),(.10,.05,.03),STEEL,.008),tube([(.645,y-.035,-1.868),(.645,y+.035,-1.868)],.010,STEEL,8)]
-    o+=[box((-.50,.93,-1.862),(.13,.045,.03),PLAST,.012),box((.05,.95,-1.90),(.30,.30,.10),STEEL,.02)]
-    o+=[box((-.36,.72,-1.853),(.34,.10,.012),Mat((.75,.72,.60),.6),.006),box((0,1.66,-1.845),(.26,.022,.02),RED,.006)]
+    o=[];R=lambda q: np.stack([q[...,0],q[...,1],-1.842-.012*np.exp(-((q[...,1]-1.0)/.012)**2)*0+np.where(q[...,1]>Y0,(q[...,1]-Y0)*.045,0)-.010*(ss(.70,.715,q[...,1])-ss(1.055,1.07,q[...,1]))*ss(.52,.505,np.abs(q[...,0]))],-1)
+    wx=lambda y: np.where(y>Y0,.782-.112*(y-Y0),.80+X(-1.80,y))-.004
+    ys=np.r_[.56,.62,.74,.87,.982,.998,1.014,1.1,1.16,1.4,1.6,1.735];P=np.concatenate([[(wx(y),y) for y in ys],[(.66,1.795),(-.66,1.795)],[(-wx(y),y) for y in ys[::-1]]]);D=rp([(-.60,.64,.03),(.60,.64,.03),(.60,1.72,.05),(-.60,1.72,.05)]);o.append(plate(P,R,PAINT,flip=True,h=.16,grid=.3,r=.018,d=.045,seg=1,holes=[D]))
+    G=rp([(-.505,1.225,.05),(.505,1.225,.05),(.505,1.625,.06),(-.505,1.625,.06)]);gp=[(x,y) for x in([-.56,-.522,-.503,-.3,0,.3,.503,.522,.56] if Q[0]==0 else [-.5,0,.5]) for y in([.68,.698,.717,.85,1.0,1.053,1.072,1.14] if Q[0]==0 else [.7,1.06])]
+    o+=[plate(inset(D if area(D)>0 else D[::-1],.006),lambda q: R(q)-[0,0,.004],PAINT,flip=True,h=.14,r=.007,seg=1,holes=[G],pts=gp,back=False),plate(inset(G if area(G)>0 else G[::-1],-.010),lambda q: R(q)+[0,0,.006],GLASS,flip=True,r=.002,d=.003,h=.3,grid=.5,seg=0)]+near(tube(R(fine(G,.10)),.009,SEAL,6,closed=True),pipe([(-.10,1.262,-1.850),(.24,1.330,-1.856)],.006,SEAL,5),turn([(.0,-.03),(.016,-.028),(.020,.0)],POWDER,8,'z',(-.12,1.250,-1.838)))
+    B=lambda q: np.stack([q[...,0],q[...,1],-1.985+.13*np.clip((np.abs(q[...,0])-.52)/.30,0,1)**1.3],-1);o.append(plate(np.array([(-.835,.530),(.835,.530),(.835,.665),(-.835,.665)]),B,POWDER,flip=True,h=.13,grid=.14,r=.008,d=.05,seg=1));o.append(skin(lambda g: np.stack([g[...,0],np.full(g.shape[:-1],.664),-1.82+(B(np.stack([g[...,0],0*g[...,0]],-1))[...,2]+.004+1.82)*g[...,1]],-1),np.linspace(-.835,.835,11),(0,1),PLATE,(0,1,0)))
+    o+=mid(cbox((0,.545,-2.0),(.075,.075,.10),STEEL,.008))+near(turn([(0,.030),(.022,.022),(.028,0),(.018,-.020),(.012,-.05)],CHROME,12,'y',(0,.610,-2.045)),shackle((.0,0,0)) and [move(p,(s*.44,.600,-2.000),rot('y',180)) for s in(-1,1) for p in shackle((0,0,0))],*[cbox((s*.66,.60,-1.962),(.10,.040,.02),fit(RED,0,1),0,rot('y',s*24)) for s in(-1,1)])
+    for y in(.80,1.10): o+=near(cbox((.585,y,-1.862),(.11,.052,.022),PAINT,.006),pipe([(.640,y-.036,-1.868),(.640,y+.036,-1.868)],.011,POWDER,8,cap=True))
+    o+=mid(cbox((-.545,.95,-1.864),(.045,.15,.028),POWDER,.010),cbox((.05,.95,-1.900),(.26,.26,.10),STEEL,.02))+near(turn([(.0,-.01),(.012,-.008),(.012,0)],CHROME,10,'z',(-.545,.85,-1.852)))
+    o+=mid(signplate((-.36,.605,-1.990) if 0 else (-.40,.745,-1.868),rot('y',180)))+[cbox((0,1.672,-1.845),(.30,.022,.022),fit(RED,0,1),0)]+near(word('PAHAD',.030,line((-.345,1.120,-1.8475),(-1,0,0),(0,1,0)),CHROME,.004,.22,.7))
     return o
 def roof():
     o=[];zs=np.linspace(-1.775,.325,16);tm=gT(0.)
     def r2(q): g=q[...,1]>tm;v=gh(np.stack([q[...,0],np.where(g,2*tm-q[...,1],q[...,1])],-1));v[...,0]=np.where(g,-v[...,0],v[...,0]);return v
-    a=gT(.577);xs=[a+(2*tm-2*a)*k for k in np.linspace(0,1,49)][1:-1];o.append(plate(np.array([(-1.775,a),(.325,a),(.325,2*tm-a),(-1.775,2*tm-a)]),r2,PAINT,flip=True,h=.05,r=.006,us=np.linspace(-1.72,.28,18),vs=xs))
-    # rack: rails, slats, feet, load
-    Y=1.93;rx=.60;L=bend([(rx,Y,.08),(rx,Y,-1.68),(-rx,Y,-1.68),(-rx,Y,.08),(0,Y,.16)],.07)
-    ring=np.concatenate([bend([(0,Y,.10),(rx,Y,.10),(rx,Y,-1.68),(-rx,Y,-1.68),(-rx,Y,.10),(0,Y,.10)],.08)]);o.append(tube(ring,.016,STEEL,8,cap=False));o.append(tube(ring+[0,.085,0],.013,STEEL,8,cap=False))
-    for z in np.arange(-1.55,.05,.20): o.append(box((0,Y,z),(1.19,.014,.05),STEEL,.005))
+    a=gT(.577);xs=np.concatenate([[c-.060,c-.036,c+.036,c+.060] for c in np.arange(-2.,2.1)*.19]);xs=np.sort(np.concatenate([xs,[-.54,.54]]));vs=tm+xs;o.append(plate(np.array([(-1.775,a),(.325,a),(.325,2*tm-a),(-1.775,2*tm-a)]),r2,PAINT,flip=True,h=.16,r=.006,seg=1,us=np.array([-1.70,-1.62,-1.56,-1.0,-.45,.04,.10,.20,.27]),vs=vs if Q[0]==0 else np.linspace(vs[0],vs[-1],25)))
+    # rack: rails, slats, feet
+    Y=1.93;rx=.60;ring=bend([(0,Y,.10),(rx,Y,.10),(rx,Y,-1.68),(-rx,Y,-1.68),(-rx,Y,.10),(0,Y,.10)],.08);o.append(pipe(ring,.0165,POWDER,7));o+=[pipe(ring+[0,.085,0],.0135,POWDER,7)]
+    o+=mid(*[cbox((0,Y,z),(1.19,.016,.055),POWDER,0) for z in np.arange(-1.55,.05,.20)])
     for z in(-1.6,-1.05,-.5,.02):
-        for s in(-1,1): o+=[tube([(s*rx,Y+.085,z),(s*rx,Y,z)],.010,STEEL,6),tube([(s*rx,Y,z),(s*.665,1.80,z)],.014,STEEL,8),box((s*.668,1.795,z),(.03,.03,.09),STEEL,.008)]
-    o+=[box((0,1.985,.145),(1.02,.062,.05),PLAST,.014),box((0,1.985,.172),(.98,.040,.010),LAMP,.004)]
-    # load: canvas roll, crate, two cans, shovel
-    c=np.array([(-.50,2.03,-1.42),(.50,2.03,-1.42)]);o.append(tube(np.linspace(c[0],c[1],8),.095,CANVAS,18))
-    for x in(-.32,0,.32): o.append(tube(np.array([(x,2.03+.099*np.cos(t),-1.42+.099*np.sin(t)) for t in np.linspace(0,2*np.pi,20,endpoint=False)]),(.018,.004),SEAT2,6,closed=True))
-    o+=[box((-.27,2.03,-.95),(.52,.19,.42),PLAST,.03),box((-.27,2.135,-.95),(.54,.035,.44),PLAST,.014)]+[box((-.27+q,2.10,-.735),(.05,.07,.02),STEEL,.006) for q in(-.15,.15)]
-    for i,m in enumerate((GREEN,GREEN)):
-        x=.18+.20*i;o+=[box((x,2.075,-.95),(.165,.30,.345),m,.035),tube(bend([(x,2.20,-1.06),(x,2.262,-1.04),(x,2.262,-.90),(x,2.20,-.88)],.02),.010,m,8),lathe([(.028,-.02),(.028,.03),(.022,.036),(0,.036)],STEEL,14,'y',(x,2.225,-.82))]
-        for s in(-1,1): o+=[box((x+s*.083,2.075,-.95),(.008,.20,.03),m,.003,rot('x',38)),box((x+s*.083,2.075,-.95),(.008,.20,.03),m,.003,rot('x',-38))]
-    o+=[tube([(.47,1.965,-.62),(.47,1.965,-.02)],.013,WOOD,8),box((.47,1.965,.03),(.17,.02,.22),STEEL,.008)]
-    # snorkel and aerial
-    o+=[tube(bend([(-.80,1.03,1.02),(-.845,1.06,.92),(-.845,1.13,.74),(-.80,1.40,.60),(-.745,1.88,.385)],.06),(.040,.030),PLAST,12),box((-.745,1.93,.385),(.085,.13,.10),PLAST,.03),tube([(.72,1.06,1.55),(.73,1.75,1.44)],.004,STEEL,5)]
+        for s in(-1,1): o+=mid(pipe([(s*rx,Y+.085,z),(s*rx,Y,z)],.010,POWDER,5),pipe([(s*rx,Y,z),(s*.660,1.80,z)],.014,POWDER,6))+near(cbox((s*.664,1.797,z),(.032,.032,.095),POWDER,.008),turn([(0,.012),(.009,.010),(.009,0)],CHROME,6,'y',(s*.664,1.812,z+.03)))
+    o+=ledbar((0,1.985,.150),1.04,8)
+    # load: canvas roll with straps, box with ribs and latches, two cans, shovel
+    o.append(tube(np.array([(-.50,2.03,-1.42),(-.47,2.032,-1.42),(0,2.028,-1.42),(.47,2.032,-1.42),(.50,2.03,-1.42)]),.095,CANVAS,14 if Q[0]==0 else 10))
+    for x in(-.32,.32): o+=near(tube(np.array([(x,2.03+.099*np.cos(t),-1.42+.099*np.sin(t)) for t in np.linspace(0,2*np.pi,12,endpoint=False)]),(.018,.004),BELT,4,closed=True),cbox((x,2.10,-1.345),(.045,.030,.010),CHROME,0,rot('x',-45)))
+    o+=[cbox((-.27,2.025,-.95),(.56,.18,.44),PLAST,.028),cbox((-.27,2.128,-.95),(.58,.040,.46),PLAST,.014)]+near(*[cbox((-.27+q,2.10,-.722),(.05,.075,.016),CHROME,.004) for q in(-.17,.17)],*[cbox((-.27+q,2.150,-.95),(.030,.010,.42),PLAST,0) for q in(-.18,-.06,.06,.18)],pipe(bend([(-.37,2.07,-.72),(-.37,2.05,-.695),(-.17,2.05,-.695),(-.17,2.07,-.72)],.02),.008,POWDER,5))
+    for i in range(2):
+        x=.19+.195*i;o+=[cbox((x,2.075,-.95),(.165,.30,.345),fit(CAN,2,1),.032)]+near(*[pipe(bend([(x+d,2.20,-1.06),(x+d,2.262,-1.04),(x+d,2.262,-.90),(x+d,2.20,-.88)],.02),.007,CAN,5) for d in(-.03,.03)],turn([(0,.036),(.022,.036),(.028,.028),(.028,-.02)],POWDER,10,'y',(x,2.225,-.82)))
+    o+=mid(cbox((.29,2.09,-.95),(.375,.035,.355),BELT,0),pipe([(.47,1.965,-.62),(.47,1.965,-.02)],.014,WOOD,6),cbox((.47,1.965,.03),(.17,.016,.22),STEEL,0))
+    # snorkel with seams and clamps, aerial
+    o+=[tube(bend([(-.80,1.03,1.02),(-.845,1.06,.92),(-.845,1.13,.74),(-.80,1.40,.60),(-.745,1.88,.385)],.06),(.040,.030),PLAST,10),cbox((-.745,1.935,.390),(.088,.135,.105),PLAST,.026)]+near(*[cbox((-.745,1.90+i*.018,.446),(.066,.007,.010),DARK,0) for i in range(5)],cbox((-.785,1.40,.592),(.085,.025,.080),POWDER,.004,rot('x',22)),pipe([(.72,1.06,1.55),(.722,1.12,1.54)],.010,POWDER,6),pipe([(.722,1.12,1.54),(.73,1.75,1.44)],.0032,STEEL,4))
     return o
-def inside_():
-    o=[box((0,.575,-.55),(1.50,.03,2.40),CARPET,.005),box((0,.86,.70),(1.50,.56,.03),DASH,.006),box((0,.60,.2),(1.50,.03,1.0),CARPET,.004)]
-    o+=[box((0,1.03,.52),(1.46,.20,.26),DASH,.05),box((0,1.135,.50),(1.44,.03,.30),DASH,.012),box((0,.93,.40),(.30,.34,.10),DASH,.03,rot('x',14)),box((0,1.04,.385),(.21,.12,.012),Mat((.02,.05,.07),.15,0,9),.004)]
-    o+=[box((-.36,1.09,.375),(.27,.11,.03),DASH,.02),lathe([(0,.010),(.040,.010),(.044,.0)],Mat((.06,.09,.10),.2,0,9),20,'z',(-.42,1.09,.36)),lathe([(0,.010),(.040,.010),(.044,.0)],Mat((.06,.09,.10),.2,0,9),20,'z',(-.31,1.09,.36))]
-    for p in o[-2:]: p['v'][:,2]=.72-p['v'][:,2];p['f']=p['f'][:,::-1]
-    for x in(-.62,.62,-.16,.16): o.append(lathe([(0,-.012),(.030,-.012),(.034,0)][::-1],STEEL,14,'z',(x,1.05,.385)))
-    for x in(-.36,.36):
-        o+=[box((x,.70,-.16),(.44,.10,.46),STEEL,.02),box((x,.79,-.14),(.50,.13,.52),SEAT,.055),box((x,1.08,-.40),(.48,.60,.14),SEAT,.06,rot('x',-14)),box((x,1.44,-.51),(.26,.17,.10),SEAT,.045,rot('x',-10))]
-        o+=[box((x,.835,-.13),(.27,.06,.42),SEAT2,.028),box((x,1.09,-.345),(.26,.46,.06),SEAT2,.028,rot('x',-14))]
-        for s in(-1,1): o+=[box((x+s*.215,.83,-.14),(.075,.10,.48),SEAT,.035),box((x+s*.205,1.08,-.355),(.08,.48,.10),SEAT,.035,rot('x',-14)),tube([(x+s*.06,1.32,-.47),(x+s*.06,1.40,-.49)],.007,CHROME,6)]
-    o+=[box((0,.76,-1.10),(1.20,.14,.42),SEAT,.05),box((0,1.05,-1.34),(1.20,.52,.13),SEAT,.05,rot('x',-12)),box((0,.70,.05),(.18,.16,.62),DASH,.03),tube([(0,.76,.22),(0,.93,.19)],.009,CHROME,8),lathe([(0,.026),(.02,.02),(.026,0),(.02,-.02),(0,-.026)][::-1],DASH,12,'y',(0,.945,.188)),tube([(.05,.76,.08),(.05,.86,.05)],.008,CHROME,6)]
-    for s in(-1,1): o+=[tube(bend([(s*.70,.60,-.58),(s*.68,1.60,-.60),(s*.60,1.74,-.60),(0,1.77,-.60)],.10),.022,PLAST,10),tube(bend([(s*.60,1.735,-.60),(s*.58,1.72,-1.2),(s*.66,1.2,-1.70)],.15),.020,PLAST,10),box((s*.752,.88,.10),(.03,.50,1.02),DASH,.012),box((s*.725,.93,.05),(.05,.06,.40),SEAT2,.02),box((s*.755,.86,-1.12),(.03,.50,1.30),DASH,.012)]
-    o+=[box((0,1.70,.30),(.22,.06,.02),PLAST,.01),box((0,.875,-1.80),(1.36,.55,.02),DASH,.005)]
+def cabin():
+    """Right-hand drive. Facing -Z: what the driver sees."""
+    T=rot('y',180);o=[cbox((0,.575,-.55),(1.48,.03,2.40),CARPET,0)]
+    if Q[0]==2: return o+[cbox((0,1.03,.50),(1.46,.20,.26),SEAT,0)]+flat([seat(x,.71,-.15) for x in(-.36,.36)])+[cbox((0,1.0,-1.34),(1.20,.55,.13),SEAT,0)]
+    # dash: one pressed form across the car, soft top, trim band
+    pr=np.array([(.665,1.150),(.52,1.150),(.42,1.138),(.385,1.115),(.378,1.075),(.400,1.030),(.405,.955),(.440,.900),(.56,.840),(.66,.800)]);o.append(skin(lambda g: np.stack([g[...,0],np.interp(g[...,1],np.arange(10),pr[:,1])-.006*(g[...,0]/.74)**4,np.interp(g[...,1],np.arange(10),pr[:,0])],-1),np.linspace(-.745,.745,5),np.arange(10),SEAT,(0,.3,-1)));o.append(cbox((0,.86,.70),(1.48,.56,.03),DARK,0))
+    o.append(cbox((.16 if 0 else 0,.985,.396),(1.44,.018,.012),ALU,0))
+    # hood over the dials
+    TI=T@rot('x',-14);o+=[skin(lambda g: np.stack([-.36+.165*np.sin(g[...,0]),1.120+.075*np.maximum(np.cos(g[...,0]),-.15)**.6*np.sign(1) if 0 else 1.100+.090*np.sqrt(np.clip(np.cos(g[...,0]),0,1)),.350+.15*g[...,1]],-1),np.linspace(-np.pi/2,np.pi/2,11),(0,1),SEAT,(0,1,0),True),cbox((-.36,1.100,.392),(.33,.165,.016),POWDER,0,rot('x',14))]
+    o+=dial((-.436,1.108,.382),.062,SPEED,TI)+dial((-.284,1.108,.382),.062,REVS,TI)+near(cbox((-.36,1.075,.380),(.030,.022,.004),fit(AMB,0,1),0))
+    # centre: screen, vents, knobs, switches; grab bar and drawer for the passenger
+    o+=[cbox((0,.985,.385),(.30,.235,.060),POWDER,.018),cbox((0,1.035,.353),(.210,.110,.006),fit(SCREEN,0,1,(.98,.02,.02,.98)),0)]+near(*[p for x in(-.085,0,.085) for p in(turn([(0,-.026),(.016,-.025),(.020,.0)],POWDER,14,'z',(x,.930,.354)),turn([(.022,-.004),(.025,0)],CHROME,14,'z',(x,.930,.354)))],*[cbox((x,.888,.358),(.030,.016,.010),PLAST,.002) for x in(-.10,-.06,-.02,.02,.06,.10)])
+    o+=near(*[p for x in(-.655,.655,.215,-.17) for p in([turn([(.044,-.002),(.046,-.012),(.038,-.012),(.036,.0)][::-1],CHROME,18,'z',(x,1.058,.384)),turn([(0,-.0),(.037,.0)],DARK,14,'z',(x,1.058,.383))]+[cbox((x,1.058+y,.380),(.066 if y==0 else .054,.004,.012),POWDER,0) for y in(-.018,0,.018)])],pipe(bend([(.27,1.115,.385),(.27,1.115,.335),(.60,1.115,.335),(.60,1.115,.385)],.025),.011,POWDER,7),cbox((.44,.945,.402),(.36,.085,.014),SEAT,.005),cbox((.44,.972,.393),(.07,.012,.010),CHROME,.002))
+    # tunnel, levers, boxes
+    o+=[cbox((0,.665,-.02),(.19,.17,.80),CARPET,.03),cbox((0,.775,-.24),(.17,.10,.34),SEAT,.020)]+lever(.0,.745,.22,.205,-.015)+lever(.055,.745,.10,.150,.01,HOOK)+near(pipe([(-.055,.76,.02),(-.055,.84,-.14)],.011,CHROME,6),pipe([(-.055,.835,-.13),(-.055,.862,-.185)],.014,SEAT,6,cap=True),turn([(.040,.003),(.036,-.0),(.0,-.02)][::-1],DARK,14,'y',(.04,.752,-.02)))
+    o+=pedals(-.36,.70,.42)
+    for x in(-.36,.36): o+=seat(x,.71,-.15)+belt(x,.71,-.15)
+    # rear bench of three places
+    o+=[cbox((0,.745,-1.10),(1.20,.15,.46),SEAT,.04)]
+    for x in(-.40,0,.40): o+=[cbox((x,.820,-1.09),(.37,.035,.43),QUILT,.016),cbox((x,1.05,-1.275),(.37,.44,.05),QUILT,.022,rot('x',-13)),cbox((x,1.365,-1.390),(.24,.13,.075),SEAT,.028,rot('x',-13))]
+    o+=[cbox((0,1.03,-1.335),(1.20,.52,.10),SEAT,.03,rot('x',-13)),cbox((0,.875,-1.80),(1.36,.55,.02),SEAT,0)]
+    for s in(-1,1): o+=[pipe(bend([(s*.70,.60,-.58),(s*.68,1.60,-.60),(s*.60,1.74,-.60),(0,1.77,-.60)],.10),.022,POWDER,8),cbox((s*.752,.86,-1.12),(.02,.55,1.30),SEAT,0)]+mid(pipe(bend([(s*.60,1.735,-.60),(s*.58,1.72,-1.2),(s*.66,1.2,-1.70)],.15),.020,POWDER,7),cbox((s*.655,1.66,.13),(.07,.012,.0),SEAT,0) if 0 else cbox((s*.36,1.715,.235),(.34,.012,.13),SEAT,0,rot('x',12)))
+    o+=mid(cbox((0,1.665,.335),(.235,.062,.022),POWDER,.010),cbox((0,1.665,.3225),(.215,.046,.003),fit(MIRROR,0,1),0))+[cbox((0,1.752,-.70),(1.16,.006,2.0),TRIM,0)]
     return o
 def under():
-    o=[box((s*.36,.50,.02),(.09,.13,3.50),STEEL,.012) for s in(-1,1)]+[box((0,.50,z),(.80,.09,.09),STEEL,.012) for z in(-1.70,-.75,.05,.75,1.62)]
-    o+=[box((0,.55,.0),(1.44,.05,3.3),DARK,.004),box((0,.66,1.22),(.76,.40,.86),DARK,.02),box((0,.42,.12),(.34,.20,.50),ALU,.04),box((-.30+.0,.44,-.55),(.0+.36,.17,.62),DARK,.03),tube(bend([(.22,.44,.9),(.25,.42,-.2),(.25,.42,-1.0),(.42,.52,-1.4),(.46,.46,-1.95)],.1),.026,ALU,10),lathe([(0,-.25),(.075,-.24),(.075,.24),(0,.25)],ALU,16,'z',(.25,.42,-.45))]
-    # radiator, light guards
-    return o
-def wheel():
-    """Centre on the origin, outside towards +X."""
-    R,W,r=TR,.265,.215;o=[];s=W/2
-    o.append(lathe([(r+.004,-s+.02),(r+.03,-s+.004),(r+.085,-s-.008),(R-.055,-s),(R-.018,-s+.018),(R-.012,-s+.04),(R-.012,s-.04),(R-.018,s-.018),(R-.055,s),(r+.085,s+.008),(r+.03,s-.004),(r+.004,s-.02)],RUB,48))
-    N=20 if Q[0]<2 else 0
-    for k in range(N):
-        a=360/N*k
-        for x,w_,l,yaw,off in((-.040,.062,.078,16,0),(.040,.062,.078,16,.5),(-.102,.062,.058,-6,.45),(.102,.062,.058,-6,.0)):
-            b=box((x,R-.004,0),(w_,.030,l),RUB,.006,seg=0,taper=lambda v: v*np.where(v[:,1:2]>0,[.88,1,.86],[1,1,1]));b['v']=(b['v']-[x,0,0])@rot('y',yaw).T+[x,0,0];o.append(move(b,R=rot('x',a+off*360/N)))
-        for sx in(-1,1): o.append(move(box((sx*(s-.004),R-.050,0),(.024,.066,.050),RUB,.006,seg=0),R=rot('x',a+(.25 if sx<0 else .75)*360/N)))
-    for sx in((-1,1) if Q[0]<1 else ()): # raised ring and letters-like bars on the sidewall
-        o.append(lathe([(r+.045,sx*(s+.004)),(r+.049,sx*(s+.010)),(r+.055,sx*(s+.010)),(r+.060,sx*(s+.005))][::sx],RUB,40))
-        for k in range(26): 
-            if k%13 not in(5,6,11,12): o.append(move(box((sx*(s+.006),r+.082,0),(.010,.028,.016+.010*(k%3)),RUB,.002,seg=0),R=rot('x',k*8+(180 if k>12 else 0)-13*8*(k>12))))
-    o.append(lathe([(r-.012,s-.040),(r+.006,s-.006),(r+.014,s-.004),(r+.012,s-.016),(r-.010,s-.05),(r-.03,s-.12),(r-.03,-s+.06),(r-.004,-s+.02),(r+.010,-s+.012)],RIM,48))
-    F=lambda q: np.stack([.052+.045*np.clip((np.hypot(q[...,0],q[...,1])-.06)/.13,0,1)**1.5*np.ones(q.shape[:-1])-.05*np.clip((np.hypot(q[...,0],q[...,1])-.185)/.02,0,1),q[...,0],q[...,1]],-1);c=lambda R_,n=40: np.stack([R_*np.cos(np.arange(n)*2*np.pi/n),R_*np.sin(np.arange(n)*2*np.pi/n)],1);H=[]
-    for k in range(6): a=np.deg2rad(60*k+30);M=np.array([[np.cos(a),-np.sin(a)],[np.sin(a),np.cos(a)]]);H.append(rp([(.105,-.030,.014),(.172,-.062,.016),(.180,0,.03),(.172,.062,.016),(.105,.030,.014)])@M.T)
-    o.append(plate(c(.203),F,RIM,h=.035,grid=.035,r=.006,d=.03,holes=H,seg=2))
-    for k in range(12): a=2*np.pi*k/12;o.append(lathe([(0,.012),(.007,.010),(.008,0)],ALU,8,'x',(s-.012,(r-.012)*np.cos(a),(r-.012)*np.sin(a))))
-    o.append(lathe([(0,.086),(.030,.084),(.036,.076),(.038,.045)],PLAST,20))
-    for k in range(5): a=2*np.pi*k/5;o.append(lathe([(0,.074),(.009,.072),(.010,.05)],CHROME,6,'x',(0,.062*np.cos(a),.062*np.sin(a))))
-    o+=[lathe([(0,.01),(.150,.01),(.152,.0),(.150,-.012),(0,-.012)],ALU,32),box((-.01,.10,.10),(.06,.10,.07),SHOCK,.015,rot('x',45))]
-    return o
-def axle():
-    """One rigid axle, origin between the wheels at hub height."""
-    o=[tube([(-.66,0,0),(.66,0,0)],.042,STEEL,12),lathe([(0,-.13),(.06,-.12),(.135,-.05),(.140,.03),(.09,.10),(.05,.13)],STEEL,20,'z',(.12,0,0)),box((0,.0,.0),(1.16,.05,.10),STEEL,.02)]
-    for s in(-1,1): o+=[lathe([(.0,s*.03),(.075,s*.03),(.080,0),(.07,-s*.04),(.04,-s*.06)][::-s],STEEL,16,'x',(s*.62,0,0)),box((s*.36,.06,0),(.14,.03,.14),STEEL,.01)]
-    return o
-def spring():
-    """Coil and shock, unit height 1 m from the axle (0) to the frame (1); squeezed by the game."""
-    a=np.linspace(0,2*np.pi*6,110);return [tube(np.stack([.052*np.cos(a),.04+a/a[-1]*.92,.052*np.sin(a)],1),(.0085,.012),SHOCK,6),tube([(.10,-.05,.02),(.10,.55,.02)],.026,ALU,12),tube([(.10,.5,.02),(.10,1.05,.02)],.011,CHROME,8)]
-def steer():
-    t=np.linspace(0,2*np.pi,40,endpoint=False);o=[tube(np.stack([.19*np.cos(t),.19*np.sin(t),0*t],1),(.017,.013),SEAT,10,closed=True),box((0,0,.01),(.12,.09,.035),DASH,.025)]
-    for a in(0,180,270): c=np.deg2rad(a);o.append(box((.115*np.cos(c),.115*np.sin(c),.006),(.15,.032,.012),STEEL,.005,rot('z',a)))
+    o=[cbox((s*.36,.50,.0),(.085,.13,3.50),IRON,0) for s in(-1,1)]+[cbox((0,.555,.0),(1.42,.04,3.3),DARK,0),cbox((0,.66,1.22),(.74,.38,.86),DARK,0)]
+    if Q[0]==2: return o
+    o+=[cbox((0,.50,z),(.72,.085,.085),IRON,0) for z in(-1.70,-.75,.72,1.60)]+[cbox((0,.43,.40),(.30,.22,.52),ALU,.035),cbox((.03,.42,-.02),(.36,.19,.26),ALU,.03),cbox((-.30,.44,-.62),(.34,.18,.60),IRON,.03),pipe(bend([(.20,.45,.9),(.25,.42,-.05),(.25,.42,-1.0),(.42,.55,-1.4),(.52,.47,-1.80),(.52,.455,-1.96)],.1),.026,ALU,8),turn([(0,.26),(.075,.25),(.078,.24),(.078,-.24),(.075,-.25),(0,-.26)],ALU,12,'z',(.25,.415,-.45))]
+    o+=near(pipe([(.12,.41,.10),(.12,.41,1.18)],.026,IRON,7),pipe([(.10,.41,-.14),(.12,.41,-1.12)],.026,IRON,7),turn([(0,-.004),(.026,-.004),(.028,0),(.028,.05)],CHROME,14,'z',(.52,.455,-1.985)),*[pipe([(s*.30,.45,z),(s*.42,.42,z2)],.018,IRON,6) for s in(-1,1) for z,z2 in((.55,1.22),(-.55,-1.16))])
     return o
 def build(q):
-    """All parts at one detail level: {name: merged mesh}."""
-    Q[0]=q;S=side();Q[0]=min(2,q+1);sp=[move(p,(.05,.97,-2.06),rot('y',90)) for p in flat(wheel())];Q[0]=q
-    P=dict(body=S+mirror(S)+front()+rear()+roof()+(inside_() if q<2 else [])+under()+sp,wheel=wheel(),axle=axle(),spring=spring() if q<2 else [],steer=steer() if q<2 else []);out={}
-    for k,L in P.items():
-        L=flat(L);L=[p for p in L if q==0 or np.ptp(p['v'],axis=0).max()>[0,.03,.13][q]]
-        for n,l in((k,[p for p in L if p['m'].kind!=8]),(k+'_glass',[p for p in L if p['m'].kind==8])):
-            if l: out[n]=merge(l)
-    return out
-if __name__=='__main__':
-    for q in range(3):
-        o=build(q);print(q,{k:len(m['f']) for k,m in o.items()},flush=True);np.savez(sys.argv[1]+'/truck%d.npz'%q,**{f'{k}.{a}':v[a] for k,v in o.items() for a in v})
+    Q[0]=q;S=side();D=doorside();inner=flat(cabin())+flat(under());body=S+mirror(S)+front()+rear()+roof()+inner;Q[0]=min(2,q+1) if q else 0;sp=flat(wheel(TR,.265,.205,0,True));Q[0]=q;body+=move(sp,(.05,.97,-2.05),rot('y',90));body=flat(body);D=flat(D)
+    big=lambda L: L if q==0 else [p for p in L if np.ptp(np.asarray(p['v']),axis=0).max()>[0,.055,.24][q] or p['m'].kind in(2,3) and q==1]
+    body=big(body);D=big(D);DR=mirror(D);g=lambda L,k: [p for p in L if (p['m'].kind==8)==k]
+    if q==2: body+=D+DR;D=DR=[]
+    small=lambda p: np.ptp(np.asarray(p['v']),axis=0).max()<.16 or any(p is c for c in inner);P={'body':[p for p in g(body,0) if not small(p)],'trim':[p for p in g(body,0) if small(p)],'body_glass':g(body,1),'doorL':g(D,0),'doorR':g(DR,0),'doorL_glass':g(D,1),'doorR_glass':g(DR,1),'wheel':wheel(TR,.265,.205,0),'axle':axle(HX),'spring':spring() if q<2 else [],'steer':handwheel(.19) if q<2 else []};return {k:flat(l) for k,l in P.items() if l}
+if __name__=='__main__': export(build,sys.argv[1],HINGE,'-q' in sys.argv)

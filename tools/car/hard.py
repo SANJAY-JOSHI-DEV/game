@@ -33,7 +33,7 @@ def inset(P,d):
     e=unit(np.roll(P,-1,0)-P);n=np.stack([-e[:,1],e[:,0]],1);m=np.roll(n,1,0);b=n+m;b/=np.maximum((b*n).sum(1,keepdims=True),.35)*1.0;return P+b*d
 def frame(F,q,e=1e-3):
     p=F(q);du=(F(q+[e,0])-F(q-[e,0]))/(2*e);dv=(F(q+[0,e])-F(q-[0,e]))/(2*e);return p,unit(np.cross(du,dv))
-def plate(P,F,m,r=.007,d=.02,h=.10,grid=.16,holes=(),us=None,vs=None,flip=False,seg=2,back=False):
+def plate(P,F,m,r=.007,d=.02,h=.10,grid=.16,holes=(),us=None,vs=None,flip=False,seg=2,back=False,pts=None):
     """A sheet-metal panel: outline P in the shell's own coordinates, shell F(q)->xyz, rounded edge r, edge depth d."""
     s=-1 if flip else 1;q_=Q[0];h*=[1.1,2.2,5][q_];grid*=[1.1,2,4][q_];seg=[2,1,0][q_];us=us if us is None or q_==0 else us[::[1,2,6][q_]];vs=vs if vs is None or q_==0 else vs[::[1,3,12][q_]];loops=[fine(P if area(P)>0 else P[::-1],h)]+[fine(H if area(H)<0 else H[::-1],h) for H in holes];V=[];FF=[];ins=[];off=0
     for L in loops:
@@ -42,11 +42,11 @@ def plate(P,F,m,r=.007,d=.02,h=.10,grid=.16,holes=(),us=None,vs=None,flip=False,
         k=len(rings);V.append(np.concatenate(rings));j=np.arange(n);jn=(j+1)%n
         for t in range(k-1): A=off+t*n+j;B=off+t*n+jn;C=A+n;D=B+n;FF.append(np.concatenate([np.stack([A,B,D],1),np.stack([A,D,C],1)]))
         ins.append((inset(L,r),off+(k-1)*n));off+=k*n
-    lo=loops[0].min(0);hi=loops[0].max(0);U=np.arange(lo[0]+grid/2,hi[0],grid) if us is None else np.asarray(us);W=np.arange(lo[1]+grid/2,hi[1],grid) if vs is None else np.asarray(vs);g=np.stack(np.meshgrid(U,W),-1).reshape(-1,2);O=ins[0][0]
+    lo=loops[0].min(0);hi=loops[0].max(0);U=np.arange(lo[0]+grid/2,hi[0],grid) if us is None else np.asarray(us);W=np.arange(lo[1]+grid/2,hi[1],grid) if vs is None else np.asarray(vs);g=np.stack(np.meshgrid(U,W),-1).reshape(-1,2) if pts is None else np.asarray(pts,float);O=ins[0][0]
     ok=inside(inset(O,.012),g) if len(g) else np.zeros(0,bool)
     for H,_ in ins[1:]: ok&=~inside(H[::-1],g)
     for L,_ in ins:
-        if len(g): ok&=np.min(np.linalg.norm(g[:,None]-L[None],axis=2),1)>.22*min(grid,h)
+        if len(g): ok&=np.min(np.linalg.norm(g[:,None]-L[None],axis=2),1)>.22*min(grid,h)*(1 if pts is None else .5)
     g=g[ok] if len(g) else np.zeros((0,2));q=np.concatenate([i[0] for i in ins]+[g]);T=Delaunay(q).simplices;c=q[T].mean(1);k=inside(O,c)
     for H,_ in ins[1:]: k&=~inside(H[::-1],c)
     T=T[k];ar=(q[T[:,1]]-q[T[:,0]]);br=(q[T[:,2]]-q[T[:,0]]);z=ar[:,0]*br[:,1]-ar[:,1]*br[:,0];T=T[np.abs(z)>1e-9];z=z[np.abs(z)>1e-9];T[z<0]=T[z<0][:,::-1]
@@ -93,7 +93,7 @@ def fix(p):
 def lathe(prof,m,n=32,axis='x',c=(0,0,0),arc=None):
     """Turned part: prof = [(radius, along axis)], outside on the left of the direction of travel."""
     n=max([6,5,4][Q[0]],int(n*[1,.6,.3][Q[0]]));p=np.array(prof,float);a=np.linspace(0,2*np.pi,n,endpoint=False);k=len(p);R=p[:,0][:,None];v=np.stack([np.broadcast_to(p[:,1][:,None],(k,n)),R*np.cos(a),R*np.sin(a)],-1).reshape(-1,3);q=np.arange(n);w=(q+1)%n;f=np.concatenate([np.concatenate([np.stack([i*n+q,(i+1)*n+q,(i+1)*n+w],1),np.stack([i*n+q,(i+1)*n+w,i*n+w],1)]) for i in range(k-1)])
-    M={'x':np.eye(3),'y':np.array([[0,1,0],[1,0,0],[0,0,-1]]).T,'z':np.array([[0,0,1],[0,1,0],[-1,0,0]])}[axis];return part(v@M.T+np.array(c,float),f,m)
+    M={'x':np.eye(3),'y':np.array([[0,1,0],[1,0,0],[0,0,-1]]).T,'z':np.array([[0,0,-1],[0,1,0],[1,0,0]])}[axis];return part(v@M.T+np.array(c,float),f,m)
 def move(p,t=(0,0,0),R=None):
     if isinstance(p,list): return [move(q,t,R) for q in p]
     v=p['v'] if R is None else p['v']@np.asarray(R).T;return {**p,'v':v+np.array(t,float)}
